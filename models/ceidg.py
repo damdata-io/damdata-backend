@@ -1,75 +1,8 @@
 from datetime import date, datetime
-from typing import List, Optional, Any, Dict
-from pydantic import BaseModel, Field
+from typing import List, Optional, Dict, Any
+from pydantic import BaseModel
 
-
-# ==============================================================================
-# 1. DATABASE / DOMAIN NORMALIZED MODELS
-# ==============================================================================
-
-class AddressCreate(BaseModel):
-    """Normalized address representation."""
-    address_type: str = Field(default="MAIN", description="MAIN, CORRESPONDENCE, or BRANCH")
-    street: Optional[str] = None
-    building_no: Optional[str] = None
-    apartment_no: Optional[str] = None
-    postal_code: Optional[str] = None
-    city: str
-    county: Optional[str] = None
-    voivodeship: Optional[str] = None
-    country_code: str = "PL"
-
-
-class IndustryCodeCreate(BaseModel):
-    """Normalized industry / NACE / PKD code."""
-    code: str
-    code_type: str = "PKD"
-    is_main: bool = False
-
-
-class CompanyCreate(BaseModel):
-    """Normalized company record ready for database upsert."""
-    country_code: str = "PL"
-    source: str = "CEIDG"
-    source_id: Optional[str] = None
-    legal_form: str = "SOLE_PROPRIETORSHIP"
-    tax_id: Optional[str] = None       # NIP in PL, DIČ in CZ/SK
-    vat_id: Optional[str] = None       # e.g. PL1234567890
-    reg_id: Optional[str] = None       # REGON in PL, IČO in CZ/SK
-    court_id: Optional[str] = None     # KRS in PL
-    name: str
-    short_name: Optional[str] = None
-    status: str = "ACTIVE"             # ACTIVE, SUSPENDED, INACTIVE
-    registration_date: Optional[date] = None
-    start_date: Optional[date] = None
-    raw_data: Dict[str, Any] = Field(default_factory=dict)
-
-
-class ParsedCompanyPayload(BaseModel):
-    """Aggregated parsed entity containing company details, addresses, and industries."""
-    company: CompanyCreate
-    addresses: List[AddressCreate] = Field(default_factory=list)
-    industries: List[IndustryCodeCreate] = Field(default_factory=list)
-
-
-class VatEnrichmentCreate(BaseModel):
-    """Normalized record for company_vat_enrichment table."""
-    company_id: str
-    nip: str
-    vat_status: str                     # 'ACTIVE', 'EXEMPT', 'NOT_REGISTERED', 'UNKNOWN'
-    is_vat_active: bool = False
-    bank_accounts: List[str] = Field(default_factory=list)
-    has_virtual_accounts: bool = False
-    registration_legal_date: Optional[date] = None
-    removal_date: Optional[date] = None
-    restoration_date: Optional[date] = None
-    request_id: Optional[str] = None
-    raw_data: Dict[str, Any] = Field(default_factory=dict)
-
-
-# ==============================================================================
-# 2. CEIDG RAW API SCHEMAS & PARSER
-# ==============================================================================
+from models.common import AddressCreate, IndustryCodeCreate, CompanyCreate, ParsedCompanyPayload
 
 CEIDG_STATUS_MAPPING = {
     "AKTYWNY": "ACTIVE",
@@ -116,7 +49,7 @@ class CeidgRawCompany(BaseModel):
     dataZalozenia: Optional[str] = None
 
     class Config:
-        extra = "allow"  # Allow unexpected fields from CEIDG without breaking
+        extra = "allow"
 
     def to_normalized_payload(self, raw_dict: dict) -> ParsedCompanyPayload:
         """Transforms validated CEIDG payload into normalized database models."""
@@ -219,63 +152,4 @@ class CeidgRawCompany(BaseModel):
             company=company,
             addresses=addresses,
             industries=industries
-        )
-
-
-# ==============================================================================
-# 3. MINISTRY OF FINANCE (MF) WHITE LIST VAT SCHEMAS & PARSER
-# ==============================================================================
-
-MF_VAT_STATUS_MAPPING = {
-    "Czynny": "ACTIVE",
-    "Zwolniony": "EXEMPT",
-    "Niezarejestrowany": "NOT_REGISTERED"
-}
-
-
-class MfVatSubjectRaw(BaseModel):
-    """Raw entity data from MF White List API."""
-    name: Optional[str] = None
-    nip: Optional[str] = None
-    statusVat: Optional[str] = "Niezarejestrowany"
-    regon: Optional[str] = None
-    pesel: Optional[str] = None
-    krs: Optional[str] = None
-    residenceAddress: Optional[str] = None
-    workingAddress: Optional[str] = None
-    accountNumbers: Optional[List[str]] = Field(default_factory=list)
-    hasVirtualAccounts: Optional[bool] = False
-    registrationLegalDate: Optional[str] = None
-    registrationDenialDate: Optional[str] = None
-    restorationDate: Optional[str] = None
-    removalDate: Optional[str] = None
-
-    class Config:
-        extra = "allow"
-
-    def to_normalized_vat(self, company_id: str, request_id: Optional[str] = None) -> VatEnrichmentCreate:
-        raw_status = (self.statusVat or "").strip()
-        normalized_status = MF_VAT_STATUS_MAPPING.get(raw_status, "UNKNOWN")
-        is_active = (normalized_status == "ACTIVE")
-
-        def parse_date(d_str: Optional[str]) -> Optional[date]:
-            if not d_str:
-                return None
-            try:
-                return datetime.strptime(d_str[:10], "%Y-%m-%d").date()
-            except (ValueError, TypeError):
-                return None
-
-        return VatEnrichmentCreate(
-            company_id=company_id,
-            nip=self.nip or "",
-            vat_status=normalized_status,
-            is_vat_active=is_active,
-            bank_accounts=self.accountNumbers or [],
-            has_virtual_accounts=bool(self.hasVirtualAccounts),
-            registration_legal_date=parse_date(self.registrationLegalDate),
-            removal_date=parse_date(self.removalDate),
-            restoration_date=parse_date(self.restorationDate),
-            request_id=request_id,
-            raw_data=self.model_dump()
         )

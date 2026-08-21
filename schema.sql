@@ -5,6 +5,8 @@
 
 -- Enable UUID extension for unique primary keys
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+-- Enable Trigram extension for fast fuzzy name search & autocomplete
+CREATE EXTENSION IF NOT EXISTS "pg_trgm";
 
 -- ------------------------------------------------------------------------------
 -- 1. COMPANIES (Tabela główna - uniwersalna dla CEIDG, KRS, ARES, RPO, ONRC itp.)
@@ -48,6 +50,13 @@ CREATE INDEX IF NOT EXISTS idx_companies_country_regdate ON companies(country_co
 CREATE INDEX IF NOT EXISTS idx_companies_status ON companies(status);
 CREATE INDEX IF NOT EXISTS idx_companies_source ON companies(source);
 CREATE INDEX IF NOT EXISTS idx_companies_created_at ON companies(created_at);
+
+-- Złożony indeks dla SaaS (filtry leadów: kraj + status + data rejestracji malejąco)
+CREATE INDEX IF NOT EXISTS idx_companies_leads_search ON companies(country_code, status, registration_date DESC);
+
+-- Indeks GIN Trigram dla superszybkiego autouzupełniania i wyszukiwania po nazwie firmy
+CREATE INDEX IF NOT EXISTS idx_companies_name_trgm ON companies USING gin (name gin_trgm_ops);
+
 
 
 -- ------------------------------------------------------------------------------

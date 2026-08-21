@@ -1,12 +1,13 @@
 import os
 import json
 from datetime import date, datetime, timedelta
-from typing import Optional
+from typing import Optional, List
 import psycopg
 from dotenv import load_dotenv
 
-from ceidg_client import CeidgClient
-from models import ParsedCompanyPayload
+from clients.krs_client import KrsClient
+from models.common import ParsedCompanyPayload
+from models.krs import KrsRawOdpis
 
 load_dotenv()
 
@@ -19,25 +20,25 @@ DB_PASS = os.getenv("DB_PASS", "")
 CONN_STR = f"host={DB_HOST} port={DB_PORT} dbname={DB_NAME} user={DB_USER} password={DB_PASS}"
 
 
-class CeidgPipeline:
+class KrsPipeline:
     """
-    Automated ingestion pipeline:
-    - Tracks sync state in sync_logs (Incremental Sync)
-    - Fetches newly registered companies from CEIDG API
-    - Validates data via Pydantic
-    - Performs idempotent atomic relational UPSERT into PostgreSQL
+    Automated ingestion pipeline for National Court Register (KRS):
+    - Tracks sync state in sync_logs table (source='KRS')
+    - Fetches newly registered and updated companies (specifically Sp. z o.o.) from KRS API
+    - Validates data with Pydantic
+    - Performs idempotent relational atomic UPSERT into PostgreSQL
     """
 
     def __init__(self, conn_str: str = CONN_STR):
         self.conn_str = conn_str
-        self.client = CeidgClient()
+        self.client = KrsClient()
 
     def get_last_sync_date(self, conn: psycopg.Connection) -> Optional[date]:
-        """Retrieves the latest successfully synced date from sync_logs."""
+        """Retrieves the latest successfully synced date from sync_logs for KRS."""
         query = """
             SELECT date_to 
             FROM sync_logs 
-            WHERE source = 'CEIDG' AND status = 'SUCCESS' AND date_to IS NOT NULL
+            WHERE source = 'KRS' AND status = 'SUCCESS' AND date_to IS NOT NULL
             ORDER BY finished_at DESC 
             LIMIT 1;
         """
@@ -48,15 +49,21 @@ class CeidgPipeline:
                 return row[0]
         return None
 
-    def create_sync_log(self, conn: psycopg.Connection, date_from: Optional[date], date_to: Optional[date]) -> str:
+    def create_sync_log(
+        self,
+        conn: psycopg.Connection,
+        date_from: Optional[date],
+        date_to: Optional[date],
+        sync_type: str = "INCREMENTAL"
+    ) -> str:
         """Creates a new sync log entry in IN_PROGRESS status."""
         query = """
             INSERT INTO sync_logs (country_code, source, sync_type, status, date_from, date_to, started_at)
-            VALUES ('PL', 'CEIDG', 'INCREMENTAL', 'IN_PROGRESS', %s, %s, CURRENT_TIMESTAMP)
+            VALUES ('PL', 'KRS', %s, 'IN_PROGRESS', %s, %s, CURRENT_TIMESTAMP)
             RETURNING id;
         """
         with conn.cursor() as cur:
-            cur.execute(query, (date_from, date_to))
+            cur.execute(query, (sync_type, date_from, date_to))
             log_id = cur.fetchone()[0]
             conn.commit()
             return str(log_id)
@@ -105,6 +112,8 @@ class CeidgPipeline:
                 name = EXCLUDED.name,
                 short_name = EXCLUDED.short_name,
                 status = EXCLUDED.status,
+                legal_form = EXCLUDED.legal_form,
+                court_id = COALESCE(EXCLUDED.court_id, companies.court_id),
                 reg_id = COALESCE(EXCLUDED.reg_id, companies.reg_id),
                 vat_id = COALESCE(EXCLUDED.vat_id, companies.vat_id),
                 registration_date = COALESCE(EXCLUDED.registration_date, companies.registration_date),
@@ -184,84 +193,109 @@ class CeidgPipeline:
 
         return str(company_id)
 
+    def sync_krs_numbers(self, krs_numbers: List[str], filter_sp_z_oo: bool = False) -> int:
+        """
+        Directly fetches and persists a specific list of KRS numbers.
+        """
+        print(f"🚀 Starting direct KRS sync for {len(krs_numbers)} entities...")
+        total_upserted = 0
+
+        with psycopg.connect(self.conn_str) as conn:
+            with conn.cursor() as cur:
+                for krs in krs_numbers:
+                    clean_krs = str(krs).strip().zfill(10)
+                    print(f"🔍 Fetching KRS {clean_krs}...")
+                    odpis = self.client.get_odpis_aktualny(clean_krs, register="P")
+                    if not odpis:
+                        print(f"⚠️ KRS {clean_krs} not found in Rejestr Przedsiębiorców (P).")
+                        continue
+
+                    # Filter for Sp. z o.o. if requested
+                    if filter_sp_z_oo:
+                        dp = odpis.dane.dzial1.danePodmiotu if (odpis.dane and odpis.dane.dzial1) else None
+                        forma = (dp.formaPrawna or "").upper() if dp else ""
+                        if "OGRANICZONĄ" not in forma and forma != "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ":
+                            print(f"⏭️ Skipping non-LLC entity ({forma}).")
+                            continue
+
+                    payload = odpis.to_normalized_payload(odpis.model_dump())
+                    comp_id = self.upsert_company(cur, payload)
+                    total_upserted += 1
+                    print(f"✅ Upserted: {payload.company.name} (ID: {comp_id})")
+
+            conn.commit()
+
+        print(f"\n🎉 Direct KRS sync completed. Upserted: {total_upserted}")
+        return total_upserted
+
     def run_sync(
         self,
         date_from: Optional[date] = None,
         date_to: Optional[date] = None,
-        page_size: int = 25,
-        max_pages: Optional[int] = None,
-        full_history: bool = False
+        filter_sp_z_oo: bool = True,
+        limit: Optional[int] = None,
+        delay_between_requests: float = 0.15
     ):
         """
         Main execution flow:
         - Calculates date range for incremental sync if not provided.
-        - If full_history=True, fetches all companies without date constraints.
-        - Streams batches from CEIDG API.
+        - Streams batches of changed companies from KRS Hourly Bulletin and OdpisAktualny endpoints.
         - Saves to PostgreSQL in transactional batches.
-        - Records audit log.
+        - Records audit log in sync_logs.
         """
         today = date.today()
-        sync_type = "FULL" if full_history else "INCREMENTAL"
 
         with psycopg.connect(self.conn_str) as conn:
-            # Determine sync dates
-            if not full_history and not date_from:
+            if not date_from:
                 last_date = self.get_last_sync_date(conn)
                 if last_date:
-                    # Sync from the last date (overlap of 1 day to catch any late registrations)
                     date_from = last_date - timedelta(days=1)
                 else:
-                    # Default to last 2 days if first time running
-                    date_from = today - timedelta(days=2)
+                    date_from = today - timedelta(days=1)
 
-            if not full_history and not date_to:
+            if not date_to:
                 date_to = today
 
-            date_info = f"{date_from} -> {date_to}" if date_from else "ALL HISTORY (NO DATE LIMIT)"
-            print(f"🚀 Starting CEIDG Sync [{sync_type}]: {date_info}")
-            log_id = self.create_sync_log(conn, date_from, date_to)
+            sync_type = "INCREMENTAL"
+            entity_type_info = "Sp. z o.o. only" if filter_sp_z_oo else "All legal forms"
+            print(f"🚀 Starting KRS Sync [{sync_type}]: {date_from} -> {date_to} ({entity_type_info})")
+
+            log_id = self.create_sync_log(conn, date_from, date_to, sync_type=sync_type)
 
             total_fetched = 0
             total_upserted = 0
 
             try:
-                # Stream paginated batches from API
-                for raw_batch in self.client.get_new_companies(
+                for raw_batch in self.client.get_changed_companies(
                     date_from=date_from,
                     date_to=date_to,
-                    page_size=page_size,
-                    max_pages=max_pages
+                    filter_sp_z_oo=filter_sp_z_oo,
+                    batch_size=25,
+                    delay_between_requests=delay_between_requests
                 ):
                     total_fetched += len(raw_batch)
 
                     with conn.cursor() as cur:
-                        for raw_model in raw_batch:
-                            # Transform to normalized payload
-                            payload = raw_model.to_normalized_payload(raw_model.model_dump())
-                            
-                            # Perform idempotent database upsert
+                        for odpis in raw_batch:
+                            payload = odpis.to_normalized_payload(odpis.model_dump())
                             self.upsert_company(cur, payload)
                             total_upserted += 1
+
+                            if limit and total_upserted >= limit:
+                                break
 
                         conn.commit()
                         print(f"💾 Persisted batch to DB. Total upserted: {total_upserted}")
 
+                    if limit and total_upserted >= limit:
+                        print(f"🏁 Reached record limit ({limit}). Stopping sync.")
+                        break
+
                 self.finish_sync_log(conn, log_id, "SUCCESS", total_fetched, total_upserted)
-                print(f"\n🎉 Sync completed successfully! Fetched: {total_fetched}, Upserted: {total_upserted}")
+                print(f"\n🎉 KRS Sync completed successfully! Fetched: {total_fetched}, Upserted: {total_upserted}")
 
             except Exception as e:
-                print(f"\n❌ Pipeline failed with error: {e}")
+                print(f"\n❌ KRS Pipeline failed with error: {e}")
                 conn.rollback()
                 self.finish_sync_log(conn, log_id, "FAILED", total_fetched, total_upserted, error_message=str(e))
                 raise e
-
-
-if __name__ == "__main__":
-    pipeline = CeidgPipeline()
-    # Test run: sync today's & yesterday's newly registered companies (max 2 pages for test)
-    pipeline.run_sync(
-        date_from=date.today() - timedelta(days=2),
-        date_to=date.today(),
-        page_size=25,
-        max_pages=2
-    )

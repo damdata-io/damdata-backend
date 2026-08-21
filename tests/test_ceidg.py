@@ -1,0 +1,88 @@
+"""
+Unit tests for CEIDG parser and data normalization.
+"""
+import unittest
+from datetime import date
+from models.ceidg import CeidgRawCompany
+
+
+SAMPLE_CEIDG_JSON = {
+    "id": "11111111-2222-3333-4444-555555555555",
+    "nazwa": "JAN KOWALSKI USŁUGI IT",
+    "status": "AKTYWNY",
+    "wlasciciel": {
+        "imie": "JAN",
+        "nazwisko": "KOWALSKI",
+        "nip": "1234567890",
+        "regon": "123456789"
+    },
+    "adresDzialalnosci": {
+        "ulica": "MARSZAŁKOWSKA",
+        "budynek": "10",
+        "lokal": "5",
+        "miasto": "WARSZAWA",
+        "kod": "00-001",
+        "powiat": "M.ST. WARSZAWA",
+        "wojewodztwo": "MAZOWIECKIE",
+        "kraj": "PL"
+    },
+    "adresKorespondencyjny": {
+        "ulica": "PROSTA",
+        "budynek": "1",
+        "miasto": "WARSZAWA",
+        "kod": "00-850",
+        "wojewodztwo": "MAZOWIECKIE"
+    },
+    "pkdGlowny": "62.01.Z",
+    "pkd": ["62.01.Z", "62.02.Z", "63.11.Z"],
+    "dataRozpoczecia": "2026-01-15",
+    "dataWpisuDoRejestru": "2026-01-10"
+}
+
+
+class TestCeidgNormalization(unittest.TestCase):
+    """Test CEIDG raw data validation and normalization."""
+
+    def test_parse_ceidg_company(self):
+        raw = CeidgRawCompany(**SAMPLE_CEIDG_JSON)
+        payload = raw.to_normalized_payload(SAMPLE_CEIDG_JSON)
+
+        c = payload.company
+        self.assertEqual(c.country_code, "PL")
+        self.assertEqual(c.source, "CEIDG")
+        self.assertEqual(c.legal_form, "SOLE_PROPRIETORSHIP")
+        self.assertEqual(c.tax_id, "1234567890")
+        self.assertEqual(c.vat_id, "PL1234567890")
+        self.assertEqual(c.reg_id, "123456789")
+        self.assertEqual(c.name, "JAN KOWALSKI USŁUGI IT")
+        self.assertEqual(c.short_name, "JAN KOWALSKI")
+        self.assertEqual(c.status, "ACTIVE")
+        self.assertEqual(c.registration_date, date(2026, 1, 10))
+        self.assertEqual(c.start_date, date(2026, 1, 15))
+
+        # Addresses
+        self.assertEqual(len(payload.addresses), 2)
+        main_addr = payload.addresses[0]
+        self.assertEqual(main_addr.address_type, "MAIN")
+        self.assertEqual(main_addr.street, "MARSZAŁKOWSKA")
+        self.assertEqual(main_addr.building_no, "10")
+        self.assertEqual(main_addr.apartment_no, "5")
+        self.assertEqual(main_addr.city, "WARSZAWA")
+        self.assertEqual(main_addr.voivodeship, "MAZOWIECKIE")
+
+        corr_addr = payload.addresses[1]
+        self.assertEqual(corr_addr.address_type, "CORRESPONDENCE")
+        self.assertEqual(corr_addr.street, "PROSTA")
+
+        # Industries
+        self.assertEqual(len(payload.industries), 3)
+        self.assertEqual(payload.industries[0].code, "62.01.Z")
+        self.assertTrue(payload.industries[0].is_main)
+        self.assertEqual(payload.industries[1].code, "62.02.Z")
+        self.assertFalse(payload.industries[1].is_main)
+        self.assertEqual(payload.industries[2].code, "63.11.Z")
+        self.assertFalse(payload.industries[2].is_main)
+
+
+if __name__ == "__main__":
+    unittest.main()
