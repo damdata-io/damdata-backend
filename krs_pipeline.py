@@ -1,0 +1,306 @@
+import os
+import json
+from datetime import date, datetime, timedelta
+from typing import Optional, List
+import psycopg
+from dotenv import load_dotenv
+
+from krs_client import KrsClient
+from models import ParsedCompanyPayload, KrsRawOdpis
+
+load_dotenv()
+
+DB_HOST = os.getenv("DB_HOST", "localhost")
+DB_PORT = int(os.getenv("DB_PORT", 5432))
+DB_NAME = os.getenv("DB_NAME", "damdata")
+DB_USER = os.getenv("DB_USER", "postgres")
+DB_PASS = os.getenv("DB_PASS", "")
+
+CONN_STR = f"host={DB_HOST} port={DB_PORT} dbname={DB_NAME} user={DB_USER} password={DB_PASS}"
+
+
+class KrsPipeline:
+    """
+    Automated ingestion pipeline for National Court Register (KRS):
+    - Tracks sync state in sync_logs table (source='KRS')
+    - Fetches newly registered and updated companies (specifically Sp. z o.o.) from KRS API
+    - Validates data with Pydantic
+    - Performs idempotent relational atomic UPSERT into PostgreSQL
+    """
+
+    def __init__(self, conn_str: str = CONN_STR):
+        self.conn_str = conn_str
+        self.client = KrsClient()
+
+    def get_last_sync_date(self, conn: psycopg.Connection) -> Optional[date]:
+        """Retrieves the latest successfully synced date from sync_logs for KRS."""
+        query = """
+            SELECT date_to 
+            FROM sync_logs 
+            WHERE source = 'KRS' AND status = 'SUCCESS' AND date_to IS NOT NULL
+            ORDER BY finished_at DESC 
+            LIMIT 1;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query)
+            row = cur.fetchone()
+            if row and row[0]:
+                return row[0]
+        return None
+
+    def create_sync_log(
+        self,
+        conn: psycopg.Connection,
+        date_from: Optional[date],
+        date_to: Optional[date],
+        sync_type: str = "INCREMENTAL"
+    ) -> str:
+        """Creates a new sync log entry in IN_PROGRESS status."""
+        query = """
+            INSERT INTO sync_logs (country_code, source, sync_type, status, date_from, date_to, started_at)
+            VALUES ('PL', 'KRS', %s, 'IN_PROGRESS', %s, %s, CURRENT_TIMESTAMP)
+            RETURNING id;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, (sync_type, date_from, date_to))
+            log_id = cur.fetchone()[0]
+            conn.commit()
+            return str(log_id)
+
+    def finish_sync_log(
+        self,
+        conn: psycopg.Connection,
+        log_id: str,
+        status: str,
+        records_fetched: int,
+        records_upserted: int,
+        error_message: Optional[str] = None
+    ):
+        """Updates sync log entry upon completion or failure."""
+        query = """
+            UPDATE sync_logs
+            SET status = %s,
+                records_fetched = %s,
+                records_upserted = %s,
+                error_message = %s,
+                finished_at = CURRENT_TIMESTAMP
+            WHERE id = %s;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, (status, records_fetched, records_upserted, error_message, log_id))
+            conn.commit()
+
+    def upsert_company(self, cur: psycopg.Cursor, payload: ParsedCompanyPayload) -> str:
+        """
+        Idempotently inserts or updates a company, its addresses, and industry codes in a single transaction.
+        Returns the company UUID.
+        """
+        c = payload.company
+
+        # 1. Upsert Company
+        company_sql = """
+            INSERT INTO companies (
+                country_code, source, source_id, legal_form, tax_id, vat_id, reg_id, court_id,
+                name, short_name, status, registration_date, start_date, raw_data, updated_at
+            )
+            VALUES (
+                %(country_code)s, %(source)s, %(source_id)s, %(legal_form)s, %(tax_id)s, %(vat_id)s, %(reg_id)s, %(court_id)s,
+                %(name)s, %(short_name)s, %(status)s, %(registration_date)s, %(start_date)s, %(raw_data)s, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (country_code, tax_id) DO UPDATE SET
+                name = EXCLUDED.name,
+                short_name = EXCLUDED.short_name,
+                status = EXCLUDED.status,
+                legal_form = EXCLUDED.legal_form,
+                court_id = COALESCE(EXCLUDED.court_id, companies.court_id),
+                reg_id = COALESCE(EXCLUDED.reg_id, companies.reg_id),
+                vat_id = COALESCE(EXCLUDED.vat_id, companies.vat_id),
+                registration_date = COALESCE(EXCLUDED.registration_date, companies.registration_date),
+                start_date = COALESCE(EXCLUDED.start_date, companies.start_date),
+                raw_data = EXCLUDED.raw_data,
+                updated_at = CURRENT_TIMESTAMP
+            RETURNING id;
+        """
+
+        cur.execute(company_sql, {
+            "country_code": c.country_code,
+            "source": c.source,
+            "source_id": c.source_id,
+            "legal_form": c.legal_form,
+            "tax_id": c.tax_id,
+            "vat_id": c.vat_id,
+            "reg_id": c.reg_id,
+            "court_id": c.court_id,
+            "name": c.name,
+            "short_name": c.short_name,
+            "status": c.status,
+            "registration_date": c.registration_date,
+            "start_date": c.start_date,
+            "raw_data": json.dumps(c.raw_data)
+        })
+        company_id = cur.fetchone()[0]
+
+        # 2. Upsert Addresses
+        address_sql = """
+            INSERT INTO addresses (
+                company_id, address_type, street, building_no, apartment_no,
+                postal_code, city, county, voivodeship, country_code, updated_at
+            )
+            VALUES (
+                %(company_id)s, %(address_type)s, %(street)s, %(building_no)s, %(apartment_no)s,
+                %(postal_code)s, %(city)s, %(county)s, %(voivodeship)s, %(country_code)s, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (company_id, address_type) DO UPDATE SET
+                street = EXCLUDED.street,
+                building_no = EXCLUDED.building_no,
+                apartment_no = EXCLUDED.apartment_no,
+                postal_code = EXCLUDED.postal_code,
+                city = EXCLUDED.city,
+                county = EXCLUDED.county,
+                voivodeship = EXCLUDED.voivodeship,
+                country_code = EXCLUDED.country_code,
+                updated_at = CURRENT_TIMESTAMP;
+        """
+        for addr in payload.addresses:
+            cur.execute(address_sql, {
+                "company_id": company_id,
+                "address_type": addr.address_type,
+                "street": addr.street,
+                "building_no": addr.building_no,
+                "apartment_no": addr.apartment_no,
+                "postal_code": addr.postal_code,
+                "city": addr.city,
+                "county": addr.county,
+                "voivodeship": addr.voivodeship,
+                "country_code": addr.country_code
+            })
+
+        # 3. Upsert Industry (PKD/NACE) Codes
+        industry_sql = """
+            INSERT INTO company_industries (company_id, code, code_type, is_main)
+            VALUES (%(company_id)s, %(code)s, %(code_type)s, %(is_main)s)
+            ON CONFLICT (company_id, code) DO UPDATE SET
+                is_main = EXCLUDED.is_main;
+        """
+        for ind in payload.industries:
+            cur.execute(industry_sql, {
+                "company_id": company_id,
+                "code": ind.code,
+                "code_type": ind.code_type,
+                "is_main": ind.is_main
+            })
+
+        return str(company_id)
+
+    def sync_krs_numbers(self, krs_numbers: List[str], filter_sp_z_oo: bool = False) -> int:
+        """
+        Directly fetches and persists a specific list of KRS numbers.
+        """
+        print(f"🚀 Starting direct KRS sync for {len(krs_numbers)} entities...")
+        total_upserted = 0
+
+        with psycopg.connect(self.conn_str) as conn:
+            with conn.cursor() as cur:
+                for krs in krs_numbers:
+                    clean_krs = str(krs).strip().zfill(10)
+                    print(f"🔍 Fetching KRS {clean_krs}...")
+                    odpis = self.client.get_odpis_aktualny(clean_krs, register="P")
+                    if not odpis:
+                        print(f"⚠️ KRS {clean_krs} not found in Rejestr Przedsiębiorców (P).")
+                        continue
+
+                    # Filter for Sp. z o.o. if requested
+                    if filter_sp_z_oo:
+                        dp = odpis.dane.dzial1.danePodmiotu if (odpis.dane and odpis.dane.dzial1) else None
+                        forma = (dp.formaPrawna or "").upper() if dp else ""
+                        if "OGRANICZONĄ" not in forma and forma != "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ":
+                            print(f"⏭️ Skipping non-LLC entity ({forma}).")
+                            continue
+
+                    payload = odpis.to_normalized_payload(odpis.model_dump())
+                    comp_id = self.upsert_company(cur, payload)
+                    total_upserted += 1
+                    print(f"✅ Upserted: {payload.company.name} (ID: {comp_id})")
+
+            conn.commit()
+
+        print(f"\n🎉 Direct KRS sync completed. Upserted: {total_upserted}")
+        return total_upserted
+
+    def run_sync(
+        self,
+        date_from: Optional[date] = None,
+        date_to: Optional[date] = None,
+        filter_sp_z_oo: bool = True,
+        limit: Optional[int] = None,
+        delay_between_requests: float = 0.15
+    ):
+        """
+        Main execution flow:
+        - Calculates date range for incremental sync if not provided.
+        - Streams batches of changed companies from KRS Hourly Bulletin and OdpisAktualny endpoints.
+        - Saves to PostgreSQL in transactional batches.
+        - Records audit log in sync_logs.
+        """
+        today = date.today()
+
+        with psycopg.connect(self.conn_str) as conn:
+            if not date_from:
+                last_date = self.get_last_sync_date(conn)
+                if last_date:
+                    date_from = last_date - timedelta(days=1)
+                else:
+                    date_from = today - timedelta(days=1)
+
+            if not date_to:
+                date_to = today
+
+            sync_type = "INCREMENTAL"
+            entity_type_info = "Sp. z o.o. only" if filter_sp_z_oo else "All legal forms"
+            print(f"🚀 Starting KRS Sync [{sync_type}]: {date_from} -> {date_to} ({entity_type_info})")
+
+            log_id = self.create_sync_log(conn, date_from, date_to, sync_type=sync_type)
+
+            total_fetched = 0
+            total_upserted = 0
+
+            try:
+                for raw_batch in self.client.get_changed_companies(
+                    date_from=date_from,
+                    date_to=date_to,
+                    filter_sp_z_oo=filter_sp_z_oo,
+                    batch_size=25,
+                    delay_between_requests=delay_between_requests
+                ):
+                    total_fetched += len(raw_batch)
+
+                    with conn.cursor() as cur:
+                        for odpis in raw_batch:
+                            payload = odpis.to_normalized_payload(odpis.model_dump())
+                            self.upsert_company(cur, payload)
+                            total_upserted += 1
+
+                            if limit and total_upserted >= limit:
+                                break
+
+                        conn.commit()
+                        print(f"💾 Persisted batch to DB. Total upserted: {total_upserted}")
+
+                    if limit and total_upserted >= limit:
+                        print(f"🏁 Reached record limit ({limit}). Stopping sync.")
+                        break
+
+                self.finish_sync_log(conn, log_id, "SUCCESS", total_fetched, total_upserted)
+                print(f"\n🎉 KRS Sync completed successfully! Fetched: {total_fetched}, Upserted: {total_upserted}")
+
+            except Exception as e:
+                print(f"\n❌ KRS Pipeline failed with error: {e}")
+                conn.rollback()
+                self.finish_sync_log(conn, log_id, "FAILED", total_fetched, total_upserted, error_message=str(e))
+                raise e
+
+
+if __name__ == "__main__":
+    pipeline = KrsPipeline()
+    # Test run: sync a known KRS company
+    pipeline.sync_krs_numbers(["0000001721"])
