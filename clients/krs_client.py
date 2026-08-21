@@ -1,12 +1,12 @@
 import os
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Generator, Optional, Dict, Any, List, Set
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from dotenv import load_dotenv
 
-from models import KrsRawOdpis
+from models.krs import KrsRawOdpis
 
 load_dotenv()
 
@@ -58,7 +58,7 @@ class KrsClient:
     def _fetch_json(self, client: httpx.Client, url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
         """
         Executes HTTP GET request with automatic retry on 429 and network errors.
-        Returns JSON dictionary on 200, None on 404, or raises for other HTTP errors.
+        Returns JSON dictionary on 200, None on 204/404, or raises for other HTTP errors.
         """
         response = client.get(url, headers=self.headers, params=params, timeout=self.timeout)
 
@@ -190,19 +190,3 @@ class KrsClient:
                 yield batch
 
             current_date += one_day
-
-
-if __name__ == "__main__":
-    # Test client with a known sample KRS
-    client = KrsClient()
-    test_krs = "0000001721"
-    print(f"Testing KRS client for KRS {test_krs}...")
-    odpis = client.get_odpis_aktualny(test_krs)
-    if odpis and odpis.dane and odpis.dane.dzial1 and odpis.dane.dzial1.danePodmiotu:
-        dp = odpis.dane.dzial1.danePodmiotu
-        print(f"✅ Found: {dp.nazwa}")
-        print(f"   Forma prawna: {dp.formaPrawna}")
-        print(f"   NIP: {dp.identyfikatory.nip if dp.identyfikatory else 'N/A'}")
-        print(f"   REGON: {dp.identyfikatory.regon if dp.identyfikatory else 'N/A'}")
-    else:
-        print("❌ Record not found or error occurred.")

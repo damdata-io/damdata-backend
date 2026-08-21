@@ -4,7 +4,7 @@ Executes synchronization using CeidgPipeline with configurable CLI arguments.
 """
 import argparse
 from datetime import date, timedelta
-from pipeline import CeidgPipeline
+from pipelines.ceidg_pipeline import CeidgPipeline
 
 
 def main():

@@ -5,7 +5,7 @@ import unittest
 from datetime import date
 from unittest.mock import MagicMock, patch
 
-from models import (
+from models.krs import (
     KrsRawOdpis,
     KrsRawNaglowekA,
     KrsRawDane,
@@ -21,8 +21,8 @@ from models import (
     KrsRawPrzedmiotDzialalnosciItem,
     KRS_LEGAL_FORM_MAPPING,
 )
-from krs_client import KrsClient
-from krs_pipeline import KrsPipeline
+from clients.krs_client import KrsClient
+from pipelines.krs_pipeline import KrsPipeline
 
 
 SAMPLE_SP_Z_OO_JSON = {
@@ -196,6 +196,7 @@ class TestKrsClient(unittest.TestCase):
     def test_get_odpis_aktualny_success(self, mock_get):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
+        mock_resp.content = b'{"odpis": {}}'
         mock_resp.json.return_value = {"odpis": SAMPLE_SP_Z_OO_JSON}
         mock_get.return_value = mock_resp
 
@@ -209,6 +210,7 @@ class TestKrsClient(unittest.TestCase):
     def test_get_odpis_aktualny_404(self, mock_get):
         mock_resp = MagicMock()
         mock_resp.status_code = 404
+        mock_resp.content = b""
         mock_get.return_value = mock_resp
 
         client = KrsClient()
@@ -219,7 +221,8 @@ class TestKrsClient(unittest.TestCase):
     def test_get_bulletin_changed_krs(self, mock_get):
         mock_resp = MagicMock()
         mock_resp.status_code = 200
-        mock_resp.json.return_value = ["1721", "9446", "1721", "18227"]  # Contains duplicates
+        mock_resp.content = b'["1721", "9446", "1721", "18227"]'
+        mock_resp.json.return_value = ["1721", "9446", "1721", "18227"]
         mock_get.return_value = mock_resp
 
         client = KrsClient()

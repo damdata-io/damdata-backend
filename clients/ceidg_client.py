@@ -1,22 +1,26 @@
 import os
 import time
-from datetime import date, datetime
+from datetime import date
 from typing import Generator, Optional, Dict, Any, List
 import httpx
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from dotenv import load_dotenv
 
-from models import CeidgRawCompany
+from models.ceidg import CeidgRawCompany
 
 load_dotenv()
 
 CEIDG_API_TOKEN = os.getenv("CEIDG_API_TOKEN")
 CEIDG_API_URL = "https://dane.biznes.gov.pl/api/ceidg/v3/firmy"
 
-# Custom exception for rate limit to trigger tenacity retry
-class RateLimitException(Exception):
+
+class CeidgRateLimitException(Exception):
     """Raised when CEIDG API returns 429 Too Many Requests."""
     pass
+
+
+# Backward compatibility alias
+RateLimitException = CeidgRateLimitException
 
 
 class CeidgClient:
@@ -37,7 +41,7 @@ class CeidgClient:
         }
 
     @retry(
-        retry=retry_if_exception_type((RateLimitException, httpx.NetworkError, httpx.TimeoutException)),
+        retry=retry_if_exception_type((CeidgRateLimitException, httpx.NetworkError, httpx.TimeoutException)),
         wait=wait_exponential(multiplier=1.5, min=2, max=30),
         stop=stop_after_attempt(5),
         reraise=True
@@ -50,7 +54,7 @@ class CeidgClient:
 
         if response.status_code == 429:
             print("⏳ [Rate Limit] CEIDG API 429 received. Backing off with Tenacity...")
-            raise RateLimitException("CEIDG API Rate Limit exceeded.")
+            raise CeidgRateLimitException("CEIDG API Rate Limit exceeded.")
 
         if response.status_code != 200:
             print(f"❌ [API Error] Status {response.status_code}: {response.text}")
@@ -128,13 +132,3 @@ class CeidgClient:
                 # Polite delay between requests to prevent hitting rate limits
                 if delay_between_requests > 0:
                     time.sleep(delay_between_requests)
-
-
-if __name__ == "__main__":
-    # Quick test of the client
-    client = CeidgClient()
-    print("Testing CEIDG client (fetching 1 page)...")
-    for batch in client.get_new_companies(page_size=5, max_pages=1):
-        for comp in batch:
-            owner = comp.wlasciciel.imie + " " + comp.wlasciciel.nazwisko if comp.wlasciciel else "Brak"
-            print(f"-> {comp.nazwa} | NIP: {comp.wlasciciel.nip if comp.wlasciciel else 'N/A'} | Owner: {owner}")

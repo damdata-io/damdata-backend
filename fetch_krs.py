@@ -4,7 +4,7 @@ Fetches new entries and updates for limited liability companies (Sp. z o.o.) and
 """
 import argparse
 from datetime import date, datetime, timedelta
-from krs_pipeline import KrsPipeline
+from pipelines.krs_pipeline import KrsPipeline
 
 
 def main():
