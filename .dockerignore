@@ -1,0 +1,22 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Byte-compiled / cache files
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Git & IDE settings
+.git/
+.gitignore
+.idea/
+.vscode/
+.DS_Store
+**/.DS_Store
+
+# Local sensitive files
+.env
+*.log
