@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from typing import List, Optional, Any, Dict
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 
 # ==============================================================================
@@ -52,11 +52,26 @@ class ParsedCompanyPayload(BaseModel):
     industries: List[IndustryCodeCreate] = Field(default_factory=list)
 
 
+class VatEnrichmentCreate(BaseModel):
+    """Normalized record for company_vat_enrichment table."""
+    company_id: str
+    nip: str
+    vat_status: str                     # 'ACTIVE', 'EXEMPT', 'NOT_REGISTERED', 'UNKNOWN'
+    is_vat_active: bool = False
+    bank_accounts: List[str] = Field(default_factory=list)
+    has_virtual_accounts: bool = False
+    registration_legal_date: Optional[date] = None
+    removal_date: Optional[date] = None
+    restoration_date: Optional[date] = None
+    request_id: Optional[str] = None
+    raw_data: Dict[str, Any] = Field(default_factory=dict)
+
+
 # ==============================================================================
 # 2. CEIDG RAW API SCHEMAS & PARSER
 # ==============================================================================
 
-STATUS_MAPPING = {
+CEIDG_STATUS_MAPPING = {
     "AKTYWNY": "ACTIVE",
     "ZAWIESZONY": "SUSPENDED",
     "WYKREŚLONY": "INACTIVE",
@@ -121,7 +136,7 @@ class CeidgRawCompany(BaseModel):
 
         # 3. Status mapping
         status_key = (self.status or "AKTYWNY").upper()
-        normalized_status = STATUS_MAPPING.get(status_key, "ACTIVE")
+        normalized_status = CEIDG_STATUS_MAPPING.get(status_key, "ACTIVE")
 
         # 4. Dates parsing
         def parse_date(d_str: Optional[str]) -> Optional[date]:
@@ -204,4 +219,63 @@ class CeidgRawCompany(BaseModel):
             company=company,
             addresses=addresses,
             industries=industries
+        )
+
+
+# ==============================================================================
+# 3. MINISTRY OF FINANCE (MF) WHITE LIST VAT SCHEMAS & PARSER
+# ==============================================================================
+
+MF_VAT_STATUS_MAPPING = {
+    "Czynny": "ACTIVE",
+    "Zwolniony": "EXEMPT",
+    "Niezarejestrowany": "NOT_REGISTERED"
+}
+
+
+class MfVatSubjectRaw(BaseModel):
+    """Raw entity data from MF White List API."""
+    name: Optional[str] = None
+    nip: Optional[str] = None
+    statusVat: Optional[str] = "Niezarejestrowany"
+    regon: Optional[str] = None
+    pesel: Optional[str] = None
+    krs: Optional[str] = None
+    residenceAddress: Optional[str] = None
+    workingAddress: Optional[str] = None
+    accountNumbers: Optional[List[str]] = Field(default_factory=list)
+    hasVirtualAccounts: Optional[bool] = False
+    registrationLegalDate: Optional[str] = None
+    registrationDenialDate: Optional[str] = None
+    restorationDate: Optional[str] = None
+    removalDate: Optional[str] = None
+
+    class Config:
+        extra = "allow"
+
+    def to_normalized_vat(self, company_id: str, request_id: Optional[str] = None) -> VatEnrichmentCreate:
+        raw_status = (self.statusVat or "").strip()
+        normalized_status = MF_VAT_STATUS_MAPPING.get(raw_status, "UNKNOWN")
+        is_active = (normalized_status == "ACTIVE")
+
+        def parse_date(d_str: Optional[str]) -> Optional[date]:
+            if not d_str:
+                return None
+            try:
+                return datetime.strptime(d_str[:10], "%Y-%m-%d").date()
+            except (ValueError, TypeError):
+                return None
+
+        return VatEnrichmentCreate(
+            company_id=company_id,
+            nip=self.nip or "",
+            vat_status=normalized_status,
+            is_vat_active=is_active,
+            bank_accounts=self.accountNumbers or [],
+            has_virtual_accounts=bool(self.hasVirtualAccounts),
+            registration_legal_date=parse_date(self.registrationLegalDate),
+            removal_date=parse_date(self.removalDate),
+            restoration_date=parse_date(self.restorationDate),
+            request_id=request_id,
+            raw_data=self.model_dump()
         )

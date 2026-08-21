@@ -98,13 +98,41 @@ CREATE INDEX IF NOT EXISTS idx_company_industries_main ON company_industries(com
 
 
 -- ------------------------------------------------------------------------------
--- 4. SYNC_LOGS & STATE (Śledzenie synchronizacji przyrostowej dla każdego kraju)
+-- 4. COMPANY_VAT_ENRICHMENT (Weryfikacja na Białej Liście VAT - Ministerstwo Finansów)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS company_vat_enrichment (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+    nip VARCHAR(20) NOT NULL,
+    vat_status VARCHAR(50) NOT NULL,                 -- 'ACTIVE' (Czynny), 'EXEMPT' (Zwolniony), 'NOT_REGISTERED' (Niezarejestrowany)
+    is_vat_active BOOLEAN NOT NULL DEFAULT FALSE,     -- Czy czynny podatnik VAT
+    bank_accounts TEXT[],                             -- Tablica zgłoszonych rachunków bankowych (IBAN)
+    has_virtual_accounts BOOLEAN DEFAULT FALSE,
+    registration_legal_date DATE,
+    removal_date DATE,
+    restoration_date DATE,
+    request_id VARCHAR(100),                          -- Identyfikator zapytania z MF (dowód sprawdzenia)
+    raw_data JSONB,                                   -- Oryginalna odpowiedź z API MF
+    checked_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT uq_company_vat UNIQUE (company_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_company_vat_nip ON company_vat_enrichment(nip);
+CREATE INDEX IF NOT EXISTS idx_company_vat_status ON company_vat_enrichment(vat_status);
+CREATE INDEX IF NOT EXISTS idx_company_vat_checked_at ON company_vat_enrichment(checked_at);
+CREATE INDEX IF NOT EXISTS idx_company_vat_is_active ON company_vat_enrichment(is_vat_active);
+
+
+-- ------------------------------------------------------------------------------
+-- 5. SYNC_LOGS & STATE (Śledzenie synchronizacji przyrostowej dla każdego kraju)
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS sync_logs (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     country_code VARCHAR(10) NOT NULL DEFAULT 'PL',  -- 'PL', 'CZ', 'SK', 'RO'
-    source VARCHAR(50) NOT NULL,                     -- 'CEIDG', 'KRS', 'ARES', etc.
-    sync_type VARCHAR(50) NOT NULL DEFAULT 'INCREMENTAL', -- 'INCREMENTAL', 'FULL'
+    source VARCHAR(50) NOT NULL,                     -- 'CEIDG', 'KRS', 'ARES', 'MF_VAT', etc.
+    sync_type VARCHAR(50) NOT NULL DEFAULT 'INCREMENTAL', -- 'INCREMENTAL', 'FULL', 'ENRICHMENT'
     status VARCHAR(50) NOT NULL DEFAULT 'IN_PROGRESS',    -- 'IN_PROGRESS', 'SUCCESS', 'FAILED'
     date_from DATE,                                  -- Zakres synchronizacji
     date_to DATE,
