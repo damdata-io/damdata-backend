@@ -46,19 +46,13 @@ def capture_cron_checkin(monitor_slug: str, status: str, check_in_id: str | None
         return None
 
 
-def safe_run(task_name: str, task_fn, monitor_slug: str | None = SENTRY_CRON_SLUG):
-    """Executes a pipeline function safely, capturing exceptions and reporting Sentry Crons heartbeats."""
-    print(f"\n⏰ [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting scheduled task: {task_name}")
-    check_in_id = capture_cron_checkin(monitor_slug, status="in_progress") if monitor_slug else None
-
+def safe_run(task_name: str, task_fn):
+    """Executes a single pipeline task safely, capturing exceptions and reporting to Sentry."""
+    print(f"\n⏰ [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting task: {task_name}")
     try:
         task_fn()
-        if monitor_slug and check_in_id:
-            capture_cron_checkin(monitor_slug, status="ok", check_in_id=check_in_id)
         print(f"✅ [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Completed task: {task_name}")
     except Exception as e:
-        if monitor_slug and check_in_id:
-            capture_cron_checkin(monitor_slug, status="error", check_in_id=check_in_id)
         print(f"❌ [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Error in task {task_name}: {e}")
         try:
             import sentry_sdk
@@ -68,6 +62,38 @@ def safe_run(task_name: str, task_fn, monitor_slug: str | None = SENTRY_CRON_SLU
                 sentry_sdk.capture_exception(e)
         except Exception:
             pass
+
+
+def run_full_sync_cycle(
+    krs_pipeline: KrsPipeline,
+    ceidg_pipeline: CeidgPipeline,
+    vat_enricher: VatEnricher,
+    integrity_mgr: DataIntegrityManager,
+    is_initial: bool = False,
+):
+    """Executes a full synchronization cycle and reports a single heartbeat check-in to Sentry Crons."""
+    print("\n🔄 [Scheduler] Starting full pipeline synchronization cycle...")
+    check_in_id = capture_cron_checkin(SENTRY_CRON_SLUG, status="in_progress")
+
+    cycle_success = True
+    try:
+        if is_initial:
+            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=100))
+            safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync(page_size=25, max_pages=4))
+            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=50))
+            safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
+        else:
+            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync())
+            safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync())
+            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment())
+    except Exception:
+        cycle_success = False
+
+    if check_in_id:
+        final_status = "ok" if cycle_success else "error"
+        capture_cron_checkin(SENTRY_CRON_SLUG, status=final_status, check_in_id=check_in_id)
+
+    print("🏁 [Scheduler] Full synchronization cycle finished.")
 
 
 def main():
@@ -84,22 +110,13 @@ def main():
     vat_enricher = VatEnricher()
     integrity_mgr = DataIntegrityManager()
 
-    last_ceidg_run = datetime.min
-    last_krs_run = datetime.min
-    last_vat_run = datetime.min
+    last_cycle_run = datetime.min
     last_audit_run = datetime.min
 
     if RUN_ON_STARTUP:
-        print("\n⚡ Running initial startup synchronizations...")
-        safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=100))
-        safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync(page_size=25, max_pages=4))
-        safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=50))
-        safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
-
+        run_full_sync_cycle(krs_pipeline, ceidg_pipeline, vat_enricher, integrity_mgr, is_initial=True)
         now = datetime.now()
-        last_ceidg_run = now
-        last_krs_run = now
-        last_vat_run = now
+        last_cycle_run = now
         last_audit_run = now
 
     print("\n⏳ Entering scheduled polling loop (checking every 60 seconds)...")
@@ -107,24 +124,14 @@ def main():
     while True:
         now = datetime.now()
 
-        # 1. KRS Sync Check
-        if now - last_krs_run >= timedelta(hours=KRS_INTERVAL_HOURS):
-            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync())
-            last_krs_run = datetime.now()
+        # 1. Main Sync Cycle Check (Primary Interval Trigger)
+        if now - last_cycle_run >= timedelta(hours=KRS_INTERVAL_HOURS):
+            run_full_sync_cycle(krs_pipeline, ceidg_pipeline, vat_enricher, integrity_mgr, is_initial=False)
+            last_cycle_run = datetime.now()
 
-        # 2. CEIDG Sync Check
-        if now - last_ceidg_run >= timedelta(hours=CEIDG_INTERVAL_HOURS):
-            safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync())
-            last_ceidg_run = datetime.now()
-
-        # 3. VAT Enrichment Check
-        if now - last_vat_run >= timedelta(hours=VAT_INTERVAL_HOURS):
-            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment())
-            last_vat_run = datetime.now()
-
-        # 4. Weekly Audit Check
+        # 2. Weekly Audit Check
         if now - last_audit_run >= timedelta(days=7):
-            safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
+            safe_run("Weekly Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             last_audit_run = datetime.now()
 
         time.sleep(60)

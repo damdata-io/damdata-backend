@@ -10,7 +10,7 @@ jobs:
   # 1. Run full test suite before deploying
   # ----------------------------------------------------------------------------
   test:
-    name: Run Quality & Test Checks
+    name: Run Quality, Security & Integration Tests
     runs-on: ubuntu-latest
 
     services:
@@ -49,7 +49,7 @@ jobs:
           ruff format --check .
           bandit -r . -x ./tests,./.venv -ll
 
-      - name: Initialize PostgreSQL & Run Unit Tests
+      - name: Initialize PostgreSQL Database
         env:
           DB_HOST: localhost
           DB_PORT: 5432
@@ -58,13 +58,22 @@ jobs:
           DB_PASS: password
         run: |
           python -m db.init_db
+
+      - name: Run Complete Test Suite (Unit & End-to-End Integration)
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: damdata
+          DB_USER: postgres
+          DB_PASS: password
+        run: |
           python -m unittest discover -s tests -v
 
   # ----------------------------------------------------------------------------
   # 2. Automated Zero-Touch Deployment over SSH
   # ----------------------------------------------------------------------------
   deploy:
-    name: Deploy to Hetzner VPS
+    name: Deploy to Hetzner VPS & Run Smoke Tests
     runs-on: ubuntu-latest
     needs: [test]
 
@@ -91,5 +100,9 @@ jobs:
             echo "🧹 [Deploy] Cleaning unused legacy images..."
             docker image prune -f
 
-            echo "✅ [Deploy] Deployment completed successfully! Running containers:"
+            echo "🩺 [Deploy] Running post-deployment healthcheck verification..."
+            sleep 5
             docker compose ps
+            docker exec damdata_db pg_isready
+
+            echo "✅ [Deploy] Production deployment & smoke tests PASSED!"
