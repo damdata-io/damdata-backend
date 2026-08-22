@@ -28,9 +28,16 @@ class CeidgPipeline:
     - Performs idempotent atomic relational UPSERT into PostgreSQL
     """
 
-    def __init__(self, conn_str: str = CONN_STR):
+    def __init__(self, conn_str: str = CONN_STR, client: CeidgClient | None = None):
         self.conn_str = conn_str
-        self.client = CeidgClient()
+        self._client = client
+
+    @property
+    def client(self) -> CeidgClient:
+        """Lazily initializes CeidgClient only when network queries are executed."""
+        if self._client is None:
+            self._client = CeidgClient()
+        return self._client
 
     def get_last_sync_date(self, conn: psycopg.Connection) -> date | None:
         """Retrieves the latest successfully synced date from sync_logs."""

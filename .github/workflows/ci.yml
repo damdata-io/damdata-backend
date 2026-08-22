@@ -93,5 +93,6 @@ jobs:
           DB_NAME: damdata
           DB_USER: postgres
           DB_PASS: password
+          CEIDG_API_TOKEN: test_ci_token_12345
         run: |
           python -m unittest discover -s tests -v
