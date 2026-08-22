@@ -90,6 +90,9 @@ class TestVatWhitelistClient(unittest.TestCase):
         mock_get.return_value = mock_resp
 
         client = VatWhitelistClient()
+        # Disable retry sleep during tests for instant execution
+        client.check_nips_batch.retry.wait = lambda *args, **kwargs: 0
+
         with self.assertRaises(MfRateLimitException):
             client.check_nips_batch(["7393215125"])
 

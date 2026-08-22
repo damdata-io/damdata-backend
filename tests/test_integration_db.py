@@ -185,6 +185,13 @@ class TestPostgresIntegration(unittest.TestCase):
         report = manager.scan_and_report()
         self.assertEqual(report["total_issues"], 0)
 
+    @classmethod
+    def tearDownClass(cls):
+        if is_postgres_available():
+            with psycopg.connect(CONN_STR) as conn, conn.cursor() as cur:
+                cur.execute("DELETE FROM companies WHERE tax_id IN ('1234567890', '7393215125');")
+                conn.commit()
+
 
 if __name__ == "__main__":
     unittest.main()
