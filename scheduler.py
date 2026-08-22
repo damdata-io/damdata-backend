@@ -27,11 +27,21 @@ SENTRY_CRON_SLUG = os.getenv("SENTRY_CRON_SLUG", "damdata-scheduler")
 
 
 def capture_cron_checkin(monitor_slug: str, status: str, check_in_id: str | None = None) -> str | None:
-    """Safely records Sentry Crons heartbeat check-in."""
+    """Safely records Sentry Crons heartbeat check-in with auto-provisioning config."""
     try:
         from sentry_sdk.crons import capture_checkin
 
-        return capture_checkin(monitor_slug=monitor_slug, status=status, check_in_id=check_in_id)
+        monitor_config = {
+            "schedule": {"type": "interval", "value": KRS_INTERVAL_HOURS, "unit": "hour"},
+            "checkin_margin": 30,
+            "max_runtime": 60,
+        }
+        return capture_checkin(
+            monitor_slug=monitor_slug,
+            status=status,
+            check_in_id=check_in_id,
+            monitor_config=monitor_config if not check_in_id else None,
+        )
     except Exception:
         return None
 
