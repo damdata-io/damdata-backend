@@ -1,8 +1,7 @@
+import json
 import os
 import time
-import json
-from datetime import date
-from typing import List, Optional, Tuple
+
 import psycopg
 from dotenv import load_dotenv
 
@@ -31,31 +30,30 @@ class VatEnricher:
         self.client = VatWhitelistClient()
 
     def get_companies_to_verify(
-        self,
-        conn: psycopg.Connection,
-        limit: Optional[int] = None,
-        days_stale: int = 30
-    ) -> List[Tuple[str, str]]:
+        self, conn: psycopg.Connection, limit: int | None = None, days_stale: int = 30
+    ) -> list[tuple[str, str]]:
         """
         Finds companies needing VAT verification:
         - Must have a valid 10-digit NIP
         - Not verified yet OR verified more than `days_stale` days ago
         Returns list of (company_id, nip).
         """
-        query = f"""
+        query = """
             SELECT c.id, c.tax_id
             FROM companies c
             LEFT JOIN company_vat_enrichment v ON c.id = v.company_id
             WHERE c.country_code = 'PL'
-              AND c.tax_id ~ '^[0-9]{{10}}$'
-              AND (v.id IS NULL OR v.checked_at < NOW() - INTERVAL '{days_stale} days')
+              AND c.tax_id ~ '^[0-9]{10}$'
+              AND (v.id IS NULL OR v.checked_at < NOW() - make_interval(days => %(days_stale)s))
             ORDER BY c.registration_date DESC NULLS LAST
         """
+        params = {"days_stale": int(days_stale)}
         if limit:
-            query += f" LIMIT {limit}"
+            query += " LIMIT %(limit)s"
+            params["limit"] = int(limit)
 
         with conn.cursor() as cur:
-            cur.execute(query)
+            cur.execute(query, params)
             return [(str(row[0]), str(row[1])) for row in cur.fetchall()]
 
     def upsert_vat_enrichment(self, cur: psycopg.Cursor, enrichment: VatEnrichmentCreate):
@@ -84,26 +82,25 @@ class VatEnricher:
                 checked_at = CURRENT_TIMESTAMP,
                 updated_at = CURRENT_TIMESTAMP;
         """
-        cur.execute(sql, {
-            "company_id": enrichment.company_id,
-            "nip": enrichment.nip,
-            "vat_status": enrichment.vat_status,
-            "is_vat_active": enrichment.is_vat_active,
-            "bank_accounts": enrichment.bank_accounts,
-            "has_virtual_accounts": enrichment.has_virtual_accounts,
-            "registration_legal_date": enrichment.registration_legal_date,
-            "removal_date": enrichment.removal_date,
-            "restoration_date": enrichment.restoration_date,
-            "request_id": enrichment.request_id,
-            "raw_data": json.dumps(enrichment.raw_data)
-        })
+        cur.execute(
+            sql,
+            {
+                "company_id": enrichment.company_id,
+                "nip": enrichment.nip,
+                "vat_status": enrichment.vat_status,
+                "is_vat_active": enrichment.is_vat_active,
+                "bank_accounts": enrichment.bank_accounts,
+                "has_virtual_accounts": enrichment.has_virtual_accounts,
+                "registration_legal_date": enrichment.registration_legal_date,
+                "removal_date": enrichment.removal_date,
+                "restoration_date": enrichment.restoration_date,
+                "request_id": enrichment.request_id,
+                "raw_data": json.dumps(enrichment.raw_data),
+            },
+        )
 
     def run_enrichment(
-        self,
-        limit: Optional[int] = None,
-        batch_size: int = 30,
-        days_stale: int = 30,
-        delay_between_batches: float = 0.5
+        self, limit: int | None = None, batch_size: int = 30, days_stale: int = 30, delay_between_batches: float = 0.5
     ):
         """Main execution flow for VAT enrichment."""
         batch_size = min(batch_size, 30)
@@ -126,7 +123,7 @@ class VatEnricher:
                 company_map = {nip: comp_id for comp_id, nip in chunk}
                 nips_to_query = list(company_map.keys())
 
-                print(f"📡 Querying MF White List [{i+1}-{min(i+batch_size, total_count)}/{total_count}] NIPs...")
+                print(f"📡 Querying MF White List [{i + 1}-{min(i + batch_size, total_count)}/{total_count}] NIPs...")
 
                 try:
                     results_map, request_id = self.client.check_nips_batch(nips_to_query)
@@ -146,7 +143,7 @@ class VatEnricher:
                                 vat_status="NOT_REGISTERED",
                                 is_vat_active=False,
                                 request_id=request_id,
-                                raw_data={"status": "NOT_FOUND_IN_WHITE_LIST"}
+                                raw_data={"status": "NOT_FOUND_IN_WHITE_LIST"},
                             )
 
                         self.upsert_vat_enrichment(cur, norm_vat)
@@ -161,4 +158,6 @@ class VatEnricher:
                 if delay_between_batches > 0:
                     time.sleep(delay_between_batches)
 
-            print(f"\n🎉 VAT Enrichment finished! Total verified: {enriched_count}, Active VAT payers: {active_vat_count}")
+            print(
+                f"\n🎉 VAT Enrichment finished! Total verified: {enriched_count}, Active VAT payers: {active_vat_count}"
+            )

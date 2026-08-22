@@ -1,7 +1,7 @@
-import os
 import json
-from datetime import date, datetime, timedelta
-from typing import Optional
+import os
+from datetime import date, timedelta
+
 import psycopg
 from dotenv import load_dotenv
 
@@ -32,13 +32,13 @@ class CeidgPipeline:
         self.conn_str = conn_str
         self.client = CeidgClient()
 
-    def get_last_sync_date(self, conn: psycopg.Connection) -> Optional[date]:
+    def get_last_sync_date(self, conn: psycopg.Connection) -> date | None:
         """Retrieves the latest successfully synced date from sync_logs."""
         query = """
-            SELECT date_to 
-            FROM sync_logs 
+            SELECT date_to
+            FROM sync_logs
             WHERE source = 'CEIDG' AND status = 'SUCCESS' AND date_to IS NOT NULL
-            ORDER BY finished_at DESC 
+            ORDER BY finished_at DESC
             LIMIT 1;
         """
         with conn.cursor() as cur:
@@ -48,7 +48,7 @@ class CeidgPipeline:
                 return row[0]
         return None
 
-    def create_sync_log(self, conn: psycopg.Connection, date_from: Optional[date], date_to: Optional[date]) -> str:
+    def create_sync_log(self, conn: psycopg.Connection, date_from: date | None, date_to: date | None) -> str:
         """Creates a new sync log entry in IN_PROGRESS status."""
         query = """
             INSERT INTO sync_logs (country_code, source, sync_type, status, date_from, date_to, started_at)
@@ -68,7 +68,7 @@ class CeidgPipeline:
         status: str,
         records_fetched: int,
         records_upserted: int,
-        error_message: Optional[str] = None
+        error_message: str | None = None,
     ):
         """Updates sync log entry upon completion or failure."""
         query = """
@@ -114,22 +114,25 @@ class CeidgPipeline:
             RETURNING id;
         """
 
-        cur.execute(company_sql, {
-            "country_code": c.country_code,
-            "source": c.source,
-            "source_id": c.source_id,
-            "legal_form": c.legal_form,
-            "tax_id": c.tax_id,
-            "vat_id": c.vat_id,
-            "reg_id": c.reg_id,
-            "court_id": c.court_id,
-            "name": c.name,
-            "short_name": c.short_name,
-            "status": c.status,
-            "registration_date": c.registration_date,
-            "start_date": c.start_date,
-            "raw_data": json.dumps(c.raw_data)
-        })
+        cur.execute(
+            company_sql,
+            {
+                "country_code": c.country_code,
+                "source": c.source,
+                "source_id": c.source_id,
+                "legal_form": c.legal_form,
+                "tax_id": c.tax_id,
+                "vat_id": c.vat_id,
+                "reg_id": c.reg_id,
+                "court_id": c.court_id,
+                "name": c.name,
+                "short_name": c.short_name,
+                "status": c.status,
+                "registration_date": c.registration_date,
+                "start_date": c.start_date,
+                "raw_data": json.dumps(c.raw_data),
+            },
+        )
         company_id = cur.fetchone()[0]
 
         # 2. Upsert Addresses
@@ -154,18 +157,21 @@ class CeidgPipeline:
                 updated_at = CURRENT_TIMESTAMP;
         """
         for addr in payload.addresses:
-            cur.execute(address_sql, {
-                "company_id": company_id,
-                "address_type": addr.address_type,
-                "street": addr.street,
-                "building_no": addr.building_no,
-                "apartment_no": addr.apartment_no,
-                "postal_code": addr.postal_code,
-                "city": addr.city,
-                "county": addr.county,
-                "voivodeship": addr.voivodeship,
-                "country_code": addr.country_code
-            })
+            cur.execute(
+                address_sql,
+                {
+                    "company_id": company_id,
+                    "address_type": addr.address_type,
+                    "street": addr.street,
+                    "building_no": addr.building_no,
+                    "apartment_no": addr.apartment_no,
+                    "postal_code": addr.postal_code,
+                    "city": addr.city,
+                    "county": addr.county,
+                    "voivodeship": addr.voivodeship,
+                    "country_code": addr.country_code,
+                },
+            )
 
         # 3. Upsert Industry (PKD/NACE) Codes
         industry_sql = """
@@ -175,22 +181,20 @@ class CeidgPipeline:
                 is_main = EXCLUDED.is_main;
         """
         for ind in payload.industries:
-            cur.execute(industry_sql, {
-                "company_id": company_id,
-                "code": ind.code,
-                "code_type": ind.code_type,
-                "is_main": ind.is_main
-            })
+            cur.execute(
+                industry_sql,
+                {"company_id": company_id, "code": ind.code, "code_type": ind.code_type, "is_main": ind.is_main},
+            )
 
         return str(company_id)
 
     def run_sync(
         self,
-        date_from: Optional[date] = None,
-        date_to: Optional[date] = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
         page_size: int = 25,
-        max_pages: Optional[int] = None,
-        full_history: bool = False
+        max_pages: int | None = None,
+        full_history: bool = False,
     ):
         """
         Main execution flow:
@@ -206,10 +210,7 @@ class CeidgPipeline:
             # Determine sync dates
             if not full_history and not date_from:
                 last_date = self.get_last_sync_date(conn)
-                if last_date:
-                    date_from = last_date - timedelta(days=1)
-                else:
-                    date_from = today - timedelta(days=2)
+                date_from = last_date - timedelta(days=1) if last_date else today - timedelta(days=2)
 
             if not full_history and not date_to:
                 date_to = today
@@ -224,10 +225,7 @@ class CeidgPipeline:
             try:
                 # Stream paginated batches from API
                 for raw_batch in self.client.get_new_companies(
-                    date_from=date_from,
-                    date_to=date_to,
-                    page_size=page_size,
-                    max_pages=max_pages
+                    date_from=date_from, date_to=date_to, page_size=page_size, max_pages=max_pages
                 ):
                     total_fetched += len(raw_batch)
 

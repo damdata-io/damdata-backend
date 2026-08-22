@@ -1,7 +1,12 @@
 from datetime import date
-from typing import List, Dict, Optional, Tuple
+
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from models.vat import MfVatSubjectRaw
 
@@ -10,7 +15,6 @@ MF_API_URL = "https://wl-api.mf.gov.pl/api/search"
 
 class MfRateLimitException(Exception):
     """Raised when MF API returns 429 Too Many Requests."""
-    pass
 
 
 class VatWhitelistClient:
@@ -21,18 +25,17 @@ class VatWhitelistClient:
 
     def __init__(self, timeout: float = 30.0):
         self.timeout = timeout
-        self.headers = {
-            "Accept": "application/json",
-            "User-Agent": "DamData-VatEnricher/1.0"
-        }
+        self.headers = {"Accept": "application/json", "User-Agent": "DamData-VatEnricher/1.0"}
 
     @retry(
         retry=retry_if_exception_type((MfRateLimitException, httpx.NetworkError, httpx.TimeoutException)),
         wait=wait_exponential(multiplier=2, min=2, max=60),
         stop=stop_after_attempt(5),
-        reraise=True
+        reraise=True,
     )
-    def check_nips_batch(self, nips: List[str], check_date: Optional[date] = None) -> Tuple[Dict[str, MfVatSubjectRaw], Optional[str]]:
+    def check_nips_batch(
+        self, nips: list[str], check_date: date | None = None
+    ) -> tuple[dict[str, MfVatSubjectRaw], str | None]:
         """
         Queries up to 30 NIPs simultaneously using the batch endpoint.
         Returns a mapping of NIP -> MfVatSubjectRaw and the MF requestId.
@@ -64,7 +67,7 @@ class VatWhitelistClient:
             request_id = result.get("requestId")
             subjects = result.get("subjects", [])
 
-            nip_map: Dict[str, MfVatSubjectRaw] = {}
+            nip_map: dict[str, MfVatSubjectRaw] = {}
             for item in subjects:
                 subj = MfVatSubjectRaw(**item)
                 if subj.nip:
@@ -72,7 +75,7 @@ class VatWhitelistClient:
 
             return nip_map, request_id
 
-    def check_single_nip(self, nip: str, check_date: Optional[date] = None) -> Tuple[Optional[MfVatSubjectRaw], Optional[str]]:
+    def check_single_nip(self, nip: str, check_date: date | None = None) -> tuple[MfVatSubjectRaw | None, str | None]:
         """Fallback single NIP query."""
         clean_nip = nip.replace("-", "").strip()
         d_str = (check_date or date.today()).strftime("%Y-%m-%d")

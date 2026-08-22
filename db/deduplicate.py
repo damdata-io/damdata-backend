@@ -2,9 +2,11 @@
 Deduplication and Data Integrity Module for DamData.
 Scans, audits, and safely merges duplicate company records across multiple government registers.
 """
-import os
+
 import argparse
-from typing import List, Dict, Any, Tuple
+import os
+from typing import Any
+
 import psycopg
 from dotenv import load_dotenv
 
@@ -27,7 +29,7 @@ class DataIntegrityManager:
     def __init__(self, conn_str: str = CONN_STR):
         self.conn_str = conn_str
 
-    def find_duplicate_court_ids(self, conn: psycopg.Connection) -> List[Tuple[str, int, List[str]]]:
+    def find_duplicate_court_ids(self, conn: psycopg.Connection) -> list[tuple[str, int, list[str]]]:
         """
         Finds records with the same KRS/court_id but different tax_ids.
         Returns list of (court_id, count, [company_ids]).
@@ -43,7 +45,7 @@ class DataIntegrityManager:
             cur.execute(query)
             return cur.fetchall()
 
-    def find_duplicate_reg_ids(self, conn: psycopg.Connection) -> List[Tuple[str, int, List[str]]]:
+    def find_duplicate_reg_ids(self, conn: psycopg.Connection) -> list[tuple[str, int, list[str]]]:
         """
         Finds records with the same REGON/reg_id but different tax_ids.
         Returns list of (reg_id, count, [company_ids]).
@@ -59,7 +61,7 @@ class DataIntegrityManager:
             cur.execute(query)
             return cur.fetchall()
 
-    def find_temporary_tax_id_duplicates(self, conn: psycopg.Connection) -> List[Dict[str, Any]]:
+    def find_temporary_tax_id_duplicates(self, conn: psycopg.Connection) -> list[dict[str, Any]]:
         """
         Finds records with fallback temporary IDs (e.g. 'CEIDG_%' or 'KRS_%') that share
         the same REGON, court_id, or clean tax_id with an existing real record.
@@ -101,35 +103,44 @@ class DataIntegrityManager:
         - Deletes duplicate_id record.
         """
         # 1. Merge Addresses
-        cur.execute("""
+        cur.execute(
+            """
             INSERT INTO addresses (company_id, address_type, street, building_no, apartment_no, postal_code, city, county, voivodeship, country_code)
             SELECT %s, address_type, street, building_no, apartment_no, postal_code, city, county, voivodeship, country_code
             FROM addresses
             WHERE company_id = %s
             ON CONFLICT (company_id, address_type) DO NOTHING;
-        """, (master_id, duplicate_id))
+        """,
+            (master_id, duplicate_id),
+        )
 
         # 2. Merge Industries
-        cur.execute("""
+        cur.execute(
+            """
             INSERT INTO company_industries (company_id, code, code_type, is_main)
             SELECT %s, code, code_type, is_main
             FROM company_industries
             WHERE company_id = %s
             ON CONFLICT (company_id, code) DO NOTHING;
-        """, (master_id, duplicate_id))
+        """,
+            (master_id, duplicate_id),
+        )
 
         # 3. Merge VAT enrichment
-        cur.execute("""
+        cur.execute(
+            """
             UPDATE company_vat_enrichment
             SET company_id = %s
             WHERE company_id = %s
               AND NOT EXISTS (SELECT 1 FROM company_vat_enrichment WHERE company_id = %s);
-        """, (master_id, duplicate_id, master_id))
+        """,
+            (master_id, duplicate_id, master_id),
+        )
 
         # 4. Delete the duplicate company (cascades any remaining orphan records)
         cur.execute("DELETE FROM companies WHERE id = %s;", (duplicate_id,))
 
-    def scan_and_report(self) -> Dict[str, Any]:
+    def scan_and_report(self) -> dict[str, Any]:
         """Scans database for duplicate clusters and reports findings."""
         with psycopg.connect(self.conn_str) as conn:
             dup_krs = self.find_duplicate_court_ids(conn)
@@ -147,7 +158,9 @@ class DataIntegrityManager:
 
             print(f"📌 Temporary fallback IDs matching real records: {len(dup_temp)}")
             for item in dup_temp:
-                print(f"   -> Temp [{item['temp_tax_id']}] {item['temp_name']} -> Real [{item['real_tax_id']}] {item['real_name']}")
+                print(
+                    f"   -> Temp [{item['temp_tax_id']}] {item['temp_name']} -> Real [{item['real_tax_id']}] {item['real_name']}"
+                )
 
             total_issues = len(dup_krs) + len(dup_regon) + len(dup_temp)
             if total_issues == 0:
@@ -159,7 +172,7 @@ class DataIntegrityManager:
                 "duplicate_krs": dup_krs,
                 "duplicate_regon": dup_regon,
                 "duplicate_temp": dup_temp,
-                "total_issues": total_issues
+                "total_issues": total_issues,
             }
 
     def auto_fix(self) -> int:
@@ -185,7 +198,9 @@ class DataIntegrityManager:
 def main():
     parser = argparse.ArgumentParser(description="DamData Deduplication and Data Integrity Tool")
     parser.add_argument("--scan", action="store_true", help="Scan database for duplicates and print audit report.")
-    parser.add_argument("--fix", action="store_true", help="Automatically merge temporary fallback duplicates into real records.")
+    parser.add_argument(
+        "--fix", action="store_true", help="Automatically merge temporary fallback duplicates into real records."
+    )
 
     args = parser.parse_args()
     manager = DataIntegrityManager()

@@ -1,10 +1,17 @@
 import os
 import time
+from collections.abc import Generator
 from datetime import date
-from typing import Generator, Optional, Dict, Any, List
+from typing import Any
+
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from dotenv import load_dotenv
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from models.ceidg import CeidgRawCompany
 
@@ -16,7 +23,6 @@ CEIDG_API_URL = "https://dane.biznes.gov.pl/api/ceidg/v3/firmy"
 
 class CeidgRateLimitException(Exception):
     """Raised when CEIDG API returns 429 Too Many Requests."""
-    pass
 
 
 # Backward compatibility alias
@@ -29,24 +35,21 @@ class CeidgClient:
     Handles authentication, pagination, rate limiting with exponential backoff, and validation.
     """
 
-    def __init__(self, token: Optional[str] = None, timeout: float = 30.0):
+    def __init__(self, token: str | None = None, timeout: float = 30.0):
         self.token = token or CEIDG_API_TOKEN
         if not self.token:
             raise ValueError("Missing CEIDG_API_TOKEN! Set it in your .env file.")
-        
+
         self.timeout = timeout
-        self.headers = {
-            "Authorization": f"Bearer {self.token}",
-            "Accept": "application/json"
-        }
+        self.headers = {"Authorization": f"Bearer {self.token}", "Accept": "application/json"}
 
     @retry(
         retry=retry_if_exception_type((CeidgRateLimitException, httpx.NetworkError, httpx.TimeoutException)),
         wait=wait_exponential(multiplier=1.5, min=2, max=30),
         stop=stop_after_attempt(5),
-        reraise=True
+        reraise=True,
     )
-    def _fetch_page(self, client: httpx.Client, params: Dict[str, Any]) -> Dict[str, Any]:
+    def _fetch_page(self, client: httpx.Client, params: dict[str, Any]) -> dict[str, Any]:
         """
         Fetches a single page from CEIDG API with automatic retry on 429 and network failures.
         """
@@ -64,21 +67,18 @@ class CeidgClient:
 
     def get_new_companies(
         self,
-        date_from: Optional[date] = None,
-        date_to: Optional[date] = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
         status: str = "AKTYWNY",
         page_size: int = 25,
-        max_pages: Optional[int] = None,
-        delay_between_requests: float = 0.3
-    ) -> Generator[List[CeidgRawCompany], None, None]:
+        max_pages: int | None = None,
+        delay_between_requests: float = 0.3,
+    ) -> Generator[list[CeidgRawCompany], None, None]:
         """
         Paginates through CEIDG API to fetch companies registered or updated within a given date range.
         Yields batches of validated CeidgRawCompany models page by page.
         """
-        params: Dict[str, Any] = {
-            "limit": page_size,
-            "status": status
-        }
+        params: dict[str, Any] = {"limit": page_size, "status": status}
 
         # Date filtering (CEIDG API v3 accepts dataOd and dataDo)
         if date_from:
@@ -110,7 +110,7 @@ class CeidgClient:
                     break
 
                 # Validate records with Pydantic
-                validated_batch: List[CeidgRawCompany] = []
+                validated_batch: list[CeidgRawCompany] = []
                 for item in raw_items:
                     try:
                         validated_batch.append(CeidgRawCompany(**item))
@@ -118,7 +118,9 @@ class CeidgClient:
                         print(f"⚠️ Validation warning for record {item.get('id')}: {val_err}")
 
                 total_fetched += len(validated_batch)
-                print(f"📥 Page {current_page}: Received {len(validated_batch)} valid records. Total so far: {total_fetched}")
+                print(
+                    f"📥 Page {current_page}: Received {len(validated_batch)} valid records. Total so far: {total_fetched}"
+                )
 
                 yield validated_batch
 

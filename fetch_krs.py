@@ -2,8 +2,10 @@
 Entry point for the KRS (National Court Register) Data Ingestion Pipeline.
 Fetches new entries and updates for limited liability companies (Sp. z o.o.) and other legal forms.
 """
+
 import argparse
 from datetime import date, datetime, timedelta
+
 from pipelines.krs_pipeline import KrsPipeline
 
 
@@ -16,42 +18,26 @@ def main():
         type=str,
         nargs="?",
         default=None,
-        help="Optional: Single KRS number to fetch directly (e.g. 'python fetch_krs.py 0000001721')."
+        help="Optional: Single KRS number to fetch directly (e.g. 'python fetch_krs.py 0000001721').",
     )
     parser.add_argument(
-        "--krs",
-        type=str,
-        default=None,
-        help="One or more comma-separated KRS numbers to fetch directly."
+        "--krs", type=str, default=None, help="One or more comma-separated KRS numbers to fetch directly."
     )
     parser.add_argument(
         "--days",
         type=int,
         default=None,
-        help="Number of past days to sync from hourly change bulletin (e.g. --days 2)."
+        help="Number of past days to sync from hourly change bulletin (e.g. --days 2).",
     )
     parser.add_argument(
-        "--date",
-        type=str,
-        default=None,
-        help="Specific date to sync in YYYY-MM-DD format (e.g. --date 2026-08-20)."
+        "--date", type=str, default=None, help="Specific date to sync in YYYY-MM-DD format (e.g. --date 2026-08-20)."
+    )
+    parser.add_argument("--limit", type=int, default=None, help="Maximum number of companies to persist.")
+    parser.add_argument(
+        "--all-legal-forms", action="store_true", help="Include all legal forms (default is Sp. z o.o. only)."
     )
     parser.add_argument(
-        "--limit",
-        type=int,
-        default=None,
-        help="Maximum number of companies to persist."
-    )
-    parser.add_argument(
-        "--all-legal-forms",
-        action="store_true",
-        help="Include all legal forms (default is Sp. z o.o. only)."
-    )
-    parser.add_argument(
-        "--delay",
-        type=float,
-        default=0.15,
-        help="Polite delay between API calls in seconds (default: 0.15s)."
+        "--delay", type=float, default=0.15, help="Polite delay between API calls in seconds (default: 0.15s)."
     )
 
     args = parser.parse_args()
@@ -83,7 +69,7 @@ def main():
         date_to=date_to,
         filter_sp_z_oo=filter_sp_z_oo,
         limit=args.limit,
-        delay_between_requests=args.delay
+        delay_between_requests=args.delay,
     )
 
 

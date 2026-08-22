@@ -1,10 +1,17 @@
 import os
 import time
+from collections.abc import Generator
 from datetime import date, timedelta
-from typing import Generator, Optional, Dict, Any, List, Set
+from typing import Any
+
 import httpx
-from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type
 from dotenv import load_dotenv
+from tenacity import (
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 from models.krs import KrsRawOdpis
 
@@ -17,7 +24,6 @@ KRS_API_TOKEN = os.getenv("KRS_API_TOKEN")
 
 class KrsRateLimitException(Exception):
     """Raised when KRS API returns 429 Too Many Requests."""
-    pass
 
 
 class KrsClient:
@@ -27,25 +33,17 @@ class KrsClient:
     and single company record (OdpisAktualny) retrieval.
     """
 
-    def __init__(
-        self,
-        api_url: Optional[str] = None,
-        token: Optional[str] = None,
-        timeout: float = 30.0
-    ):
+    def __init__(self, api_url: str | None = None, token: str | None = None, timeout: float = 30.0):
         self.api_url = (api_url or KRS_API_URL).rstrip("/")
         # Base domain/prefix for services like BiuletynGodzinowy
         if "/api/krs" in self.api_url.lower():
-            self.base_api_url = self.api_url[:self.api_url.lower().rfind("/api/krs") + 4]
+            self.base_api_url = self.api_url[: self.api_url.lower().rfind("/api/krs") + 4]
         else:
             self.base_api_url = self.api_url
 
         self.token = token or KRS_API_TOKEN
         self.timeout = timeout
-        self.headers = {
-            "Accept": "application/json",
-            "User-Agent": "DamData-KrsClient/1.0"
-        }
+        self.headers = {"Accept": "application/json", "User-Agent": "DamData-KrsClient/1.0"}
         if self.token:
             self.headers["Authorization"] = f"Bearer {self.token}"
 
@@ -53,9 +51,11 @@ class KrsClient:
         retry=retry_if_exception_type((KrsRateLimitException, httpx.NetworkError, httpx.TimeoutException)),
         wait=wait_exponential(multiplier=1.5, min=2, max=30),
         stop=stop_after_attempt(5),
-        reraise=True
+        reraise=True,
     )
-    def _fetch_json(self, client: httpx.Client, url: str, params: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
+    def _fetch_json(
+        self, client: httpx.Client, url: str, params: dict[str, Any] | None = None
+    ) -> dict[str, Any] | None:
         """
         Executes HTTP GET request with automatic retry on 429 and network errors.
         Returns JSON dictionary on 200, None on 204/404, or raises for other HTTP errors.
@@ -78,7 +78,7 @@ class KrsClient:
 
         return response.json()
 
-    def get_odpis_aktualny(self, krs: str, register: str = "P") -> Optional[KrsRawOdpis]:
+    def get_odpis_aktualny(self, krs: str, register: str = "P") -> KrsRawOdpis | None:
         """
         Fetches current official registration entry (OdpisAktualny) for a given KRS number.
         Returns validated KrsRawOdpis model or None if entity not found.
@@ -93,7 +93,7 @@ class KrsClient:
                 return None
             return KrsRawOdpis(**data["odpis"])
 
-    def get_odpis_pelny(self, krs: str, register: str = "P") -> Optional[KrsRawOdpis]:
+    def get_odpis_pelny(self, krs: str, register: str = "P") -> KrsRawOdpis | None:
         """
         Fetches full historical registration entry (OdpisPelny) for a given KRS number.
         """
@@ -107,22 +107,14 @@ class KrsClient:
                 return None
             return KrsRawOdpis(**data["odpis"])
 
-    def get_bulletin_changed_krs(
-        self,
-        date_val: date,
-        hour_from: int = 0,
-        hour_to: int = 23
-    ) -> List[str]:
+    def get_bulletin_changed_krs(self, date_val: date, hour_from: int = 0, hour_to: int = 23) -> list[str]:
         """
         Queries the official Hourly Bulletin (BiuletynGodzinowy) for a specific date and hour range.
         Returns a list of unique 10-digit zero-padded KRS numbers that had changes or new entries.
         """
         date_str = date_val.strftime("%Y-%m-%d")
         url = f"{self.base_api_url}/Krs/BiuletynGodzinowy/{date_str}"
-        params = {
-            "godzinaOd": f"{hour_from:02d}",
-            "godzinaDo": f"{hour_to:02d}"
-        }
+        params = {"godzinaOd": f"{hour_from:02d}", "godzinaDo": f"{hour_to:02d}"}
 
         with httpx.Client(timeout=self.timeout) as client:
             data = self._fetch_json(client, url, params)
@@ -130,8 +122,8 @@ class KrsClient:
                 return []
 
             # Deduplicate while preserving order and formatting with 10 digits
-            seen: Set[str] = set()
-            krs_list: List[str] = []
+            seen: set[str] = set()
+            krs_list: list[str] = []
             for item in data:
                 if item is not None:
                     krs_padded = str(item).strip().zfill(10)
@@ -147,8 +139,8 @@ class KrsClient:
         date_to: date,
         filter_sp_z_oo: bool = True,
         batch_size: int = 25,
-        delay_between_requests: float = 0.15
-    ) -> Generator[List[KrsRawOdpis], None, None]:
+        delay_between_requests: float = 0.15,
+    ) -> Generator[list[KrsRawOdpis], None, None]:
         """
         Iterates over the date range, finds changed KRS entries via BiuletynGodzinowy,
         fetches OdpisAktualny for each, optionally filters for sp. z o.o.,
@@ -162,17 +154,20 @@ class KrsClient:
             krs_numbers = self.get_bulletin_changed_krs(current_date, hour_from=0, hour_to=23)
             print(f"📋 Found {len(krs_numbers)} changed KRS entries on {current_date}.")
 
-            batch: List[KrsRawOdpis] = []
-            for i, krs in enumerate(krs_numbers, 1):
+            batch: list[KrsRawOdpis] = []
+            for _i, krs in enumerate(krs_numbers, 1):
                 try:
                     odpis = self.get_odpis_aktualny(krs, register="P")
                     if odpis and odpis.dane and odpis.dane.dzial1 and odpis.dane.dzial1.danePodmiotu:
                         forma = (odpis.dane.dzial1.danePodmiotu.formaPrawna or "").upper()
 
                         # Filter for Sp. z o.o. if required
-                        if filter_sp_z_oo:
-                            if "OGRANICZONĄ" not in forma and forma != "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ":
-                                continue
+                        if (
+                            filter_sp_z_oo
+                            and "OGRANICZONĄ" not in forma
+                            and forma != "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ"
+                        ):
+                            continue
 
                         batch.append(odpis)
 

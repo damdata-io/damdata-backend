@@ -2,7 +2,9 @@
 CLI Entry point for the VAT Whitelist Enricher.
 Verifies taxpayer VAT status using the official Ministry of Finance (MF) White List API.
 """
+
 import argparse
+
 from clients.vat_client import VatWhitelistClient
 from pipelines.vat_enricher import VatEnricher
 
@@ -30,11 +32,7 @@ def main():
         return
 
     enricher = VatEnricher()
-    enricher.run_enrichment(
-        limit=args.limit,
-        batch_size=args.batch_size,
-        days_stale=args.days_stale
-    )
+    enricher.run_enrichment(limit=args.limit, batch_size=args.batch_size, days_stale=args.days_stale)
 
 
 if __name__ == "__main__":

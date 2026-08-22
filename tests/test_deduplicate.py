@@ -1,8 +1,10 @@
 """
 Unit tests for data integrity and deduplication logic.
 """
+
 import unittest
 from unittest.mock import MagicMock
+
 from db.deduplicate import DataIntegrityManager
 
 

@@ -1,21 +1,17 @@
 """
 Unit tests for CEIDG parser and data normalization.
 """
+
 import unittest
 from datetime import date
-from models.ceidg import CeidgRawCompany
 
+from models.ceidg import CeidgRawCompany
 
 SAMPLE_CEIDG_JSON = {
     "id": "11111111-2222-3333-4444-555555555555",
     "nazwa": "JAN KOWALSKI USŁUGI IT",
     "status": "AKTYWNY",
-    "wlasciciel": {
-        "imie": "JAN",
-        "nazwisko": "KOWALSKI",
-        "nip": "1234567890",
-        "regon": "123456789"
-    },
+    "wlasciciel": {"imie": "JAN", "nazwisko": "KOWALSKI", "nip": "1234567890", "regon": "123456789"},
     "adresDzialalnosci": {
         "ulica": "MARSZAŁKOWSKA",
         "budynek": "10",
@@ -24,19 +20,19 @@ SAMPLE_CEIDG_JSON = {
         "kod": "00-001",
         "powiat": "M.ST. WARSZAWA",
         "wojewodztwo": "MAZOWIECKIE",
-        "kraj": "PL"
+        "kraj": "PL",
     },
     "adresKorespondencyjny": {
         "ulica": "PROSTA",
         "budynek": "1",
         "miasto": "WARSZAWA",
         "kod": "00-850",
-        "wojewodztwo": "MAZOWIECKIE"
+        "wojewodztwo": "MAZOWIECKIE",
     },
     "pkdGlowny": "62.01.Z",
     "pkd": ["62.01.Z", "62.02.Z", "63.11.Z"],
     "dataRozpoczecia": "2026-01-15",
-    "dataWpisuDoRejestru": "2026-01-10"
+    "dataWpisuDoRejestru": "2026-01-10",
 }
 
 

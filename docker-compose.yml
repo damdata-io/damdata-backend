@@ -12,7 +12,7 @@ services:
       # Access locally on host
       - "127.0.0.1:5432:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - ${PGDATA_PATH:-pgdata}:/var/lib/postgresql/data
       - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     environment:
       - PGDATA=/var/lib/postgresql/data/pgdata
@@ -51,7 +51,7 @@ services:
       - BACKUP_KEEP_MONTHS=6
       - HEALTHCHECK_PORT=8080
     volumes:
-      - pgbackup:/backups
+      - ${PGBACKUP_PATH:-pgbackup}:/backups
     networks:
       - damdata_net
 

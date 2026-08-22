@@ -3,15 +3,17 @@ Automated background task scheduler for DamData pipelines:
 - Runs CEIDG, KRS, and VAT Whitelist synchronizations periodically.
 - Resilient loop with error handling and structured logging.
 """
+
 import os
 import time
 from datetime import datetime, timedelta
+
 from dotenv import load_dotenv
 
+from db.deduplicate import DataIntegrityManager
 from pipelines.ceidg_pipeline import CeidgPipeline
 from pipelines.krs_pipeline import KrsPipeline
 from pipelines.vat_enricher import VatEnricher
-from db.deduplicate import DataIntegrityManager
 
 load_dotenv()
 

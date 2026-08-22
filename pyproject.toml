@@ -1,0 +1,32 @@
+[project]
+name = "damdata"
+version = "0.1.0"
+description = "Universal CEE Company Data Ingestion, Verification, and Enrichment Platform"
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+]
+ignore = [
+    "E501", # Line too long (handled by formatter)
+    "B008", # Do not perform function call in argument defaults
+]
+
+[tool.ruff.lint.isort]
+known-first-party = ["clients", "pipelines", "models", "db"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
