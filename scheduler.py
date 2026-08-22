@@ -1,7 +1,7 @@
 """
 Automated background task scheduler for DamData pipelines:
 - Runs CEIDG, KRS, and VAT Whitelist synchronizations periodically.
-- Resilient loop with error handling, Sentry monitoring, and structured logging.
+- Resilient loop with error handling, Sentry Crons heartbeat monitoring, and structured logging.
 """
 
 import os
@@ -23,15 +23,32 @@ CEIDG_INTERVAL_HOURS = int(os.getenv("CEIDG_INTERVAL_HOURS", "6"))
 KRS_INTERVAL_HOURS = int(os.getenv("KRS_INTERVAL_HOURS", "2"))
 VAT_INTERVAL_HOURS = int(os.getenv("VAT_INTERVAL_HOURS", "12"))
 RUN_ON_STARTUP = os.getenv("RUN_ON_STARTUP", "true").lower() in ("true", "1", "yes")
+SENTRY_CRON_SLUG = os.getenv("SENTRY_CRON_SLUG", "damdata-scheduler")
 
 
-def safe_run(task_name: str, task_fn):
-    """Executes a pipeline function safely, capturing any unexpected exceptions and reporting to Sentry."""
+def capture_cron_checkin(monitor_slug: str, status: str, check_in_id: str | None = None) -> str | None:
+    """Safely records Sentry Crons heartbeat check-in."""
+    try:
+        from sentry_sdk.crons import capture_checkin
+
+        return capture_checkin(monitor_slug=monitor_slug, status=status, check_in_id=check_in_id)
+    except Exception:
+        return None
+
+
+def safe_run(task_name: str, task_fn, monitor_slug: str | None = SENTRY_CRON_SLUG):
+    """Executes a pipeline function safely, capturing exceptions and reporting Sentry Crons heartbeats."""
     print(f"\n⏰ [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Starting scheduled task: {task_name}")
+    check_in_id = capture_cron_checkin(monitor_slug, status="in_progress") if monitor_slug else None
+
     try:
         task_fn()
+        if monitor_slug and check_in_id:
+            capture_cron_checkin(monitor_slug, status="ok", check_in_id=check_in_id)
         print(f"✅ [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Completed task: {task_name}")
     except Exception as e:
+        if monitor_slug and check_in_id:
+            capture_cron_checkin(monitor_slug, status="error", check_in_id=check_in_id)
         print(f"❌ [{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] Error in task {task_name}: {e}")
         try:
             import sentry_sdk
@@ -46,6 +63,7 @@ def safe_run(task_name: str, task_fn):
 def main():
     print("🚀 === DAMDATA AUTOMATED PIPELINE SCHEDULER STARTED ===")
     print(f"⚙️ Intervals: CEIDG={CEIDG_INTERVAL_HOURS}h | KRS={KRS_INTERVAL_HOURS}h | VAT={VAT_INTERVAL_HOURS}h")
+    print(f"⚙️ Sentry Crons Monitor: {SENTRY_CRON_SLUG}")
     print(f"⚙️ Run on startup: {RUN_ON_STARTUP}")
 
     # Initialize Sentry error tracking if SENTRY_DSN is configured

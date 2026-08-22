@@ -30,6 +30,7 @@ def init_sentry() -> bool:
             dsn=sentry_dsn,
             environment=environment,
             traces_sample_rate=traces_rate,
+            enable_logs=True,
             send_default_pii=False,
         )
         print(f"📡 [Sentry] Error tracking active (Environment: {environment})")
