@@ -1,13 +1,12 @@
-import os
 import json
-from datetime import date, datetime, timedelta
-from typing import Optional, List
+import os
+from datetime import date, timedelta
+
 import psycopg
 from dotenv import load_dotenv
 
 from clients.krs_client import KrsClient
 from models.common import ParsedCompanyPayload
-from models.krs import KrsRawOdpis
 
 load_dotenv()
 
@@ -33,13 +32,13 @@ class KrsPipeline:
         self.conn_str = conn_str
         self.client = KrsClient()
 
-    def get_last_sync_date(self, conn: psycopg.Connection) -> Optional[date]:
+    def get_last_sync_date(self, conn: psycopg.Connection) -> date | None:
         """Retrieves the latest successfully synced date from sync_logs for KRS."""
         query = """
-            SELECT date_to 
-            FROM sync_logs 
+            SELECT date_to
+            FROM sync_logs
             WHERE source = 'KRS' AND status = 'SUCCESS' AND date_to IS NOT NULL
-            ORDER BY finished_at DESC 
+            ORDER BY finished_at DESC
             LIMIT 1;
         """
         with conn.cursor() as cur:
@@ -50,11 +49,7 @@ class KrsPipeline:
         return None
 
     def create_sync_log(
-        self,
-        conn: psycopg.Connection,
-        date_from: Optional[date],
-        date_to: Optional[date],
-        sync_type: str = "INCREMENTAL"
+        self, conn: psycopg.Connection, date_from: date | None, date_to: date | None, sync_type: str = "INCREMENTAL"
     ) -> str:
         """Creates a new sync log entry in IN_PROGRESS status."""
         query = """
@@ -75,7 +70,7 @@ class KrsPipeline:
         status: str,
         records_fetched: int,
         records_upserted: int,
-        error_message: Optional[str] = None
+        error_message: str | None = None,
     ):
         """Updates sync log entry upon completion or failure."""
         query = """
@@ -123,22 +118,25 @@ class KrsPipeline:
             RETURNING id;
         """
 
-        cur.execute(company_sql, {
-            "country_code": c.country_code,
-            "source": c.source,
-            "source_id": c.source_id,
-            "legal_form": c.legal_form,
-            "tax_id": c.tax_id,
-            "vat_id": c.vat_id,
-            "reg_id": c.reg_id,
-            "court_id": c.court_id,
-            "name": c.name,
-            "short_name": c.short_name,
-            "status": c.status,
-            "registration_date": c.registration_date,
-            "start_date": c.start_date,
-            "raw_data": json.dumps(c.raw_data)
-        })
+        cur.execute(
+            company_sql,
+            {
+                "country_code": c.country_code,
+                "source": c.source,
+                "source_id": c.source_id,
+                "legal_form": c.legal_form,
+                "tax_id": c.tax_id,
+                "vat_id": c.vat_id,
+                "reg_id": c.reg_id,
+                "court_id": c.court_id,
+                "name": c.name,
+                "short_name": c.short_name,
+                "status": c.status,
+                "registration_date": c.registration_date,
+                "start_date": c.start_date,
+                "raw_data": json.dumps(c.raw_data),
+            },
+        )
         company_id = cur.fetchone()[0]
 
         # 2. Upsert Addresses
@@ -163,18 +161,21 @@ class KrsPipeline:
                 updated_at = CURRENT_TIMESTAMP;
         """
         for addr in payload.addresses:
-            cur.execute(address_sql, {
-                "company_id": company_id,
-                "address_type": addr.address_type,
-                "street": addr.street,
-                "building_no": addr.building_no,
-                "apartment_no": addr.apartment_no,
-                "postal_code": addr.postal_code,
-                "city": addr.city,
-                "county": addr.county,
-                "voivodeship": addr.voivodeship,
-                "country_code": addr.country_code
-            })
+            cur.execute(
+                address_sql,
+                {
+                    "company_id": company_id,
+                    "address_type": addr.address_type,
+                    "street": addr.street,
+                    "building_no": addr.building_no,
+                    "apartment_no": addr.apartment_no,
+                    "postal_code": addr.postal_code,
+                    "city": addr.city,
+                    "county": addr.county,
+                    "voivodeship": addr.voivodeship,
+                    "country_code": addr.country_code,
+                },
+            )
 
         # 3. Upsert Industry (PKD/NACE) Codes
         industry_sql = """
@@ -184,16 +185,14 @@ class KrsPipeline:
                 is_main = EXCLUDED.is_main;
         """
         for ind in payload.industries:
-            cur.execute(industry_sql, {
-                "company_id": company_id,
-                "code": ind.code,
-                "code_type": ind.code_type,
-                "is_main": ind.is_main
-            })
+            cur.execute(
+                industry_sql,
+                {"company_id": company_id, "code": ind.code, "code_type": ind.code_type, "is_main": ind.is_main},
+            )
 
         return str(company_id)
 
-    def sync_krs_numbers(self, krs_numbers: List[str], filter_sp_z_oo: bool = False) -> int:
+    def sync_krs_numbers(self, krs_numbers: list[str], filter_sp_z_oo: bool = False) -> int:
         """
         Directly fetches and persists a specific list of KRS numbers.
         """
@@ -230,11 +229,11 @@ class KrsPipeline:
 
     def run_sync(
         self,
-        date_from: Optional[date] = None,
-        date_to: Optional[date] = None,
+        date_from: date | None = None,
+        date_to: date | None = None,
         filter_sp_z_oo: bool = True,
-        limit: Optional[int] = None,
-        delay_between_requests: float = 0.15
+        limit: int | None = None,
+        delay_between_requests: float = 0.15,
     ):
         """
         Main execution flow:
@@ -248,10 +247,7 @@ class KrsPipeline:
         with psycopg.connect(self.conn_str) as conn:
             if not date_from:
                 last_date = self.get_last_sync_date(conn)
-                if last_date:
-                    date_from = last_date - timedelta(days=1)
-                else:
-                    date_from = today - timedelta(days=1)
+                date_from = last_date - timedelta(days=1) if last_date else today - timedelta(days=1)
 
             if not date_to:
                 date_to = today
@@ -271,7 +267,7 @@ class KrsPipeline:
                     date_to=date_to,
                     filter_sp_z_oo=filter_sp_z_oo,
                     batch_size=25,
-                    delay_between_requests=delay_between_requests
+                    delay_between_requests=delay_between_requests,
                 ):
                     total_fetched += len(raw_batch)
 

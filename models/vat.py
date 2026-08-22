@@ -1,42 +1,39 @@
 from datetime import date, datetime
-from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
 from models.common import VatEnrichmentCreate
 
-MF_VAT_STATUS_MAPPING = {
-    "Czynny": "ACTIVE",
-    "Zwolniony": "EXEMPT",
-    "Niezarejestrowany": "NOT_REGISTERED"
-}
+MF_VAT_STATUS_MAPPING = {"Czynny": "ACTIVE", "Zwolniony": "EXEMPT", "Niezarejestrowany": "NOT_REGISTERED"}
 
 
 class MfVatSubjectRaw(BaseModel):
     """Raw entity data from MF White List API."""
-    name: Optional[str] = None
-    nip: Optional[str] = None
-    statusVat: Optional[str] = "Niezarejestrowany"
-    regon: Optional[str] = None
-    pesel: Optional[str] = None
-    krs: Optional[str] = None
-    residenceAddress: Optional[str] = None
-    workingAddress: Optional[str] = None
-    accountNumbers: Optional[List[str]] = Field(default_factory=list)
-    hasVirtualAccounts: Optional[bool] = False
-    registrationLegalDate: Optional[str] = None
-    registrationDenialDate: Optional[str] = None
-    restorationDate: Optional[str] = None
-    removalDate: Optional[str] = None
+
+    name: str | None = None
+    nip: str | None = None
+    statusVat: str | None = "Niezarejestrowany"
+    regon: str | None = None
+    pesel: str | None = None
+    krs: str | None = None
+    residenceAddress: str | None = None
+    workingAddress: str | None = None
+    accountNumbers: list[str] | None = Field(default_factory=list)
+    hasVirtualAccounts: bool | None = False
+    registrationLegalDate: str | None = None
+    registrationDenialDate: str | None = None
+    restorationDate: str | None = None
+    removalDate: str | None = None
 
     class Config:
         extra = "allow"
 
-    def to_normalized_vat(self, company_id: str, request_id: Optional[str] = None) -> VatEnrichmentCreate:
+    def to_normalized_vat(self, company_id: str, request_id: str | None = None) -> VatEnrichmentCreate:
         raw_status = (self.statusVat or "").strip()
         normalized_status = MF_VAT_STATUS_MAPPING.get(raw_status, "UNKNOWN")
-        is_active = (normalized_status == "ACTIVE")
+        is_active = normalized_status == "ACTIVE"
 
-        def parse_date(d_str: Optional[str]) -> Optional[date]:
+        def parse_date(d_str: str | None) -> date | None:
             if not d_str:
                 return None
             try:
@@ -55,5 +52,5 @@ class MfVatSubjectRaw(BaseModel):
             removal_date=parse_date(self.removalDate),
             restoration_date=parse_date(self.restorationDate),
             request_id=request_id,
-            raw_data=self.model_dump()
+            raw_data=self.model_dump(),
         )

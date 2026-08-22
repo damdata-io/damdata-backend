@@ -1,29 +1,18 @@
 """
 Unit and integration tests for KRS (National Court Register) API integration.
 """
+
 import unittest
 from datetime import date
 from unittest.mock import MagicMock, patch
 
-from models.krs import (
-    KrsRawOdpis,
-    KrsRawNaglowekA,
-    KrsRawDane,
-    KrsRawDzial1,
-    KrsRawDzial3,
-    KrsRawDzial6,
-    KrsRawDanePodmiotu,
-    KrsRawIdentifikatory,
-    KrsRawSiedzibaIAdres,
-    KrsRawSiedziba,
-    KrsRawAdres,
-    KrsRawPrzedmiotDzialalnosci,
-    KrsRawPrzedmiotDzialalnosciItem,
-    KRS_LEGAL_FORM_MAPPING,
-)
 from clients.krs_client import KrsClient
+from models.krs import (
+    KRS_LEGAL_FORM_MAPPING,
+    KrsRawOdpis,
+    KrsRawPrzedmiotDzialalnosciItem,
+)
 from pipelines.krs_pipeline import KrsPipeline
-
 
 SAMPLE_SP_Z_OO_JSON = {
     "rodzaj": "Aktualny",
@@ -33,17 +22,14 @@ SAMPLE_SP_Z_OO_JSON = {
         "dataRejestracjiWKRS": "01.03.2001",
         "stanZDnia": "20.08.2026",
         "stanPozycji": 1,
-        "numerOstatniegoWpisu": 52
+        "numerOstatniegoWpisu": 52,
     },
     "dane": {
         "dzial1": {
             "danePodmiotu": {
                 "formaPrawna": "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
                 "nazwa": "GALINDIA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
-                "identyfikatory": {
-                    "nip": "7393215125",
-                    "regon": "511357011"
-                }
+                "identyfikatory": {"nip": "7393215125", "regon": "511357011"},
             },
             "siedzibaIAdres": {
                 "siedziba": {
@@ -51,7 +37,7 @@ SAMPLE_SP_Z_OO_JSON = {
                     "wojewodztwo": "WARMIŃSKO-MAZURSKIE",
                     "powiat": "OLSZTYN",
                     "gmina": "OLSZTYN",
-                    "miejscowosc": "OLSZTYN"
+                    "miejscowosc": "OLSZTYN",
                 },
                 "adres": {
                     "ulica": "UL. TRACKA",
@@ -60,9 +46,9 @@ SAMPLE_SP_Z_OO_JSON = {
                     "kodPocztowy": "10-364",
                     "miejscowosc": "OLSZTYN",
                     "poczta": "OLSZTYN",
-                    "kraj": "POLSKA"
-                }
-            }
+                    "kraj": "POLSKA",
+                },
+            },
         },
         "dzial3": {
             "przedmiotDzialalnosci": {
@@ -71,27 +57,17 @@ SAMPLE_SP_Z_OO_JSON = {
                         "opis": "DZIAŁALNOŚĆ W ZAKRESIE PROGRAMOWANIA GIER KOMPUTEROWYCH",
                         "kodDzial": "62",
                         "kodKlasa": "01",
-                        "kodPodklasa": "Z"
+                        "kodPodklasa": "Z",
                     }
                 ],
                 "przedmiotPozostalejDzialalnosci": [
-                    {
-                        "opis": "DZIAŁALNOŚĆ WYDAWNICZA",
-                        "kodDzial": "58",
-                        "kodKlasa": "21",
-                        "kodPodklasa": "Z"
-                    },
-                    {
-                        "opis": "DZIAŁALNOŚĆ BEZ PODKLASY",
-                        "kodDzial": "70",
-                        "kodKlasa": "22",
-                        "kodPodklasa": None
-                    }
-                ]
+                    {"opis": "DZIAŁALNOŚĆ WYDAWNICZA", "kodDzial": "58", "kodKlasa": "21", "kodPodklasa": "Z"},
+                    {"opis": "DZIAŁALNOŚĆ BEZ PODKLASY", "kodDzial": "70", "kodKlasa": "22", "kodPodklasa": None},
+                ],
             }
         },
-        "dzial6": {}
-    }
+        "dzial6": {},
+    },
 }
 
 
@@ -152,8 +128,8 @@ class TestKrsModelNormalization(unittest.TestCase):
             "naglowekA": {"numerKRS": "0000123456", "stanPozycji": 1},
             "dane": {
                 "dzial1": {"danePodmiotu": {"formaPrawna": "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ", "nazwa": "TEST"}},
-                "dzial6": {"likwidacja": [{"otwarcieLikwidacji": "UCHWAŁA..."}]}
-            }
+                "dzial6": {"likwidacja": [{"otwarcieLikwidacji": "UCHWAŁA..."}]},
+            },
         }
         odpis_liq = KrsRawOdpis(**data_liq)
         p_liq = odpis_liq.to_normalized_payload(data_liq)
@@ -164,8 +140,8 @@ class TestKrsModelNormalization(unittest.TestCase):
             "naglowekA": {"numerKRS": "0000123456", "stanPozycji": 1},
             "dane": {
                 "dzial1": {"danePodmiotu": {"formaPrawna": "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ", "nazwa": "TEST"}},
-                "dzial6": {"zawieszenieWznowienie": [{"opis": "ZAWIESZENIE"}]}
-            }
+                "dzial6": {"zawieszenieWznowienie": [{"opis": "ZAWIESZENIE"}]},
+            },
         }
         odpis_susp = KrsRawOdpis(**data_susp)
         p_susp = odpis_susp.to_normalized_payload(data_susp)
@@ -176,7 +152,7 @@ class TestKrsModelNormalization(unittest.TestCase):
             "naglowekA": {"numerKRS": "0000123456", "stanPozycji": 2},
             "dane": {
                 "dzial1": {"danePodmiotu": {"formaPrawna": "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ", "nazwa": "TEST"}}
-            }
+            },
         }
         odpis_inact = KrsRawOdpis(**data_inact)
         p_inact = odpis_inact.to_normalized_payload(data_inact)

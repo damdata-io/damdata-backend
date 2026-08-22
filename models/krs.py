@@ -1,8 +1,14 @@
 from datetime import date, datetime
-from typing import List, Optional, Dict, Any
+from typing import Any
+
 from pydantic import BaseModel, Field
 
-from models.common import AddressCreate, IndustryCodeCreate, CompanyCreate, ParsedCompanyPayload
+from models.common import (
+    AddressCreate,
+    CompanyCreate,
+    IndustryCodeCreate,
+    ParsedCompanyPayload,
+)
 
 KRS_LEGAL_FORM_MAPPING = {
     "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ": "LLC",
@@ -16,74 +22,74 @@ KRS_LEGAL_FORM_MAPPING = {
     "STOWARZYSZENIE": "ASSOCIATION",
     "FUNDACJA": "FOUNDATION",
     "PRZEDSIĘBIORSTWO PAŃSTWOWE": "STATE_OWNED_ENTERPRISE",
-    "ODDZIAŁ PRZEDSIĘBIORCY ZAGRANICZNEGO": "FOREIGN_BRANCH"
+    "ODDZIAŁ PRZEDSIĘBIORCY ZAGRANICZNEGO": "FOREIGN_BRANCH",
 }
 
 
 class KrsRawIdentifikatory(BaseModel):
-    regon: Optional[str] = None
-    nip: Optional[str] = None
+    regon: str | None = None
+    nip: str | None = None
 
     class Config:
         extra = "allow"
 
 
 class KrsRawDanePodmiotu(BaseModel):
-    formaPrawna: Optional[str] = None
-    identyfikatory: Optional[KrsRawIdentifikatory] = None
-    nazwa: Optional[str] = None
-    czyProwadziDzialalnoscZInnymiPodmiotami: Optional[bool] = False
-    czyPosiadaStatusOPP: Optional[bool] = False
+    formaPrawna: str | None = None
+    identyfikatory: KrsRawIdentifikatory | None = None
+    nazwa: str | None = None
+    czyProwadziDzialalnoscZInnymiPodmiotami: bool | None = False
+    czyPosiadaStatusOPP: bool | None = False
 
     class Config:
         extra = "allow"
 
 
 class KrsRawSiedziba(BaseModel):
-    kraj: Optional[str] = "POLSKA"
-    wojewodztwo: Optional[str] = None
-    powiat: Optional[str] = None
-    gmina: Optional[str] = None
-    miejscowosc: Optional[str] = None
+    kraj: str | None = "POLSKA"
+    wojewodztwo: str | None = None
+    powiat: str | None = None
+    gmina: str | None = None
+    miejscowosc: str | None = None
 
     class Config:
         extra = "allow"
 
 
 class KrsRawAdres(BaseModel):
-    ulica: Optional[str] = None
-    nrDomu: Optional[str] = None
-    nrLokalu: Optional[str] = None
-    miejscowosc: Optional[str] = None
-    kodPocztowy: Optional[str] = None
-    poczta: Optional[str] = None
-    kraj: Optional[str] = "POLSKA"
+    ulica: str | None = None
+    nrDomu: str | None = None
+    nrLokalu: str | None = None
+    miejscowosc: str | None = None
+    kodPocztowy: str | None = None
+    poczta: str | None = None
+    kraj: str | None = "POLSKA"
 
     class Config:
         extra = "allow"
 
 
 class KrsRawSiedzibaIAdres(BaseModel):
-    siedziba: Optional[KrsRawSiedziba] = None
-    adres: Optional[KrsRawAdres] = None
-    adresPocztyElektronicznej: Optional[str] = None
-    adresStronyInternetowej: Optional[str] = None
-    adresDoDoreczenElektronicznychWpisanyDoBAE: Optional[str] = None
+    siedziba: KrsRawSiedziba | None = None
+    adres: KrsRawAdres | None = None
+    adresPocztyElektronicznej: str | None = None
+    adresStronyInternetowej: str | None = None
+    adresDoDoreczenElektronicznychWpisanyDoBAE: str | None = None
 
     class Config:
         extra = "allow"
 
 
 class KrsRawPrzedmiotDzialalnosciItem(BaseModel):
-    opis: Optional[str] = None
-    kodDzial: Optional[str] = None
-    kodKlasa: Optional[str] = None
-    kodPodklasa: Optional[str] = None
+    opis: str | None = None
+    kodDzial: str | None = None
+    kodKlasa: str | None = None
+    kodPodklasa: str | None = None
 
     class Config:
         extra = "allow"
 
-    def to_pkd_code(self) -> Optional[str]:
+    def to_pkd_code(self) -> str | None:
         """Formats PKD code from components, e.g. 62.01.Z."""
         if not self.kodDzial or not self.kodKlasa:
             return None
@@ -96,62 +102,62 @@ class KrsRawPrzedmiotDzialalnosciItem(BaseModel):
 
 
 class KrsRawPrzedmiotDzialalnosci(BaseModel):
-    przedmiotPrzewazajacejDzialalnosci: Optional[List[KrsRawPrzedmiotDzialalnosciItem]] = Field(default_factory=list)
-    przedmiotPozostalejDzialalnosci: Optional[List[KrsRawPrzedmiotDzialalnosciItem]] = Field(default_factory=list)
+    przedmiotPrzewazajacejDzialalnosci: list[KrsRawPrzedmiotDzialalnosciItem] | None = Field(default_factory=list)
+    przedmiotPozostalejDzialalnosci: list[KrsRawPrzedmiotDzialalnosciItem] | None = Field(default_factory=list)
 
     class Config:
         extra = "allow"
 
 
 class KrsRawDzial1(BaseModel):
-    danePodmiotu: Optional[KrsRawDanePodmiotu] = None
-    siedzibaIAdres: Optional[KrsRawSiedzibaIAdres] = None
-    kapital: Optional[Dict[str, Any]] = None
-    umowaStatut: Optional[Dict[str, Any]] = None
+    danePodmiotu: KrsRawDanePodmiotu | None = None
+    siedzibaIAdres: KrsRawSiedzibaIAdres | None = None
+    kapital: dict[str, Any] | None = None
+    umowaStatut: dict[str, Any] | None = None
 
     class Config:
         extra = "allow"
 
 
 class KrsRawDzial3(BaseModel):
-    przedmiotDzialalnosci: Optional[KrsRawPrzedmiotDzialalnosci] = None
+    przedmiotDzialalnosci: KrsRawPrzedmiotDzialalnosci | None = None
 
     class Config:
         extra = "allow"
 
 
 class KrsRawDzial6(BaseModel):
-    likwidacja: Optional[Any] = None
-    rozwiazanieUniewaznienie: Optional[Any] = None
-    zawieszenieWznowienie: Optional[Any] = None
+    likwidacja: Any | None = None
+    rozwiazanieUniewaznienie: Any | None = None
+    zawieszenieWznowienie: Any | None = None
 
     class Config:
         extra = "allow"
 
 
 class KrsRawDane(BaseModel):
-    dzial1: Optional[KrsRawDzial1] = None
-    dzial2: Optional[Dict[str, Any]] = None
-    dzial3: Optional[KrsRawDzial3] = None
-    dzial4: Optional[Dict[str, Any]] = None
-    dzial5: Optional[Dict[str, Any]] = None
-    dzial6: Optional[KrsRawDzial6] = None
+    dzial1: KrsRawDzial1 | None = None
+    dzial2: dict[str, Any] | None = None
+    dzial3: KrsRawDzial3 | None = None
+    dzial4: dict[str, Any] | None = None
+    dzial5: dict[str, Any] | None = None
+    dzial6: KrsRawDzial6 | None = None
 
     class Config:
         extra = "allow"
 
 
 class KrsRawNaglowekA(BaseModel):
-    rejestr: Optional[str] = None
-    numerKRS: Optional[str] = None
-    dataCzasOdpisu: Optional[str] = None
-    stanZDnia: Optional[str] = None
-    dataRejestracjiWKRS: Optional[str] = None
-    numerOstatniegoWpisu: Optional[int] = None
-    dataOstatniegoWpisu: Optional[str] = None
-    sygnaturaAktSprawyDotyczacejOstatniegoWpisu: Optional[str] = None
-    oznaczenieSaduDokonujacegoOstatniegoWpisu: Optional[str] = None
-    stanPozycji: Optional[int] = 1
+    rejestr: str | None = None
+    numerKRS: str | None = None
+    dataCzasOdpisu: str | None = None
+    stanZDnia: str | None = None
+    dataRejestracjiWKRS: str | None = None
+    numerOstatniegoWpisu: int | None = None
+    dataOstatniegoWpisu: str | None = None
+    sygnaturaAktSprawyDotyczacejOstatniegoWpisu: str | None = None
+    oznaczenieSaduDokonujacegoOstatniegoWpisu: str | None = None
+    stanPozycji: int | None = 1
 
     class Config:
         extra = "allow"
@@ -159,9 +165,10 @@ class KrsRawNaglowekA(BaseModel):
 
 class KrsRawOdpis(BaseModel):
     """Validates raw JSON record returned by KRS API for a single company."""
-    rodzaj: Optional[str] = None
-    naglowekA: Optional[KrsRawNaglowekA] = None
-    dane: Optional[KrsRawDane] = None
+
+    rodzaj: str | None = None
+    naglowekA: KrsRawNaglowekA | None = None
+    dane: KrsRawDane | None = None
 
     class Config:
         extra = "allow"
@@ -206,7 +213,7 @@ class KrsRawOdpis(BaseModel):
             normalized_status = "ACTIVE"
 
         # 5. Dates parsing
-        def parse_date(d_str: Optional[str]) -> Optional[date]:
+        def parse_date(d_str: str | None) -> date | None:
             if not d_str:
                 return None
             clean_str = d_str.strip()[:10]
@@ -238,27 +245,29 @@ class KrsRawOdpis(BaseModel):
             status=normalized_status,
             registration_date=reg_date,
             start_date=start_date,
-            raw_data=raw_dict
+            raw_data=raw_dict,
         )
 
         # 6. Addresses
-        addresses: List[AddressCreate] = []
+        addresses: list[AddressCreate] = []
         city = (adres.miejscowosc or siedziba.miejscowosc or "").strip()
         if city:
-            addresses.append(AddressCreate(
-                address_type="MAIN",
-                street=adres.ulica,
-                building_no=adres.nrDomu,
-                apartment_no=adres.nrLokalu,
-                postal_code=adres.kodPocztowy,
-                city=city,
-                county=siedziba.powiat,
-                voivodeship=siedziba.wojewodztwo,
-                country_code="PL"
-            ))
+            addresses.append(
+                AddressCreate(
+                    address_type="MAIN",
+                    street=adres.ulica,
+                    building_no=adres.nrDomu,
+                    apartment_no=adres.nrLokalu,
+                    postal_code=adres.kodPocztowy,
+                    city=city,
+                    county=siedziba.powiat,
+                    voivodeship=siedziba.wojewodztwo,
+                    country_code="PL",
+                )
+            )
 
         # 7. Industries (PKD codes from dzial3)
-        industries: List[IndustryCodeCreate] = []
+        industries: list[IndustryCodeCreate] = []
         seen_codes = set()
 
         if dzial3.przedmiotDzialalnosci:
@@ -276,16 +285,13 @@ class KrsRawOdpis(BaseModel):
                     industries.append(IndustryCodeCreate(code=pkd_code, code_type="PKD", is_main=False))
                     seen_codes.add(pkd_code)
 
-        return ParsedCompanyPayload(
-            company=company,
-            addresses=addresses,
-            industries=industries
-        )
+        return ParsedCompanyPayload(company=company, addresses=addresses, industries=industries)
 
 
 class KrsRawResponse(BaseModel):
     """Wrapper for KRS API response containing 'odpis' object."""
-    odpis: Optional[KrsRawOdpis] = None
+
+    odpis: KrsRawOdpis | None = None
 
     class Config:
         extra = "allow"

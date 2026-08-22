@@ -1,0 +1,167 @@
+services:
+  # ----------------------------------------------------------------------------
+  # 1. PostgreSQL Database
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:18-alpine
+    container_name: damdata_db
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      # Access locally on host
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ${PGDATA_PATH:-pgdata}:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    environment:
+      - PGDATA=/var/lib/postgresql/data/pgdata
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASS:-postgres}
+      - POSTGRES_DB=${DB_NAME:-damdata}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - damdata_net
+
+  # ----------------------------------------------------------------------------
+  # 2. Automated PostgreSQL Daily Backups
+  # ----------------------------------------------------------------------------
+  postgres-backup:
+    image: prodrigestivill/postgres-backup-local:18-alpine
+    container_name: damdata_db_backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=postgres
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASS:-postgres}
+      - POSTGRES_DB=${DB_NAME:-damdata}
+      - POSTGRES_EXTRA_OPTS=-Z6 --schema=public --blobs
+      - SCHEDULE=@daily
+      - BACKUP_KEEP_DAYS=7
+      - BACKUP_KEEP_WEEKS=4
+      - BACKUP_KEEP_MONTHS=6
+      - HEALTHCHECK_PORT=8080
+    volumes:
+      - ${PGBACKUP_PATH:-pgbackup}:/backups
+    networks:
+      - damdata_net
+
+  # ----------------------------------------------------------------------------
+  # 3. Continuous Background Scheduler (CEIDG, KRS, VAT)
+  # ----------------------------------------------------------------------------
+  scheduler:
+    build: .
+    container_name: damdata_scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-damdata}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASS=${DB_PASS:-postgres}
+    command: ["python", "scheduler.py"]
+    networks:
+      - damdata_net
+
+  # ----------------------------------------------------------------------------
+  # 4. On-Demand CLI Services (run with: docker compose run --rm <service>)
+  # ----------------------------------------------------------------------------
+  ceidg-sync:
+    build: .
+    profiles: ["cli"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+    command: ["python", "fetch_ceidg.py", "--days", "2"]
+    networks:
+      - damdata_net
+
+  krs-sync:
+    build: .
+    profiles: ["cli"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+    command: ["python", "fetch_krs.py", "--days", "2"]
+    networks:
+      - damdata_net
+
+  vat-enrich:
+    build: .
+    profiles: ["cli"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+    command: ["python", "enrich_vat.py", "--days-stale", "30"]
+    networks:
+      - damdata_net
+
+  deduplicate:
+    build: .
+    profiles: ["cli"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+    command: ["python", "-m", "db.deduplicate", "--scan"]
+    networks:
+      - damdata_net
+
+  test:
+    build: .
+    profiles: ["cli"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+    command: ["python", "-m", "unittest", "discover", "-s", "tests"]
+    networks:
+      - damdata_net
+
+# ------------------------------------------------------------------------------
+# Volumes & Networks
+# ------------------------------------------------------------------------------
+volumes:
+  pgdata:
+  pgbackup:
+
+networks:
+  damdata_net:
+    driver: bridge
