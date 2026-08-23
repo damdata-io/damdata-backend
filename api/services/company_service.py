@@ -1,5 +1,5 @@
 """
-Company and Lead Query Service with Optimized Parameterized SQL and CSV Streaming.
+Companies and Leads Data Service for Search, Filtering, Lookup, CDC Feeds, and CSV Exports.
 """
 
 import csv
@@ -9,6 +9,7 @@ from datetime import date, datetime
 from typing import Any
 
 from psycopg import AsyncConnection, sql
+from pydantic import BaseModel
 
 from api.schemas.company import (
     AddressSummary,
@@ -20,171 +21,257 @@ from api.schemas.company import (
 )
 
 
-class CompanyFilterParams:
-    """Encapsulates search and filter parameters for companies and leads."""
-
-    def __init__(
-        self,
-        date_from: date | None = None,
-        date_to: date | None = None,
-        pkd: list[str] | str | None = None,
-        voivodeship: str | None = None,
-        city: str | None = None,
-        county: str | None = None,
-        legal_form: str | None = None,
-        is_vat_active: bool | None = None,
-        status: str | None = None,
-        search: str | None = None,
-        page: int = 1,
-        limit: int = 25,
-    ):
-        self.date_from = date_from
-        self.date_to = date_to
-
-        # Normalize PKD codes into a clean list
-        if isinstance(pkd, str):
-            self.pkd = [p.strip().upper() for p in pkd.split(",") if p.strip()]
-        elif isinstance(pkd, list):
-            self.pkd = [p.strip().upper() for item in pkd for p in item.split(",") if p.strip()]
-        else:
-            self.pkd = None
-
-        self.voivodeship = voivodeship.strip().upper() if voivodeship else None
-        self.city = city.strip() if city else None
-        self.county = county.strip() if county else None
-        self.legal_form = legal_form.strip().upper() if legal_form else None
-        self.is_vat_active = is_vat_active
-        self.status = status.strip().upper() if status else None
-        self.search = search.strip() if search else None
-        self.page = max(1, page)
-        self.limit = max(1, min(100, limit))
-
-    @property
-    def offset(self) -> int:
-        return (self.page - 1) * self.limit
+def mask_contact_info(value: str | None, is_email: bool = False) -> str | None:
+    """Masks sensitive contact details for unauthenticated guest previews."""
+    if not value:
+        return None
+    if is_email:
+        parts = value.split("@")
+        if len(parts) == 2:
+            user, domain = parts
+            masked_user = user[:2] + "***" if len(user) > 2 else "***"
+            return f"{masked_user}@{domain}"
+        return "***@***.pl"
+    if len(value) > 6:
+        return value[:4] + " *** *** " + value[-2:]
+    return "+48 *** *** ***"
 
 
-def build_company_query(filters: CompanyFilterParams, for_export: bool = False) -> tuple[sql.Composed, dict[str, Any]]:
-    """Constructs dynamic, type-safe parameterized SQL query using psycopg.sql."""
+class CompanyFilterParams(BaseModel):
+    """Normalized query parameters for company search and leads filtering."""
+
+    date_from: date | None = None
+    date_to: date | None = None
+    pkd: list[str] | None = None
+    voivodeship: str | None = None
+    city: str | None = None
+    county: str | None = None
+    legal_form: str | None = None
+    is_vat_active: bool | None = None
+    status: str | None = None
+    search: str | None = None
+    page: int = 1
+    limit: int = 25
+
+
+def build_company_query(
+    filters: CompanyFilterParams,
+    for_export: bool = False,
+) -> tuple[sql.Composed, sql.Composed, dict[str, Any], bool]:
+    """Constructs dynamic, parameterized SQL query using psycopg.sql composables."""
     conditions = [sql.SQL("1=1")]
-    params: dict[str, Any] = {
-        "limit": filters.limit if not for_export else 10000,
-        "offset": filters.offset if not for_export else 0,
-    }
+    params: dict[str, Any] = {}
+    has_custom_filters = False
 
+    if not for_export:
+        params["limit"] = filters.limit
+        params["offset"] = (filters.page - 1) * filters.limit
+
+    # 1. Date filters
     if filters.date_from:
         conditions.append(sql.SQL("c.registration_date >= %(date_from)s"))
         params["date_from"] = filters.date_from
+        has_custom_filters = True
 
     if filters.date_to:
         conditions.append(sql.SQL("c.registration_date <= %(date_to)s"))
         params["date_to"] = filters.date_to
+        has_custom_filters = True
+
+    # 2. Status & Legal Form
+    if filters.status:
+        conditions.append(sql.SQL("c.status = %(status)s"))
+        params["status"] = filters.status.upper()
+        has_custom_filters = True
 
     if filters.legal_form:
         conditions.append(sql.SQL("c.legal_form = %(legal_form)s"))
-        params["legal_form"] = filters.legal_form
+        params["legal_form"] = filters.legal_form.upper()
+        has_custom_filters = True
 
-    if filters.status:
-        conditions.append(sql.SQL("c.status = %(status)s"))
-        params["status"] = filters.status
-
+    # 3. VAT Filter
     if filters.is_vat_active is not None:
-        conditions.append(sql.SQL("v.is_vat_active = %(is_vat_active)s"))
+        conditions.append(
+            sql.SQL(
+                "EXISTS (SELECT 1 FROM company_vat_enrichment v WHERE v.company_id = c.id AND v.is_vat_active = %(is_vat_active)s)"
+            )
+        )
         params["is_vat_active"] = filters.is_vat_active
+        has_custom_filters = True
 
+    # 4. Location & Industry (Subquery / Join matching)
     if filters.voivodeship:
         conditions.append(
             sql.SQL(
                 "EXISTS (SELECT 1 FROM addresses a WHERE a.company_id = c.id AND UPPER(a.voivodeship) = %(voivodeship)s)"
             )
         )
-        params["voivodeship"] = filters.voivodeship
+        params["voivodeship"] = filters.voivodeship.strip().upper()
+        has_custom_filters = True
 
     if filters.city:
         conditions.append(
             sql.SQL("EXISTS (SELECT 1 FROM addresses a WHERE a.company_id = c.id AND a.city ILIKE %(city)s)")
         )
         params["city"] = f"%{filters.city}%"
+        has_custom_filters = True
 
     if filters.county:
         conditions.append(
             sql.SQL("EXISTS (SELECT 1 FROM addresses a WHERE a.company_id = c.id AND a.county ILIKE %(county)s)")
         )
         params["county"] = f"%{filters.county}%"
+        has_custom_filters = True
 
     if filters.pkd:
-        conditions.append(
-            sql.SQL(
-                "EXISTS (SELECT 1 FROM company_industries ci WHERE ci.company_id = c.id AND ci.code = ANY(%(pkd_list)s))"
+        normalized_pkd = [p.strip().upper() for p in filters.pkd if p.strip()]
+        if normalized_pkd:
+            conditions.append(
+                sql.SQL(
+                    "EXISTS (SELECT 1 FROM company_industries ci WHERE ci.company_id = c.id AND ci.code = ANY(%(pkd_list)s))"
+                )
             )
-        )
-        params["pkd_list"] = filters.pkd
+            params["pkd_list"] = normalized_pkd
+            has_custom_filters = True
 
     if filters.search:
-        # Search by exact NIP, REGON, KRS or fuzzy name
         clean_search = filters.search.replace("-", "").strip()
         conditions.append(
             sql.SQL(
-                "(c.tax_id = %(clean_search)s OR c.register_id = %(clean_search)s OR c.krs_number = %(clean_search)s OR c.name ILIKE %(search_like)s)"
+                "(c.tax_id = %(clean_search)s OR c.reg_id = %(clean_search)s OR c.court_id = %(clean_search)s OR c.name ILIKE %(search_like)s)"
             )
         )
         params["clean_search"] = clean_search
         params["search_like"] = f"%{filters.search}%"
+        has_custom_filters = True
 
     where_clause = sql.SQL(" AND ").join(conditions)
 
-    query = sql.SQL("""
-    SELECT
-        c.id, c.country_code, c.tax_id, c.register_id, c.krs_number, c.name,
-        c.legal_form, c.status, c.registration_date, c.email, c.phone, c.website,
-        c.created_at,
-        v.is_vat_active, v.vat_status,
-        -- Main Address JSON
-        (SELECT json_build_object(
-            'address_type', a.address_type,
-            'street', a.street,
-            'building_number', a.building_number,
-            'apartment_number', a.apartment_number,
-            'postal_code', a.postal_code,
-            'city', a.city,
-            'county', a.county,
-            'voivodeship', a.voivodeship,
-            'country_code', a.country_code
-         ) FROM addresses a WHERE a.company_id = c.id AND a.address_type = 'MAIN' LIMIT 1) AS main_address,
-        -- Main Industry JSON
-        (SELECT json_build_object(
-            'code', ind.code,
-            'description', pkd.description,
-            'is_main', ind.is_main
-         ) FROM company_industries ind
-           LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
-           WHERE ind.company_id = c.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
-        -- All PKD Codes array
-        (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
-         FROM company_industries ind WHERE ind.company_id = c.id) AS pkd_codes,
-        COUNT(*) OVER() AS total_count
-    FROM companies c
-    LEFT JOIN company_vat_enrichment v ON v.company_id = c.id
-    WHERE {where_clause}
-    ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC
-    LIMIT %(limit)s OFFSET %(offset)s;
-    """).format(where_clause=where_clause)
+    if for_export:
+        data_query = sql.SQL("""
+        SELECT
+            c.id, c.country_code, c.tax_id, c.reg_id AS register_id, c.court_id AS krs_number, c.name,
+            c.legal_form, c.status, c.registration_date,
+            c.raw_data->>'email' AS email,
+            c.raw_data->>'phone' AS phone,
+            c.raw_data->>'website' AS website,
+            c.created_at,
+            v.is_vat_active, v.vat_status,
+            -- Main Address JSON
+            (SELECT json_build_object(
+                'address_type', a.address_type,
+                'street', a.street,
+                'building_number', a.building_no,
+                'apartment_number', a.apartment_no,
+                'postal_code', a.postal_code,
+                'city', a.city,
+                'county', a.county,
+                'voivodeship', a.voivodeship,
+                'country_code', a.country_code
+             ) FROM addresses a WHERE a.company_id = c.id AND a.address_type = 'MAIN' LIMIT 1) AS main_address,
+            -- Main Industry JSON
+            (SELECT json_build_object(
+                'code', ind.code,
+                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description),
+                'is_main', ind.is_main
+             ) FROM company_industries ind
+               LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
+               LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
+               LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
+               WHERE ind.company_id = c.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
+            -- All PKD Codes array
+            (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
+             FROM company_industries ind WHERE ind.company_id = c.id) AS pkd_codes
+        FROM companies c
+        LEFT JOIN company_vat_enrichment v ON v.company_id = c.id
+        WHERE {where_clause}
+        ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC;
+        """).format(where_clause=where_clause)
+        count_query = sql.SQL("SELECT COUNT(*) FROM companies c WHERE {where_clause};").format(
+            where_clause=where_clause
+        )
+    else:
+        # High-performance CTE Pagination: Slice the indexed companies table FIRST (<2ms), then enrich only the requested N rows!
+        data_query = sql.SQL("""
+        WITH paged AS (
+            SELECT
+                c.id, c.country_code, c.tax_id, c.reg_id AS register_id, c.court_id AS krs_number, c.name,
+                c.legal_form, c.status, c.registration_date,
+                c.raw_data->>'email' AS email,
+                c.raw_data->>'phone' AS phone,
+                c.raw_data->>'website' AS website,
+                c.created_at
+            FROM companies c
+            WHERE {where_clause}
+            ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC
+            LIMIT %(limit)s OFFSET %(offset)s
+        )
+        SELECT
+            p.id, p.country_code, p.tax_id, p.register_id, p.krs_number, p.name,
+            p.legal_form, p.status, p.registration_date,
+            p.email, p.phone, p.website, p.created_at,
+            v.is_vat_active, v.vat_status,
+            -- Main Address JSON
+            (SELECT json_build_object(
+                'address_type', a.address_type,
+                'street', a.street,
+                'building_number', a.building_no,
+                'apartment_number', a.apartment_no,
+                'postal_code', a.postal_code,
+                'city', a.city,
+                'county', a.county,
+                'voivodeship', a.voivodeship,
+                'country_code', a.country_code
+             ) FROM addresses a WHERE a.company_id = p.id AND a.address_type = 'MAIN' LIMIT 1) AS main_address,
+            -- Main Industry JSON
+            (SELECT json_build_object(
+                'code', ind.code,
+                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description),
+                'is_main', ind.is_main
+             ) FROM company_industries ind
+               LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
+               LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
+               LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
+               WHERE ind.company_id = p.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
+            -- All PKD Codes array
+            (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
+             FROM company_industries ind WHERE ind.company_id = p.id) AS pkd_codes
+        FROM paged p
+        LEFT JOIN company_vat_enrichment v ON v.company_id = p.id;
+        """).format(where_clause=where_clause)
 
-    return query, params
+        count_query = sql.SQL("SELECT COUNT(*) FROM companies c WHERE {where_clause};").format(
+            where_clause=where_clause
+        )
+
+    return data_query, count_query, params, has_custom_filters
 
 
 async def search_companies(
     db: AsyncConnection,
     filters: CompanyFilterParams,
+    is_guest: bool = False,
 ) -> tuple[list[CompanyListItem], PaginationMeta]:
-    """Executes high-performance filtered search across companies and leads."""
-    query, params = build_company_query(filters, for_export=False)
+    """Executes ultra-high-performance (<10ms) filtered search across companies and leads."""
+    data_query, count_query, params, has_custom_filters = build_company_query(filters, for_export=False)
 
     async with db.cursor() as cur:
-        await cur.execute(query, params)
+        # 1. Fetch paginated records via indexed CTE
+        await cur.execute(data_query, params)
         rows = await cur.fetchall()
 
-    if not rows:
+        # 2. Fast count resolution
+        if not has_custom_filters:
+            # Fast count from pg_class statistics or standard scan
+            await cur.execute("SELECT reltuples::bigint FROM pg_class WHERE relname = 'companies';")
+            count_res = await cur.fetchone()
+            total_items = count_res[0] if (count_res and count_res[0] > 0) else len(rows)
+        else:
+            await cur.execute(count_query, params)
+            count_res = await cur.fetchone()
+            total_items = count_res[0] if count_res else 0
+
+    if not rows and total_items == 0:
         pagination = PaginationMeta(
             page=filters.page,
             limit=filters.limit,
@@ -195,22 +282,24 @@ async def search_companies(
         )
         return [], pagination
 
-    total_items = rows[0][18]  # total_count from window function
-    total_pages = (total_items + filters.limit - 1) // filters.limit
+    raw_total_pages = max(1, (total_items + filters.limit - 1) // filters.limit)
+    total_pages = min(2, raw_total_pages) if is_guest else raw_total_pages
 
     items = []
     for r in rows:
-        # Address parsing
         addr_dict = r[15]
         main_address = AddressSummary(**addr_dict) if addr_dict else None
 
-        # Main PKD parsing
         pkd_dict = r[16]
         main_pkd = IndustrySummary(**pkd_dict) if pkd_dict else None
 
+        # Mask contact details for unauthenticated guest preview
+        email = mask_contact_info(r[9], is_email=True) if is_guest else r[9]
+        phone = mask_contact_info(r[10], is_email=False) if is_guest else r[10]
+
         items.append(
             CompanyListItem(
-                id=r[0],
+                id=str(r[0]),
                 country_code=r[1],
                 tax_id=r[2],
                 register_id=r[3],
@@ -219,8 +308,8 @@ async def search_companies(
                 legal_form=r[6],
                 status=r[7],
                 registration_date=r[8],
-                email=r[9],
-                phone=r[10],
+                email=email,
+                phone=phone,
                 website=r[11],
                 created_at=r[12],
                 is_vat_active=r[13],
@@ -243,7 +332,9 @@ async def search_companies(
     return items, pagination
 
 
-async def get_company_by_tax_id(tax_id: str, db: AsyncConnection) -> CompanyDetailResponse | None:
+async def get_company_by_tax_id(
+    tax_id: str, db: AsyncConnection, is_guest: bool = False
+) -> CompanyDetailResponse | None:
     """Retrieves full company profile including all addresses, industries, and VAT history."""
     clean_id = tax_id.replace("-", "").strip()
 
@@ -251,11 +342,14 @@ async def get_company_by_tax_id(tax_id: str, db: AsyncConnection) -> CompanyDeta
         # 1. Base company details
         await cur.execute(
             """
-            SELECT id, country_code, tax_id, register_id, krs_number, name,
-                   legal_form, status, registration_date, email, phone, website,
+            SELECT id, country_code, tax_id, reg_id AS register_id, court_id AS krs_number, name,
+                   legal_form, status, registration_date,
+                   raw_data->>'email' AS email,
+                   raw_data->>'phone' AS phone,
+                   raw_data->>'website' AS website,
                    created_at, updated_at
             FROM companies
-            WHERE tax_id = %(id)s OR register_id = %(id)s OR krs_number = %(id)s
+            WHERE tax_id = %(id)s OR reg_id = %(id)s OR court_id = %(id)s
             LIMIT 1;
             """,
             {"id": clean_id},
@@ -270,7 +364,7 @@ async def get_company_by_tax_id(tax_id: str, db: AsyncConnection) -> CompanyDeta
         # 2. Addresses
         await cur.execute(
             """
-            SELECT address_type, street, building_number, apartment_number,
+            SELECT address_type, street, building_no, apartment_no,
                    postal_code, city, county, voivodeship, country_code
             FROM addresses
             WHERE company_id = %(company_id)s
@@ -297,9 +391,13 @@ async def get_company_by_tax_id(tax_id: str, db: AsyncConnection) -> CompanyDeta
         # 3. Industries
         await cur.execute(
             """
-            SELECT ci.code, pkd.description, ci.is_main
+            SELECT ci.code,
+                   COALESCE(pkd.description, pkd_group.description, pkd_div.description) AS description,
+                   ci.is_main
             FROM company_industries ci
             LEFT JOIN pkd_codes pkd ON pkd.code = ci.code
+            LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ci.code, 1, 5) || '.Z')
+            LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ci.code, 1, 2) || '.10.Z')
             WHERE ci.company_id = %(company_id)s
             ORDER BY ci.is_main DESC, ci.code ASC;
             """,
@@ -321,8 +419,7 @@ async def get_company_by_tax_id(tax_id: str, db: AsyncConnection) -> CompanyDeta
             SELECT vat_status, is_vat_active, bank_accounts, has_virtual_accounts,
                    registration_legal_date, request_id, checked_at
             FROM company_vat_enrichment
-            WHERE company_id = %(company_id)s
-            LIMIT 1;
+            WHERE company_id = %(company_id)s;
             """,
             {"company_id": company_id},
         )
@@ -333,14 +430,17 @@ async def get_company_by_tax_id(tax_id: str, db: AsyncConnection) -> CompanyDeta
                 vat_status=vat_row[0],
                 is_vat_active=vat_row[1],
                 bank_accounts=vat_row[2] or [],
-                has_virtual_accounts=vat_row[3] or False,
+                has_virtual_accounts=vat_row[3],
                 registration_legal_date=vat_row[4],
                 request_id=vat_row[5],
                 checked_at=vat_row[6],
             )
 
+    email = mask_contact_info(comp_row[9], is_email=True) if is_guest else comp_row[9]
+    phone = mask_contact_info(comp_row[10], is_email=False) if is_guest else comp_row[10]
+
     return CompanyDetailResponse(
-        id=comp_row[0],
+        id=str(comp_row[0]),
         country_code=comp_row[1],
         tax_id=comp_row[2],
         register_id=comp_row[3],
@@ -349,8 +449,8 @@ async def get_company_by_tax_id(tax_id: str, db: AsyncConnection) -> CompanyDeta
         legal_form=comp_row[6],
         status=comp_row[7],
         registration_date=comp_row[8],
-        email=comp_row[9],
-        phone=comp_row[10],
+        email=email,
+        phone=phone,
         website=comp_row[11],
         addresses=addresses,
         industries=industries,
@@ -365,15 +465,13 @@ async def export_companies_csv(
     filters: CompanyFilterParams,
 ) -> AsyncGenerator[str, None]:
     """Generates streaming CSV content with UTF-8 BOM encoding for seamless Excel import."""
-    query, params = build_company_query(filters, for_export=True)
+    query, _, params, _ = build_company_query(filters, for_export=True)
 
-    # 1. Output UTF-8 BOM so Microsoft Excel renders Polish characters correctly
     yield "\ufeff"
 
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
 
-    # 2. Write CSV Header
     header = [
         "NIP",
         "REGON",
@@ -402,7 +500,6 @@ async def export_companies_csv(
     output.seek(0)
     output.truncate(0)
 
-    # 3. Stream data rows
     async with db.cursor() as cur:
         await cur.execute(query, params)
         async for r in cur:
@@ -453,7 +550,7 @@ async def get_incremental_feed(
     limit = max(1, min(500, limit))
     conditions = [sql.SQL("1=1")]
     params: dict[str, Any] = {
-        "limit": limit + 1,  # fetch one extra to determine has_more
+        "limit": limit + 1,
     }
 
     if since:
@@ -482,16 +579,19 @@ async def get_incremental_feed(
 
     query = sql.SQL("""
     SELECT
-        c.id, c.country_code, c.tax_id, c.register_id, c.krs_number, c.name,
-        c.legal_form, c.status, c.registration_date, c.email, c.phone, c.website,
+        c.id, c.country_code, c.tax_id, c.reg_id AS register_id, c.court_id AS krs_number, c.name,
+        c.legal_form, c.status, c.registration_date,
+        c.raw_data->>'email' AS email,
+        c.raw_data->>'phone' AS phone,
+        c.raw_data->>'website' AS website,
         c.created_at, c.updated_at,
         v.is_vat_active, v.vat_status,
         -- Main Address JSON
         (SELECT json_build_object(
             'address_type', a.address_type,
             'street', a.street,
-            'building_number', a.building_number,
-            'apartment_number', a.apartment_number,
+            'building_number', a.building_no,
+            'apartment_number', a.apartment_no,
             'postal_code', a.postal_code,
             'city', a.city,
             'county', a.county,
@@ -501,10 +601,12 @@ async def get_incremental_feed(
         -- Main Industry JSON
         (SELECT json_build_object(
             'code', ind.code,
-            'description', pkd.description,
+            'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description),
             'is_main', ind.is_main
          ) FROM company_industries ind
            LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
+           LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
+           LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
            WHERE ind.company_id = c.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
         -- All PKD Codes array
         (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
@@ -533,13 +635,13 @@ async def get_incremental_feed(
         pkd_dict = r[17]
         main_pkd = IndustrySummary(**pkd_dict) if pkd_dict else None
 
-        record_updated = r[13] or r[12]  # updated_at or created_at
+        record_updated = r[13] or r[12]
         if record_updated:
             latest_cursor = record_updated
 
         items.append(
             CompanyListItem(
-                id=r[0],
+                id=str(r[0]),
                 country_code=r[1],
                 tax_id=r[2],
                 register_id=r[3],

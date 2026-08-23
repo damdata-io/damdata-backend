@@ -39,8 +39,28 @@ class Settings(BaseSettings):
     SENTRY_DSN: str | None = None
     SENTRY_TRACES_SAMPLE_RATE: float = 0.2
 
+    # JWT & Session Authentication
+    JWT_SECRET: str = Field(
+        default="damdata_super_secret_jwt_signing_key_change_in_prod", description="Secret key for JWT"
+    )
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+
     # CORS Settings
     CORS_ORIGINS: list[str] = ["*"]
+
+    # Stripe Payments & Invoicing Settings
+    STRIPE_SECRET_KEY: str | None = None
+    STRIPE_PUBLISHABLE_KEY: str | None = None
+    STRIPE_WEBHOOK_SECRET: str | None = None
+    STRIPE_BASIC_MONTHLY_PRICE_ID: str | None = None
+    STRIPE_BASIC_YEARLY_PRICE_ID: str | None = None
+    STRIPE_PRO_MONTHLY_PRICE_ID: str | None = None
+    STRIPE_PRO_YEARLY_PRICE_ID: str | None = None
+    STRIPE_ENTERPRISE_MONTHLY_PRICE_ID: str | None = None
+    STRIPE_ENTERPRISE_YEARLY_PRICE_ID: str | None = None
+    FRONTEND_URL: str = "http://localhost:3000"
 
     @property
     def database_conn_str(self) -> str:

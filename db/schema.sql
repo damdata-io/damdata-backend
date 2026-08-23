@@ -50,6 +50,7 @@ CREATE INDEX IF NOT EXISTS idx_companies_country_regdate ON companies(country_co
 CREATE INDEX IF NOT EXISTS idx_companies_status ON companies(status);
 CREATE INDEX IF NOT EXISTS idx_companies_source ON companies(source);
 CREATE INDEX IF NOT EXISTS idx_companies_created_at ON companies(created_at);
+CREATE INDEX IF NOT EXISTS idx_companies_regdate_created ON companies(registration_date DESC NULLS LAST, created_at DESC);
 
 -- Złożony indeks dla SaaS (filtry leadów: kraj + status + data rejestracji malejąco)
 CREATE INDEX IF NOT EXISTS idx_companies_leads_search ON companies(country_code, status, registration_date DESC);
@@ -156,10 +157,45 @@ CREATE INDEX IF NOT EXISTS idx_sync_logs_country_source ON sync_logs(country_cod
 
 
 -- ------------------------------------------------------------------------------
--- 6. API_KEYS & USAGE (Uwierzytelnianie klientów zewnętrznych, plany i limity)
+-- 6. USERS & SESSIONS (Konta użytkowników, role, Trial i sesje JWT)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS users (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    email VARCHAR(255) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    full_name VARCHAR(255) NOT NULL,
+    company_name VARCHAR(255),
+    tier VARCHAR(50) NOT NULL DEFAULT 'TRIAL',         -- 'TRIAL', 'BASIC', 'PRO', 'ENTERPRISE'
+    exports_count INT NOT NULL DEFAULT 0,              -- Liczba pobranych leadów w bieżącym okresie
+    stripe_customer_id VARCHAR(100),
+    stripe_subscription_id VARCHAR(100),
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+CREATE INDEX IF NOT EXISTS idx_users_tier ON users(tier);
+CREATE INDEX IF NOT EXISTS idx_users_stripe_cust ON users(stripe_customer_id);
+
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash VARCHAR(64) NOT NULL UNIQUE,
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_user ON refresh_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_refresh_tokens_hash ON refresh_tokens(token_hash);
+
+
+-- ------------------------------------------------------------------------------
+-- 7. API_KEYS & USAGE (Uwierzytelnianie klientów zewnętrznych, plany i limity)
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS api_keys (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE, -- Właściciel klucza
     name VARCHAR(100) NOT NULL,                        -- Nazwa klucza np. "POS System Kraków", "Test Client"
     prefix VARCHAR(20) NOT NULL,                       -- Widoczny prefiks np. "dam_live_8f9a"
     key_hash VARCHAR(64) NOT NULL UNIQUE,              -- Kryptograficzny skrót SHA-256
@@ -173,8 +209,11 @@ CREATE TABLE IF NOT EXISTS api_keys (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+
 CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys(key_hash) WHERE is_active = TRUE;
 CREATE INDEX IF NOT EXISTS idx_api_keys_prefix ON api_keys(prefix);
+CREATE INDEX IF NOT EXISTS idx_api_keys_user_id ON api_keys(user_id);
 
 CREATE TABLE IF NOT EXISTS api_usage_logs (
     id BIGSERIAL PRIMARY KEY,

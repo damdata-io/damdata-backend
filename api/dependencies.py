@@ -3,132 +3,290 @@ FastAPI Security and Authentication Dependencies.
 """
 
 from datetime import UTC, datetime
+from uuid import UUID
 
 from fastapi import HTTPException, Request, Response, Security, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.security.api_key import APIKeyHeader
 
 from api.database import get_db_context
 from api.limiter import rate_limiter
-from api.schemas.auth import TIER_CONFIG, ApiKeyRecord, PlanTier
-from api.security import hash_api_key
+from api.schemas.auth import TIER_CONFIG, ApiKeyRecord, PlanTier, UserProfileResponse
+from api.security import decode_access_token, hash_api_key
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
+# ------------------------------------------------------------------------------
+# 1. Strict Authentication Dependency (X-API-Key or Bearer JWT required)
+# ------------------------------------------------------------------------------
 async def verify_api_key(
     request: Request,
     response: Response,
     raw_key: str | None = Security(api_key_header),
+    credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
 ) -> ApiKeyRecord:
     """
-    Validates API key provided in X-API-Key header:
-    1. Rejects missing or empty keys with 401 Unauthorized.
-    2. Hashes key with SHA-256 and retrieves record from PostgreSQL.
-    3. Rejects invalid or expired keys with 401 Unauthorized.
-    4. Enforces Plan Tier access (blocks BASIC tier from API with 403 Forbidden).
-    5. Applies sliding-window rate limiter per tier, setting X-RateLimit-* headers.
-    6. Rejects quota overflow with 429 Too Many Requests and Retry-After header.
-    7. Updates last_used_at timestamp.
+    Validates credentials provided either in 'X-API-Key' header OR 'Authorization: Bearer <token>':
+    1. If X-API-Key is provided:
+       - Hashes key with SHA-256 and retrieves record from PostgreSQL.
+       - Rejects invalid or expired keys with 401 Unauthorized.
+       - Enforces Plan Tier access (blocks BASIC tier from API with 403 Forbidden).
+       - Applies sliding-window rate limiter per tier.
+    2. If Bearer JWT is provided:
+       - Decodes JWT access token and verifies active user session.
+       - Applies sliding-window rate limiter per user tier.
+    3. Rejects missing credentials with 401 Unauthorized.
     """
-    # 1. Check if header is present
-    if not raw_key:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Missing X-API-Key header. Please provide your API key in the 'X-API-Key' header.",
-        )
+    # 1. Check X-API-Key header
+    if raw_key:
+        key_hash = hash_api_key(raw_key)
 
-    # 2. Hash and lookup key in PostgreSQL
-    key_hash = hash_api_key(raw_key)
-
-    async with get_db_context() as db, db.cursor() as cur:
-        await cur.execute(
-            """
+        async with get_db_context() as db, db.cursor() as cur:
+            await cur.execute(
+                """
                 SELECT id, name, prefix, key_hash, tier, rate_limit_per_minute,
                        monthly_quota, is_active, expires_at, last_used_at, created_at
                 FROM api_keys
                 WHERE key_hash = %(key_hash)s;
                 """,
-            {"key_hash": key_hash},
-        )
-        row = await cur.fetchone()
+                {"key_hash": key_hash},
+            )
+            row = await cur.fetchone()
 
-    if not row:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid API key. Please check your credentials or generate a new key.",
+        if not row:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid API key. Please check your credentials or generate a new key.",
+            )
+
+        key_record = ApiKeyRecord(
+            id=row[0],
+            name=row[1],
+            prefix=row[2],
+            key_hash=row[3],
+            tier=PlanTier(row[4]),
+            rate_limit_per_minute=row[5],
+            monthly_quota=row[6],
+            is_active=row[7],
+            expires_at=row[8],
+            last_used_at=row[9],
+            created_at=row[10],
         )
 
-    key_record = ApiKeyRecord(
-        id=row[0],
-        name=row[1],
-        prefix=row[2],
-        key_hash=row[3],
-        tier=PlanTier(row[4]),
-        rate_limit_per_minute=row[5],
-        monthly_quota=row[6],
-        is_active=row[7],
-        expires_at=row[8],
-        last_used_at=row[9],
-        created_at=row[10],
+        if not key_record.is_active:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="This API key has been revoked or deactivated.",
+            )
+
+        if key_record.expires_at and key_record.expires_at < datetime.now(UTC):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="This API key has expired. Please upgrade or renew your plan.",
+            )
+
+        tier_info = TIER_CONFIG.get(key_record.tier, {})
+        if not tier_info.get("has_api_access", True) or key_record.tier == PlanTier.BASIC:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "API access is disabled for the BASIC tier. Programmatic REST API access is available "
+                    "on PRO and ENTERPRISE plans. Please upgrade at https://damdata.pl/pricing."
+                ),
+            )
+
+        is_allowed, limit, remaining, reset_epoch, retry_after = await rate_limiter.check_rate_limit(
+            key_id=str(key_record.id),
+            limit_per_minute=key_record.rate_limit_per_minute,
+        )
+
+        response.headers["X-RateLimit-Limit"] = str(limit)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
+        response.headers["X-RateLimit-Reset"] = str(reset_epoch)
+
+        if not is_allowed:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Rate limit exceeded. Your {key_record.tier.value} plan allows {limit} requests per minute.",
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Limit": str(limit),
+                    "X-RateLimit-Remaining": "0",
+                    "X-RateLimit-Reset": str(reset_epoch),
+                },
+            )
+
+        try:
+            async with get_db_context() as db, db.cursor() as cur:
+                await cur.execute(
+                    "UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE id = %(id)s;",
+                    {"id": key_record.id},
+                )
+                await db.commit()
+        except Exception:
+            pass
+
+        return key_record
+
+    # 2. Check Bearer JWT token
+    if credentials and credentials.credentials:
+        token = credentials.credentials
+        payload = decode_access_token(token)
+        if payload and payload.get("sub"):
+            user_id = payload["sub"]
+            async with get_db_context() as db, db.cursor() as cur:
+                await cur.execute(
+                    """
+                    SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active
+                    FROM users
+                    WHERE id = %(id)s;
+                    """,
+                    {"id": user_id},
+                )
+                row = await cur.fetchone()
+
+            if row and row[8]:  # is_active
+                tier = PlanTier(row[4])
+                tier_info = TIER_CONFIG.get(tier, {})
+                rate_limit = tier_info.get("rate_limit_per_minute", 60)
+                monthly_quota = tier_info.get("monthly_quota", 1000)
+
+                is_allowed, limit, remaining, reset_epoch, retry_after = await rate_limiter.check_rate_limit(
+                    key_id=f"user_{user_id}",
+                    limit_per_minute=rate_limit,
+                )
+                response.headers["X-RateLimit-Limit"] = str(limit)
+                response.headers["X-RateLimit-Remaining"] = str(remaining)
+                response.headers["X-RateLimit-Reset"] = str(reset_epoch)
+
+                if not is_allowed:
+                    raise HTTPException(
+                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                        detail=f"Rate limit exceeded. Your {tier.value} plan allows {limit} requests per minute.",
+                        headers={"Retry-After": str(retry_after)},
+                    )
+
+                return ApiKeyRecord(
+                    id=row[0],
+                    name=f"Web Session ({row[1]})",
+                    prefix="dam_jwt_session",
+                    key_hash="",
+                    tier=tier,
+                    rate_limit_per_minute=rate_limit,
+                    monthly_quota=monthly_quota,
+                    is_active=True,
+                    expires_at=None,
+                    last_used_at=datetime.now(UTC),
+                    created_at=row[7],
+                )
+
+    # 3. Neither header provided
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Missing X-API-Key or Authorization header. Please provide an 'X-API-Key' or 'Authorization: Bearer <token>' header.",
+        headers={"WWW-Authenticate": "Bearer"},
     )
 
-    # 3. Check active state and expiration
-    if not key_record.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This API key has been revoked or deactivated.",
-        )
 
-    if key_record.expires_at and key_record.expires_at < datetime.now(UTC):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="This API key has expired. Please upgrade or renew your plan.",
-        )
+# ------------------------------------------------------------------------------
+# 2. Public / Guest Optional Auth (Enables browsing all 49,500+ companies)
+# ------------------------------------------------------------------------------
+async def get_optional_auth_or_guest(
+    request: Request,
+    response: Response,
+    raw_key: str | None = Security(api_key_header),
+    credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
+) -> ApiKeyRecord:
+    """
+    Returns authenticated user/key if present, or falls back to Guest preview access
+    so visitors and trial users can explore all 49,500+ live companies in PostgreSQL.
+    """
+    if raw_key or (credentials and credentials.credentials):
+        return await verify_api_key(request, response, raw_key, credentials)
 
-    # 4. Check Plan Tier API access policy
-    tier_info = TIER_CONFIG.get(key_record.tier, {})
-    if not tier_info.get("has_api_access", True) or key_record.tier == PlanTier.BASIC:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=(
-                "API access is disabled for the BASIC tier. Programmatic REST API access is available "
-                "on PRO and ENTERPRISE plans. Please upgrade at https://damdata.pl/pricing."
-            ),
-        )
-
-    # 5. Sliding-window rate limit evaluation
+    # Guest access with client IP rate limiting
+    client_ip = request.client.host if request.client else "anonymous_guest"
     is_allowed, limit, remaining, reset_epoch, retry_after = await rate_limiter.check_rate_limit(
-        key_id=str(key_record.id),
-        limit_per_minute=key_record.rate_limit_per_minute,
+        key_id=f"guest_{client_ip}",
+        limit_per_minute=30,
     )
-
-    # Attach standard RFC rate-limit headers to response
     response.headers["X-RateLimit-Limit"] = str(limit)
     response.headers["X-RateLimit-Remaining"] = str(remaining)
     response.headers["X-RateLimit-Reset"] = str(reset_epoch)
 
-    if not is_allowed:
+    return ApiKeyRecord(
+        id=UUID("00000000-0000-0000-0000-000000000000"),
+        name=f"Guest Explorer ({client_ip})",
+        prefix="guest_preview",
+        key_hash="",
+        tier=PlanTier.TRIAL,
+        rate_limit_per_minute=30,
+        monthly_quota=100,
+        is_active=True,
+        expires_at=None,
+        last_used_at=datetime.now(UTC),
+        created_at=datetime.now(UTC),
+    )
+
+
+# Alias
+verify_auth_token_or_api_key = verify_api_key
+
+
+# ------------------------------------------------------------------------------
+# 3. Web Session User Profile Dependency (Bearer)
+# ------------------------------------------------------------------------------
+async def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
+) -> UserProfileResponse:
+    """
+    Validates JWT access token from 'Authorization: Bearer <token>' header.
+    Returns authenticated user profile or raises 401 Unauthorized.
+    """
+    if not credentials or not credentials.credentials:
         raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=f"Rate limit exceeded. Your {key_record.tier.value} plan allows {limit} requests per minute.",
-            headers={
-                "Retry-After": str(retry_after),
-                "X-RateLimit-Limit": str(limit),
-                "X-RateLimit-Remaining": "0",
-                "X-RateLimit-Reset": str(reset_epoch),
-            },
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated. Bearer token required.",
+            headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # 6. Update last_used_at timestamp in background/db
-    try:
-        async with get_db_context() as db, db.cursor() as cur:
-            await cur.execute(
-                "UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE id = %(id)s;",
-                {"id": key_record.id},
-            )
-            await db.commit()
-    except Exception:
-        # Non-critical, do not fail request if tracking write fails
-        pass
+    token = credentials.credentials
+    payload = decode_access_token(token)
+    if not payload or not payload.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired access token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
-    return key_record
+    user_id = payload["sub"]
+
+    async with get_db_context() as db, db.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active
+            FROM users
+            WHERE id = %(id)s;
+            """,
+            {"id": user_id},
+        )
+        row = await cur.fetchone()
+
+    if not row or not row[8]:  # is_active
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User account does not exist or has been deactivated.",
+        )
+
+    return UserProfileResponse(
+        id=str(row[0]),
+        email=row[1],
+        full_name=row[2],
+        company_name=row[3],
+        tier=row[4],
+        trial_ends_at=row[5],
+        exports_count=row[6],
+        created_at=row[7],
+    )

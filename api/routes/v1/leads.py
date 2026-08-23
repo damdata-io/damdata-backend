@@ -5,12 +5,12 @@ B2B Sales Leads Feed, Streaming, & Export Endpoints.
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 from psycopg import AsyncConnection
 
 from api.database import get_db
-from api.dependencies import verify_api_key
+from api.dependencies import get_optional_auth_or_guest, verify_api_key
 from api.schemas.auth import ApiKeyRecord
 from api.schemas.company import CompanyListResponse
 from api.schemas.webhook import CompanyFeedResponse
@@ -46,10 +46,23 @@ async def get_b2b_leads(
     search: Annotated[str | None, Query(description="Search keyword")] = None,
     page: Annotated[int, Query(ge=1, description="Page number")] = 1,
     limit: Annotated[int, Query(ge=1, le=100, description="Page size (max 100)")] = 25,
-    current_key: ApiKeyRecord = Depends(verify_api_key),
+    current_key: ApiKeyRecord = Depends(get_optional_auth_or_guest),
     db: AsyncConnection = Depends(get_db),
 ) -> CompanyListResponse:
     """Retrieves newly registered business leads."""
+    # Enforce strict anti-scraping limits for unauthenticated visitors
+    is_guest = current_key.prefix == "guest_preview"
+    if is_guest:
+        if page > 2:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=(
+                    "Przeglądanie bazy powyżej 2. strony podglądu wymaga darmowego konta. "
+                    "Zarejestruj się na 7-dniowy darmowy Trial, aby odblokować wszystkie 49 500+ leadów i eksporty."
+                ),
+            )
+        limit = min(limit, 5)
+
     filters = CompanyFilterParams(
         date_from=registered_from,
         date_to=registered_to,
@@ -64,7 +77,7 @@ async def get_b2b_leads(
         limit=limit,
     )
 
-    items, pagination = await search_companies(db, filters)
+    items, pagination = await search_companies(db, filters, is_guest=is_guest)
     return CompanyListResponse(items=items, pagination=pagination)
 
 
