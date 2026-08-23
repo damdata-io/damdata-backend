@@ -88,22 +88,23 @@ def main():
     print(f"🎯 Target Pipelines: {args.mode.upper()}")
     print("=" * 75 + "\n")
 
-    # 1. KRS Pipeline
+    # 1. KRS Pipeline (Hourly Bulletin supports recent change history)
     if args.mode in ("all", "krs"):
-        print("🏢 [1/4] Starting KRS Bulk Ingestion...")
+        krs_date_from = today - timedelta(days=min(args.days if not args.full else 30, 30))
+        print(f"🏢 [1/4] Starting KRS Bulk Ingestion ({krs_date_from} -> {today})...")
         try:
             krs_pipe = KrsPipeline()
             krs_pipe.run_sync(
-                date_from=date_from,
+                date_from=krs_date_from,
                 date_to=today,
                 limit=krs_limit,
             )
         except Exception as e:
             print(f"⚠️ [KRS Error] {e}")
 
-    # 2. CEIDG Pipeline
+    # 2. CEIDG Pipeline (Paginates through full historical register)
     if args.mode in ("all", "ceidg"):
-        print("\n🏪 [2/4] Starting CEIDG Bulk Ingestion...")
+        print(f"\n🏪 [2/4] Starting CEIDG Bulk Ingestion ({date_from} -> {today})...")
         try:
             ceidg_pipe = CeidgPipeline()
             ceidg_pipe.run_sync(
