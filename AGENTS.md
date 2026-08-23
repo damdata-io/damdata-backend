@@ -6,7 +6,7 @@
 
 ## 🎯 1. Project Mission & Domain Context
 
-**DamData** is an enterprise data engine and B2B SaaS platform designed to capture, normalize, verify, and enrich business register data across the Central and Eastern European (CEE) region:
+**DamData** is an enterprise data engine and B2B SaaS platform designed to capture, normalize, verify, enrich, and expose Central and Eastern European (CEE) business register data:
 - 🇵🇱 **Poland:** CEIDG (Sole Proprietorships), KRS (Commercial Companies / Sp. z o.o.), MF White List (VAT status & IBANs).
 - 🇨🇿 **Czechia (Upcoming):** ARES (Administrativní registr ekonomických subjektů).
 - 🇸🇰 **Slovakia (Upcoming):** RPO (Register právnických osôb).
@@ -29,11 +29,33 @@
 - Use `ON CONFLICT (company_id) DO UPDATE SET ...` for `company_vat_enrichment`.
 - **Never insert duplicate records under any circumstance.**
 
-### B. SQL Injection Prevention
-- **NEVER** use string formatting (`f"SELECT ... {var}"`) for SQL queries.
-- **ALWAYS** use parameterized queries with `psycopg` placeholders (`%s` or `%(param_name)s`).
+### B. SQL Injection Prevention & Safe Query Construction
+- **NEVER** use string formatting (`f"SELECT ... {var}"`) for SQL queries with variable parameters.
+- **ALWAYS** use `psycopg.sql.SQL` for dynamic composable queries, and pass values via placeholders (`%(param_name)s`).
 
-### C. Domain Normalization Standard
+### C. FastAPI & Database Connection Pooling Pattern
+- Use `psycopg_pool.AsyncConnectionPool` with startup pre-warming.
+- Never use ORMs (SQLAlchemy, Tortoise). Stick to raw, high-performance async psycopg 3.
+- In endpoints, inject database via `db: AsyncConnection = Depends(get_db)`.
+- For internal authorization dependencies, use `get_db_context()` to prevent checking out connections before API key validation.
+
+### D. Authentication, Security & Rate Limiting Standard
+- Authenticate via `X-API-Key: dam_live_<secret>`.
+- Store only cryptographic SHA-256 hashes (`key_hash`) in the database.
+- Enforce per-tier sliding window rate limiting via `api/limiter.py` (< 0.05ms latency).
+- Return standard headers on every request:
+  - `X-RateLimit-Limit`
+  - `X-RateLimit-Remaining`
+  - `X-RateLimit-Reset`
+  - `Retry-After` on HTTP 429.
+- Tier Access: `TRIAL` (10 req/min), `BASIC` (HTTP 403 Forbidden for API), `PRO` (120 req/min), `ENTERPRISE` (600 req/min).
+
+### E. Webhook Standards & Cryptography
+- Webhook signature header format: `X-DamData-Signature: t=<timestamp>,v1=<hmac_sha256_hex>`.
+- Custom User-Agent: `DamData-Webhook-Dispatcher/1.0`.
+- All outgoing webhooks must be delivered asynchronously with exponential backoff (3 attempts).
+
+### F. Domain Normalization Standard
 When adding new registers (e.g. ARES for CZ, RPO for SK, NAV for HU, Sudski for HR):
 1. **Raw Models (`models/<source>.py`):** Define Pydantic models mapping exact JSON structure from upstream register.
 2. **Normalizer Method (`to_normalized_payload()`):** Convert raw data into universal domain entities (`CompanyCreate`, `AddressCreate`, `IndustryCodeCreate`, `ParsedCompanyPayload` in `models/common.py`).
@@ -44,51 +66,45 @@ When adding new registers (e.g. ARES for CZ, RPO for SK, NAV for HU, Sudski for 
    - `PARTNERSHIP` (Sp. j., Sp. k., v.o.s., k.s., Bt., Kkt., k.d., j.t.d.)
 4. **Universal Industry Codes:** Normalize to European **NACE Rev. 2** (PKD in PL, CZ-NACE, SK-NACE, CAEN in RO, TEÁOR'08 in HU, NKD 2007 in HR).
 
-### D. Upstream API Resilience
-- Use `tenacity` retry loops with exponential backoff on network errors (`httpx.NetworkError`, `httpx.TimeoutException`) and Rate Limits (`429 Too Many Requests`).
-- Log execution progress and errors into `sync_logs` table.
-
 ---
 
 ## 📂 3. Directory Layout & Responsibilities
 
 ```text
 damdata/
-├── clients/              # HTTP clients for external registers & monitoring
-│   ├── ceidg_client.py   # CEIDG v3 client
-│   ├── krs_client.py     # KRS API & Biuletyn Godzinowy client
-│   ├── vat_client.py     # MF VAT White List batch client
-│   └── monitoring.py     # Sentry & Error Tracking integration
+├── api/                     # High-performance FastAPI REST Backend
+│   ├── main.py              # Application entrypoint, CORS, Sentry ASGI, Lifespan
+│   ├── config.py            # Pydantic Settings reading .env environment variables
+│   ├── database.py          # Asynchronous PostgreSQL pool (psycopg-pool) & health probe
+│   ├── security.py          # API key generator & SHA-256 cryptographic hashing
+│   ├── dependencies.py      # X-API-Key verification & tier-based access guard
+│   ├── limiter.py           # In-Memory sliding-window rate limiter (<0.05ms)
+│   ├── schemas/             # Pydantic Request/Response DTO models
+│   ├── services/            # Business logic & SQL query builders (psycopg.sql)
+│   └── routes/v1/           # API v1 Versioned Endpoints (companies, leads, webhooks, auth)
 │
-├── pipelines/            # Ingestion pipelines & DB persistence logic
-│   ├── ceidg_pipeline.py # CEIDG ETL pipeline
-│   ├── krs_pipeline.py   # KRS ETL pipeline
-│   └── vat_enricher.py   # VAT enrichment pipeline
+├── clients/                 # HTTP clients for external registers & monitoring
+│   ├── ceidg_client.py      # CEIDG v3 client
+│   ├── krs_client.py        # KRS API & Biuletyn Godzinowy client
+│   ├── vat_client.py        # MF VAT White List batch client
+│   └── monitoring.py        # Sentry & Error Tracking integration
 │
-├── models/               # Pydantic data schemas & normalization logic
-│   ├── common.py         # Universal domain models (Company, Address, Industry)
-│   ├── ceidg.py          # CEIDG raw schemas & converter
-│   ├── krs.py            # KRS raw schemas & converter
-│   └── vat.py            # MF VAT raw schemas & converter
+├── pipelines/               # Ingestion pipelines & DB persistence logic
+│   ├── ceidg_pipeline.py    # CEIDG ETL pipeline
+│   ├── krs_pipeline.py      # KRS ETL pipeline
+│   └── vat_enricher.py      # VAT enrichment pipeline
 │
-├── db/                   # Database schemas, migrations, deduplication
-│   ├── schema.sql        # Canonical PostgreSQL schema & indexes
-│   ├── init_db.py        # Database schema initialization script
-│   └── deduplicate.py    # Cross-register entity resolution & deduplication
+├── models/                  # Pydantic data schemas & normalization logic
+├── db/                      # Database schemas, migrations, deduplication
+│   ├── schema.sql           # Canonical PostgreSQL schema & indexes
+│   ├── init_db.py           # Database schema initialization script
+│   └── deduplicate.py       # Cross-register entity resolution & deduplication
 │
-├── tests/                # Test suites (Unit, Integration, Idempotency)
-│   ├── test_ceidg.py
-│   ├── test_krs.py
-│   ├── test_vat.py
-│   ├── test_deduplicate.py
-│   └── test_integration_db.py
-│
-├── .github/workflows/    # CI/CD Workflows
-│   ├── ci.yml            # Lint (Ruff), Security (Bandit), Tests (PostgreSQL)
-│   └── deploy.yml        # Automated zero-touch CD deploy to Hetzner VPS
-│
-├── scheduler.py          # 24/7 background scheduler with Sentry Crons heartbeats
-└── docker-compose.yml    # PostgreSQL 18, Daily Backups, Background Scheduler
+├── tests/                   # Complete automated test suite (42+ tests)
+├── .github/workflows/       # CI/CD Workflows (Lint, Security, DB Tests, CD Deploy)
+├── scheduler.py             # 24/7 background scheduler with Sentry Crons heartbeats
+├── manage_keys.py           # CLI tool for managing API keys (create, list, revoke)
+└── docker-compose.yml       # PostgreSQL 18, FastAPI, Daily Backups, Background Scheduler
 ```
 
 ---
@@ -105,7 +121,7 @@ Before committing or concluding any AI task, **ALL of the following checks must 
 # 2. Static Application Security Testing (SAST)
 .venv/bin/bandit -r . -x ./tests,./.venv -ll
 
-# 3. Complete Test Suite (Unit & End-to-End Database Integration)
+# 3. Complete Test Suite (Unit, Integration & API)
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
