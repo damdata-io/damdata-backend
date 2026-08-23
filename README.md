@@ -2,7 +2,7 @@
 
 [![CI - Lint, Security & Tests](https://github.com/koloseki/damdata/actions/workflows/ci.yml/badge.svg)](https://github.com/koloseki/damdata/actions/workflows/ci.yml)
 [![CD - Deploy to Production](https://github.com/koloseki/damdata/actions/workflows/deploy.yml/badge.svg)](https://github.com/koloseki/damdata/actions/workflows/deploy.yml)
-[![Python Version](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python Version](https://img.shields.io/badge/python-3.13%2B-blue.svg)](https://www.python.org/downloads/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-18--alpine-336791.svg)](https://www.postgresql.org/)
 [![Code Style: Ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 [![Security: Bandit](https://img.shields.io/badge/security-bandit-yellow.svg)](https://github.com/PyCQA/bandit)

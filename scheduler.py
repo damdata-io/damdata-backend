@@ -33,8 +33,10 @@ def capture_cron_checkin(monitor_slug: str, status: str, check_in_id: str | None
 
         monitor_config = {
             "schedule": {"type": "interval", "value": KRS_INTERVAL_HOURS, "unit": "hour"},
-            "checkin_margin": 30,
-            "max_runtime": 60,
+            "checkin_margin": 45,
+            "max_runtime": 30,
+            "failure_issue_threshold": 2,
+            "recovery_threshold": 1,
         }
         return capture_checkin(
             monitor_slug=monitor_slug,
@@ -72,7 +74,7 @@ def run_full_sync_cycle(
     is_initial: bool = False,
 ):
     """Executes a full synchronization cycle and reports a single heartbeat check-in to Sentry Crons."""
-    print("\n🔄 [Scheduler] Starting full pipeline synchronization cycle...")
+    print("\n🔄 [Scheduler] Starting pipeline synchronization cycle...")
     check_in_id = capture_cron_checkin(SENTRY_CRON_SLUG, status="in_progress")
 
     cycle_success = True
@@ -83,9 +85,9 @@ def run_full_sync_cycle(
             safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=50))
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
         else:
-            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync())
-            safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync())
-            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment())
+            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=100))
+            safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync(page_size=25, max_pages=10))
+            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=200, batch_size=30))
     except Exception:
         cycle_success = False
 
@@ -93,7 +95,7 @@ def run_full_sync_cycle(
         final_status = "ok" if cycle_success else "error"
         capture_cron_checkin(SENTRY_CRON_SLUG, status=final_status, check_in_id=check_in_id)
 
-    print("🏁 [Scheduler] Full synchronization cycle finished.")
+    print("🏁 [Scheduler] Pipeline synchronization cycle finished.")
 
 
 def main():
