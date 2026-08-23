@@ -166,6 +166,7 @@ CREATE TABLE IF NOT EXISTS users (
     full_name VARCHAR(255) NOT NULL,
     company_name VARCHAR(255),
     tier VARCHAR(50) NOT NULL DEFAULT 'TRIAL',         -- 'TRIAL', 'BASIC', 'PRO', 'ENTERPRISE'
+    trial_ends_at TIMESTAMP WITH TIME ZONE,            -- Data wygaśnięcia 7-dniowego okresu próbnego
     exports_count INT NOT NULL DEFAULT 0,              -- Liczba pobranych leadów w bieżącym okresie
     stripe_customer_id VARCHAR(100),
     stripe_subscription_id VARCHAR(100),
