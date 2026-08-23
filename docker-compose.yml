@@ -78,7 +78,36 @@ services:
       - damdata_net
 
   # ----------------------------------------------------------------------------
-  # 4. On-Demand CLI Services (run with: docker compose run --rm <service>)
+  # 4. FastAPI REST API Server
+  # ----------------------------------------------------------------------------
+  api:
+    build: .
+    container_name: damdata_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-damdata}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASS=${DB_PASS:-postgres}
+    ports:
+      - "127.0.0.1:8000:8000"
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - damdata_net
+
+  # ----------------------------------------------------------------------------
+  # 5. On-Demand CLI Services (run with: docker compose run --rm <service>)
   # ----------------------------------------------------------------------------
   ceidg-sync:
     build: .

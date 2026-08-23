@@ -1,0 +1,32 @@
+"""
+V1 API Router.
+"""
+
+from fastapi import APIRouter
+
+from api.config import get_settings
+
+api_v1_router = APIRouter(prefix="/api/v1")
+
+
+@api_v1_router.get(
+    "/",
+    summary="API v1 Root Index",
+    description="Returns metadata and information about API v1 resources.",
+    tags=["Root"],
+)
+async def v1_root():
+    """Returns basic API v1 version and active endpoints."""
+    settings = get_settings()
+    return {
+        "message": f"Welcome to {settings.PROJECT_NAME} v1",
+        "version": settings.VERSION,
+        "environment": settings.ENVIRONMENT,
+        "documentation": "/docs",
+        "endpoints": {
+            "health": "/healthz",
+            "leads": f"{settings.API_V1_STR}/leads (Upcoming)",
+            "companies": f"{settings.API_V1_STR}/companies (Upcoming)",
+            "stats": f"{settings.API_V1_STR}/stats (Upcoming)",
+        },
+    }

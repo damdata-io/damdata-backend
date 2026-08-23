@@ -1,0 +1,89 @@
+"""
+Unit and Integration Tests for FastAPI Application Scaffold, Healthcheck & v1 Router.
+"""
+
+import unittest
+from datetime import datetime
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from api.config import Settings, get_settings
+from api.main import app
+
+
+class TestApiScaffold(unittest.TestCase):
+    """Test suite for FastAPI scaffold, settings, healthcheck, and routing."""
+
+    def setUp(self):
+        self.client = TestClient(app, raise_server_exceptions=False)
+
+    def test_01_root_redirects_to_docs(self):
+        """Verifies root path / redirects to Swagger documentation /docs."""
+        response = self.client.get("/", follow_redirects=False)
+        self.assertEqual(response.status_code, 307)
+        self.assertEqual(response.headers["location"], "/docs")
+
+    def test_02_openapi_json_available(self):
+        """Verifies OpenAPI schema is accessible and contains application metadata."""
+        response = self.client.get("/openapi.json")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("openapi", data)
+        self.assertEqual(data["info"]["title"], "DamData CEE Company Intelligence API")
+        self.assertEqual(data["info"]["version"], "1.0.0")
+
+    def test_03_api_v1_root_endpoint(self):
+        """Verifies /api/v1/ base router index returns correct metadata."""
+        response = self.client.get("/api/v1/")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("message", data)
+        self.assertEqual(data["version"], "1.0.0")
+        self.assertIn("endpoints", data)
+        self.assertEqual(data["endpoints"]["health"], "/healthz")
+
+    @patch("api.routes.health.check_db_health")
+    def test_04_healthz_healthy_db(self, mock_check_db):
+        """Verifies /healthz returns 200 and healthy status when DB responds."""
+        mock_check_db.return_value = (True, 3.45, None)
+
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+
+        self.assertEqual(data["status"], "healthy")
+        self.assertEqual(data["app"], "DamData CEE Company Intelligence API")
+        self.assertEqual(data["database"]["status"], "connected")
+        self.assertEqual(data["database"]["latency_ms"], 3.45)
+        self.assertIsNone(data["database"]["error"])
+        # Validate timestamp parseable
+        self.assertIsInstance(datetime.fromisoformat(data["timestamp"].replace("Z", "+00:00")), datetime)
+
+    @patch("api.routes.health.check_db_health")
+    def test_05_healthz_degraded_db(self, mock_check_db):
+        """Verifies /healthz returns 503 and degraded status when DB is down."""
+        mock_check_db.return_value = (False, 10.0, "Connection refused")
+
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 503)
+        data = response.json()
+
+        self.assertEqual(data["status"], "degraded")
+        self.assertEqual(data["database"]["status"], "disconnected")
+        self.assertEqual(data["database"]["error"], "Connection refused")
+
+    def test_06_pydantic_settings_defaults(self):
+        """Verifies pydantic-settings reads default values and constructs connection string."""
+        settings = Settings()
+        self.assertEqual(settings.PROJECT_NAME, "DamData CEE Company Intelligence API")
+        self.assertEqual(settings.API_V1_STR, "/api/v1")
+        self.assertIn("host=", settings.database_conn_str)
+        self.assertIn("dbname=", settings.database_conn_str)
+
+        cached_settings = get_settings()
+        self.assertIs(settings.PROJECT_NAME, cached_settings.PROJECT_NAME)
+
+
+if __name__ == "__main__":
+    unittest.main()
