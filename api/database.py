@@ -27,7 +27,7 @@ async def init_db_pool() -> AsyncConnectionPool:
             timeout=settings.DB_TIMEOUT,
             open=False,
         )
-        await _db_pool.open()
+        await _db_pool.open(wait=True)
         print(
             f"🔌 [Database] Async connection pool opened (Min: {settings.DB_MIN_CONNECTIONS}, Max: {settings.DB_MAX_CONNECTIONS})"
         )

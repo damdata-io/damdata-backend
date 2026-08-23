@@ -1,0 +1,169 @@
+"""
+Companies and Business Entity Search, Lookup, Feed, and Export Endpoints.
+"""
+
+from datetime import date, datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.responses import StreamingResponse
+from psycopg import AsyncConnection
+
+from api.database import get_db
+from api.dependencies import verify_api_key
+from api.schemas.auth import ApiKeyRecord
+from api.schemas.company import CompanyDetailResponse, CompanyListResponse
+from api.schemas.webhook import CompanyFeedResponse
+from api.services.company_service import (
+    CompanyFilterParams,
+    export_companies_csv,
+    get_company_by_tax_id,
+    get_incremental_feed,
+    search_companies,
+)
+
+router = APIRouter(prefix="/companies", tags=["Companies"])
+
+
+@router.get(
+    "",
+    response_model=CompanyListResponse,
+    summary="Search and Filter Companies",
+    description=(
+        "Search and filter companies across multiple criteria: registration date range, "
+        "PKD/NACE industry codes, geographic location (voivodeship, city, county), "
+        "legal form, VAT status, or fuzzy name search. Max 100 items per page."
+    ),
+)
+async def list_companies(
+    date_from: Annotated[date | None, Query(description="Start registration date (YYYY-MM-DD)")] = None,
+    date_to: Annotated[date | None, Query(description="End registration date (YYYY-MM-DD)")] = None,
+    pkd: Annotated[
+        list[str] | None, Query(description="Filter by PKD industry codes (e.g. ?pkd=62.01.Z&pkd=56.10.A)")
+    ] = None,
+    voivodeship: Annotated[str | None, Query(description="Filter by Voivodeship (e.g. MAZOWIECKIE)")] = None,
+    city: Annotated[str | None, Query(description="Filter by City name (e.g. Warszawa)")] = None,
+    county: Annotated[str | None, Query(description="Filter by County (e.g. m.st. Warszawa)")] = None,
+    legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP, LLC, JOINT_STOCK, PARTNERSHIP")] = None,
+    is_vat_active: Annotated[
+        bool | None, Query(description="Filter by VAT White List active status (true/false)")
+    ] = None,
+    status: Annotated[str | None, Query(description="Filter by operational status (e.g. ACTIVE)")] = None,
+    search: Annotated[str | None, Query(description="Search by NIP, REGON, KRS number, or company name")] = None,
+    page: Annotated[int, Query(ge=1, description="Page number (1-indexed)")] = 1,
+    limit: Annotated[int, Query(ge=1, le=100, description="Number of records per page (max 100)")] = 25,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyListResponse:
+    """Executes filtered search across normalized companies."""
+    filters = CompanyFilterParams(
+        date_from=date_from,
+        date_to=date_to,
+        pkd=pkd,
+        voivodeship=voivodeship,
+        city=city,
+        county=county,
+        legal_form=legal_form,
+        is_vat_active=is_vat_active,
+        status=status,
+        search=search,
+        page=page,
+        limit=limit,
+    )
+
+    items, pagination = await search_companies(db, filters)
+    return CompanyListResponse(items=items, pagination=pagination)
+
+
+@router.get(
+    "/feed",
+    response_model=CompanyFeedResponse,
+    summary="Incremental Change Data Capture (CDC) Feed",
+    description=(
+        "Pulls newly registered or modified companies incrementally. Pass ?since=<ISO-8601-timestamp> "
+        "to receive records created or updated after that point in time. Returns next_since_cursor for continuous streaming."
+    ),
+)
+async def get_companies_feed(
+    since: Annotated[datetime | None, Query(description="Fetch records modified after this UTC ISO timestamp")] = None,
+    limit: Annotated[int, Query(ge=1, le=500, description="Batch size (max 500 records)")] = 100,
+    pkd: Annotated[list[str] | None, Query(description="Filter feed by PKD codes")] = None,
+    voivodeship: Annotated[str | None, Query(description="Filter feed by Voivodeship")] = None,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyFeedResponse:
+    """Incremental sync feed for automated CRM synchronization."""
+    items, next_cursor, has_more = await get_incremental_feed(
+        db=db,
+        since=since,
+        limit=limit,
+        pkd=pkd,
+        voivodeship=voivodeship,
+    )
+
+    return CompanyFeedResponse(
+        items=items,
+        count=len(items),
+        next_since_cursor=next_cursor,
+        has_more=has_more,
+    )
+
+
+@router.get(
+    "/export",
+    summary="Export Companies to CSV",
+    description="Streams a CSV export of filtered companies with UTF-8 BOM encoding for seamless Microsoft Excel import.",
+)
+async def export_companies(
+    date_from: Annotated[date | None, Query(description="Start registration date (YYYY-MM-DD)")] = None,
+    date_to: Annotated[date | None, Query(description="End registration date (YYYY-MM-DD)")] = None,
+    pkd: Annotated[list[str] | None, Query(description="Filter by PKD industry codes")] = None,
+    voivodeship: Annotated[str | None, Query(description="Filter by Voivodeship")] = None,
+    city: Annotated[str | None, Query(description="Filter by City")] = None,
+    county: Annotated[str | None, Query(description="Filter by County")] = None,
+    legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP, LLC, etc.")] = None,
+    is_vat_active: Annotated[bool | None, Query(description="Filter by active VAT status")] = None,
+    search: Annotated[str | None, Query(description="Search by NIP, REGON, or name")] = None,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+):
+    """Streams CSV file directly to client."""
+    filters = CompanyFilterParams(
+        date_from=date_from,
+        date_to=date_to,
+        pkd=pkd,
+        voivodeship=voivodeship,
+        city=city,
+        county=county,
+        legal_form=legal_form,
+        is_vat_active=is_vat_active,
+        search=search,
+    )
+
+    filename = f"damdata_export_{date.today().strftime('%Y%m%d')}.csv"
+    return StreamingResponse(
+        export_companies_csv(db, filters),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get(
+    "/{tax_id}",
+    response_model=CompanyDetailResponse,
+    summary="Get Company by NIP / KRS / REGON",
+    description="Retrieves a complete company profile including all addresses, PKD industry codes, and VAT White List verification.",
+)
+async def get_company(
+    tax_id: str,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyDetailResponse:
+    """Retrieves full company profile."""
+    company = await get_company_by_tax_id(tax_id, db)
+    if not company:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Company with identifier '{tax_id}' was not found in register.",
+        )
+    return company

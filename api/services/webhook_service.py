@@ -1,0 +1,345 @@
+"""
+Webhook Management, HMAC-SHA256 Signing, and Asynchronous Dispatcher Service.
+"""
+
+import hashlib
+import hmac
+import json
+import secrets
+import time
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid4
+
+import httpx
+from psycopg import AsyncConnection
+
+from api.schemas.webhook import (
+    WebhookCreateRequest,
+    WebhookDeliveryResponse,
+    WebhookResponse,
+    WebhookTestResponse,
+)
+
+
+def generate_webhook_secret() -> str:
+    """Generates a secure, random webhook signing secret."""
+    return f"whsec_{secrets.token_hex(24)}"
+
+
+def compute_webhook_signature(payload_str: str, secret: str, timestamp: int | None = None) -> tuple[str, int]:
+    """
+    Computes standard HMAC-SHA256 signature header matching Stripe/GitHub webhook standards.
+    Format: t=<timestamp>,v1=<signature_hex>
+    """
+    ts = timestamp if timestamp is not None else int(time.time())
+    signed_payload = f"{ts}.{payload_str}"
+    signature = hmac.new(
+        secret.encode("utf-8"),
+        signed_payload.encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    header_val = f"t={ts},v1={signature}"
+    return header_val, ts
+
+
+async def register_webhook(
+    api_key_id: UUID,
+    request: WebhookCreateRequest,
+    db: AsyncConnection,
+) -> WebhookResponse:
+    """Registers a new customer webhook in PostgreSQL."""
+    secret = generate_webhook_secret()
+    webhook_id = uuid4()
+    now = datetime.now(UTC)
+
+    async with db.cursor() as cur:
+        await cur.execute(
+            """
+            INSERT INTO webhooks (id, api_key_id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active)
+            VALUES (%(id)s, %(api_key_id)s, %(name)s, %(url)s, %(secret)s, %(events)s, %(filter_pkd)s, %(filter_voivodeship)s, TRUE)
+            RETURNING created_at, updated_at;
+            """,
+            {
+                "id": webhook_id,
+                "api_key_id": api_key_id,
+                "name": request.name,
+                "url": str(request.url),
+                "secret": secret,
+                "events": request.events,
+                "filter_pkd": request.filter_pkd,
+                "filter_voivodeship": request.filter_voivodeship.upper() if request.filter_voivodeship else None,
+            },
+        )
+        row = await cur.fetchone()
+        await db.commit()
+
+    return WebhookResponse(
+        id=webhook_id,
+        name=request.name,
+        url=str(request.url),
+        secret=secret,
+        events=request.events,
+        filter_pkd=request.filter_pkd,
+        filter_voivodeship=request.filter_voivodeship,
+        is_active=True,
+        created_at=row[0] if row else now,
+        updated_at=row[1] if row else now,
+    )
+
+
+async def list_webhooks(api_key_id: UUID, db: AsyncConnection) -> list[WebhookResponse]:
+    """Lists all active and registered webhooks for the calling API key."""
+    async with db.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active, created_at, updated_at
+            FROM webhooks
+            WHERE api_key_id = %(api_key_id)s
+            ORDER BY created_at DESC;
+            """,
+            {"api_key_id": api_key_id},
+        )
+        rows = await cur.fetchall()
+
+    return [
+        WebhookResponse(
+            id=r[0],
+            name=r[1],
+            url=r[2],
+            secret=r[3],
+            events=r[4] or ["company.created"],
+            filter_pkd=r[5],
+            filter_voivodeship=r[6],
+            is_active=r[7],
+            created_at=r[8],
+            updated_at=r[9],
+        )
+        for r in rows
+    ]
+
+
+async def delete_webhook(webhook_id: UUID, api_key_id: UUID, db: AsyncConnection) -> bool:
+    """Deletes/deactivates a webhook belonging to the authenticated client."""
+    async with db.cursor() as cur:
+        await cur.execute(
+            """
+            DELETE FROM webhooks
+            WHERE id = %(id)s AND api_key_id = %(api_key_id)s
+            RETURNING id;
+            """,
+            {"id": webhook_id, "api_key_id": api_key_id},
+        )
+        row = await cur.fetchone()
+        await db.commit()
+
+    return bool(row)
+
+
+async def list_webhook_deliveries(
+    webhook_id: UUID,
+    api_key_id: UUID,
+    db: AsyncConnection,
+    limit: int = 50,
+) -> list[WebhookDeliveryResponse]:
+    """Retrieves delivery attempt history and status codes for a given webhook."""
+    async with db.cursor() as cur:
+        # Verify ownership
+        await cur.execute(
+            "SELECT 1 FROM webhooks WHERE id = %(id)s AND api_key_id = %(api_key_id)s;",
+            {"id": webhook_id, "api_key_id": api_key_id},
+        )
+        if not await cur.fetchone():
+            return []
+
+        await cur.execute(
+            """
+            SELECT id, webhook_id, event_type, status, status_code, attempts, max_attempts,
+                   error_message, created_at, delivered_at
+            FROM webhook_deliveries
+            WHERE webhook_id = %(webhook_id)s
+            ORDER BY created_at DESC
+            LIMIT %(limit)s;
+            """,
+            {"webhook_id": webhook_id, "limit": limit},
+        )
+        rows = await cur.fetchall()
+
+    return [
+        WebhookDeliveryResponse(
+            id=r[0],
+            webhook_id=r[1],
+            event_type=r[2],
+            status=r[3],
+            status_code=r[4],
+            attempts=r[5],
+            max_attempts=r[6],
+            error_message=r[7],
+            created_at=r[8],
+            delivered_at=r[9],
+        )
+        for r in rows
+    ]
+
+
+async def send_webhook_http(
+    url: str,
+    secret: str,
+    event_type: str,
+    payload: dict[str, Any],
+) -> tuple[bool, int | None, str | None, float]:
+    """
+    Sends an HTTP POST webhook request with HMAC-SHA256 signature headers.
+    Returns: (is_success, status_code, response_body_snippet, latency_ms)
+    """
+    payload_str = json.dumps(payload, default=str, ensure_ascii=False)
+    signature_header, _ = compute_webhook_signature(payload_str, secret)
+
+    headers = {
+        "Content-Type": "application/json",
+        "User-Agent": "DamData-Webhook-Dispatcher/1.0",
+        "X-DamData-Event": event_type,
+        "X-DamData-Signature": signature_header,
+    }
+
+    start_time = time.perf_counter()
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(url, content=payload_str, headers=headers)
+            latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
+            is_success = 200 <= resp.status_code < 300
+            body_snippet = resp.text[:500] if resp.text else None
+            return is_success, resp.status_code, body_snippet, latency_ms
+    except httpx.RequestError as e:
+        latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        return False, None, f"Network/Connection error: {e}", latency_ms
+    except Exception as e:
+        latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
+        return False, None, f"Unexpected delivery error: {e}", latency_ms
+
+
+async def test_webhook_delivery(
+    webhook_id: UUID,
+    api_key_id: UUID,
+    db: AsyncConnection,
+) -> WebhookTestResponse:
+    """Executes a real test ping to a customer-configured webhook URL."""
+    async with db.cursor() as cur:
+        await cur.execute(
+            "SELECT url, secret FROM webhooks WHERE id = %(id)s AND api_key_id = %(api_key_id)s;",
+            {"id": webhook_id, "api_key_id": api_key_id},
+        )
+        row = await cur.fetchone()
+
+    if not row:
+        return WebhookTestResponse(
+            success=False,
+            status_code=None,
+            response_time_ms=0.0,
+            message="Webhook not found or does not belong to your account.",
+        )
+
+    url, secret = row
+    test_payload = {
+        "event": "company.test",
+        "timestamp": datetime.now(UTC).isoformat(),
+        "data": {
+            "message": "DamData Webhook Dispatcher connection test successful!",
+            "sample_company": {
+                "tax_id": "5260250995",
+                "name": "TEST COMPANY SP. Z O.O.",
+                "legal_form": "LLC",
+                "status": "ACTIVE",
+                "main_pkd": "62.01.Z",
+                "voivodeship": "MAZOWIECKIE",
+                "is_vat_active": True,
+            },
+        },
+    }
+
+    success, code, body, latency = await send_webhook_http(url, secret, "company.test", test_payload)
+
+    msg = f"Webhook test returned HTTP {code} in {latency}ms." if code else f"Webhook test failed: {body}"
+    return WebhookTestResponse(
+        success=success,
+        status_code=code,
+        response_time_ms=latency,
+        message=msg,
+    )
+
+
+async def dispatch_company_event(
+    event_type: str,
+    company_payload: dict[str, Any],
+    db: AsyncConnection,
+):
+    """
+    Finds all active webhooks matching the event and filters, logs delivery records,
+    and dispatches notifications asynchronously with exponential backoff handling.
+    """
+    company_voivodeship = (company_payload.get("main_address") or {}).get("voivodeship")
+    company_pkds = company_payload.get("pkd_codes") or []
+
+    async with db.cursor() as cur:
+        await cur.execute("""
+            SELECT id, url, secret, events, filter_pkd, filter_voivodeship
+            FROM webhooks
+            WHERE is_active = TRUE;
+        """)
+        webhooks = await cur.fetchall()
+
+    for wh in webhooks:
+        wh_id, url, secret, events, filter_pkd, filter_voiv = wh
+
+        # 1. Event subscription check
+        if event_type not in (events or []):
+            continue
+
+        # 2. Voivodeship filter check
+        if filter_voiv and company_voivodeship and filter_voiv.upper() != company_voivodeship.upper():
+            continue
+
+        # 3. PKD filter check
+        if filter_pkd:
+            matching_pkd = set(filter_pkd).intersection(set(company_pkds))
+            if not matching_pkd:
+                continue
+
+        # 4. Record initial delivery in PostgreSQL
+        delivery_id = uuid4()
+        full_event_payload = {
+            "event": event_type,
+            "event_id": str(delivery_id),
+            "timestamp": datetime.now(UTC).isoformat(),
+            "data": company_payload,
+        }
+
+        success, code, body, _ = await send_webhook_http(url, secret, event_type, full_event_payload)
+
+        status_str = "SUCCESS" if success else "FAILED"
+        now = datetime.now(UTC)
+        next_retry = now + timedelta(minutes=1) if not success else None
+
+        async with db.cursor() as cur:
+            await cur.execute(
+                """
+                INSERT INTO webhook_deliveries (id, webhook_id, event_type, payload, status, status_code,
+                                                response_body, attempts, max_attempts, next_retry_at,
+                                                error_message, delivered_at)
+                VALUES (%(id)s, %(webhook_id)s, %(event_type)s, %(payload)s, %(status)s, %(status_code)s,
+                        %(response_body)s, 1, 3, %(next_retry_at)s, %(error_message)s, %(delivered_at)s);
+                """,
+                {
+                    "id": delivery_id,
+                    "webhook_id": wh_id,
+                    "event_type": event_type,
+                    "payload": json.dumps(full_event_payload, default=str),
+                    "status": status_str,
+                    "status_code": code,
+                    "response_body": body[:500] if body else None,
+                    "next_retry_at": next_retry,
+                    "error_message": body if not success else None,
+                    "delivered_at": now if success else None,
+                },
+            )
+            await db.commit()
