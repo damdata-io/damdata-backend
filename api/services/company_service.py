@@ -5,7 +5,7 @@ Company and Lead Query Service with Optimized Parameterized SQL and CSV Streamin
 import csv
 import io
 from collections.abc import AsyncGenerator
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from psycopg import AsyncConnection, sql
@@ -437,3 +437,127 @@ async def export_companies_csv(
             yield output.getvalue()
             output.seek(0)
             output.truncate(0)
+
+
+async def get_incremental_feed(
+    db: AsyncConnection,
+    since: datetime | None = None,
+    limit: int = 100,
+    pkd: list[str] | None = None,
+    voivodeship: str | None = None,
+) -> tuple[list[CompanyListItem], datetime | None, bool]:
+    """
+    Fetches newly registered or modified companies incrementally using a timestamp cursor.
+    Orders chronologically (updated_at ASC, id ASC) to guarantee reliable pagination without gaps.
+    """
+    limit = max(1, min(500, limit))
+    conditions = [sql.SQL("1=1")]
+    params: dict[str, Any] = {
+        "limit": limit + 1,  # fetch one extra to determine has_more
+    }
+
+    if since:
+        conditions.append(sql.SQL("(c.updated_at > %(since)s OR (c.updated_at IS NULL AND c.created_at > %(since)s))"))
+        params["since"] = since
+
+    if voivodeship:
+        conditions.append(
+            sql.SQL(
+                "EXISTS (SELECT 1 FROM addresses a WHERE a.company_id = c.id AND UPPER(a.voivodeship) = %(voivodeship)s)"
+            )
+        )
+        params["voivodeship"] = voivodeship.strip().upper()
+
+    if pkd:
+        normalized_pkd = [p.strip().upper() for p in pkd if p.strip()]
+        if normalized_pkd:
+            conditions.append(
+                sql.SQL(
+                    "EXISTS (SELECT 1 FROM company_industries ci WHERE ci.company_id = c.id AND ci.code = ANY(%(pkd_list)s))"
+                )
+            )
+            params["pkd_list"] = normalized_pkd
+
+    where_clause = sql.SQL(" AND ").join(conditions)
+
+    query = sql.SQL("""
+    SELECT
+        c.id, c.country_code, c.tax_id, c.register_id, c.krs_number, c.name,
+        c.legal_form, c.status, c.registration_date, c.email, c.phone, c.website,
+        c.created_at, c.updated_at,
+        v.is_vat_active, v.vat_status,
+        -- Main Address JSON
+        (SELECT json_build_object(
+            'address_type', a.address_type,
+            'street', a.street,
+            'building_number', a.building_number,
+            'apartment_number', a.apartment_number,
+            'postal_code', a.postal_code,
+            'city', a.city,
+            'county', a.county,
+            'voivodeship', a.voivodeship,
+            'country_code', a.country_code
+         ) FROM addresses a WHERE a.company_id = c.id AND a.address_type = 'MAIN' LIMIT 1) AS main_address,
+        -- Main Industry JSON
+        (SELECT json_build_object(
+            'code', ind.code,
+            'description', pkd.description,
+            'is_main', ind.is_main
+         ) FROM company_industries ind
+           LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
+           WHERE ind.company_id = c.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
+        -- All PKD Codes array
+        (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
+         FROM company_industries ind WHERE ind.company_id = c.id) AS pkd_codes
+    FROM companies c
+    LEFT JOIN company_vat_enrichment v ON v.company_id = c.id
+    WHERE {where_clause}
+    ORDER BY COALESCE(c.updated_at, c.created_at) ASC, c.id ASC
+    LIMIT %(limit)s;
+    """).format(where_clause=where_clause)
+
+    async with db.cursor() as cur:
+        await cur.execute(query, params)
+        rows = await cur.fetchall()
+
+    has_more = len(rows) > limit
+    returned_rows = rows[:limit]
+
+    items = []
+    latest_cursor: datetime | None = None
+
+    for r in returned_rows:
+        addr_dict = r[16]
+        main_address = AddressSummary(**addr_dict) if addr_dict else None
+
+        pkd_dict = r[17]
+        main_pkd = IndustrySummary(**pkd_dict) if pkd_dict else None
+
+        record_updated = r[13] or r[12]  # updated_at or created_at
+        if record_updated:
+            latest_cursor = record_updated
+
+        items.append(
+            CompanyListItem(
+                id=r[0],
+                country_code=r[1],
+                tax_id=r[2],
+                register_id=r[3],
+                krs_number=r[4],
+                name=r[5],
+                legal_form=r[6],
+                status=r[7],
+                registration_date=r[8],
+                email=r[9],
+                phone=r[10],
+                website=r[11],
+                created_at=r[12],
+                is_vat_active=r[14],
+                vat_status=r[15],
+                main_address=main_address,
+                main_pkd=main_pkd,
+                pkd_codes=r[18] or [],
+            )
+        )
+
+    return items, latest_cursor, has_more

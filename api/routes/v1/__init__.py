@@ -8,11 +8,13 @@ from api.config import get_settings
 from api.routes.v1.auth import router as auth_router
 from api.routes.v1.companies import router as companies_router
 from api.routes.v1.leads import router as leads_router
+from api.routes.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
 api_v1_router.include_router(auth_router)
 api_v1_router.include_router(companies_router)
 api_v1_router.include_router(leads_router)
+api_v1_router.include_router(webhooks_router)
 
 
 @api_v1_router.get(

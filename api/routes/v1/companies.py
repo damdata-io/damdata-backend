@@ -1,8 +1,8 @@
 """
-Companies and Business Entity Search, Lookup, and Export Endpoints.
+Companies and Business Entity Search, Lookup, Feed, and Export Endpoints.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -13,10 +13,12 @@ from api.database import get_db
 from api.dependencies import verify_api_key
 from api.schemas.auth import ApiKeyRecord
 from api.schemas.company import CompanyDetailResponse, CompanyListResponse
+from api.schemas.webhook import CompanyFeedResponse
 from api.services.company_service import (
     CompanyFilterParams,
     export_companies_csv,
     get_company_by_tax_id,
+    get_incremental_feed,
     search_companies,
 )
 
@@ -71,6 +73,40 @@ async def list_companies(
 
     items, pagination = await search_companies(db, filters)
     return CompanyListResponse(items=items, pagination=pagination)
+
+
+@router.get(
+    "/feed",
+    response_model=CompanyFeedResponse,
+    summary="Incremental Change Data Capture (CDC) Feed",
+    description=(
+        "Pulls newly registered or modified companies incrementally. Pass ?since=<ISO-8601-timestamp> "
+        "to receive records created or updated after that point in time. Returns next_since_cursor for continuous streaming."
+    ),
+)
+async def get_companies_feed(
+    since: Annotated[datetime | None, Query(description="Fetch records modified after this UTC ISO timestamp")] = None,
+    limit: Annotated[int, Query(ge=1, le=500, description="Batch size (max 500 records)")] = 100,
+    pkd: Annotated[list[str] | None, Query(description="Filter feed by PKD codes")] = None,
+    voivodeship: Annotated[str | None, Query(description="Filter feed by Voivodeship")] = None,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyFeedResponse:
+    """Incremental sync feed for automated CRM synchronization."""
+    items, next_cursor, has_more = await get_incremental_feed(
+        db=db,
+        since=since,
+        limit=limit,
+        pkd=pkd,
+        voivodeship=voivodeship,
+    )
+
+    return CompanyFeedResponse(
+        items=items,
+        count=len(items),
+        next_since_cursor=next_cursor,
+        has_more=has_more,
+    )
 
 
 @router.get(

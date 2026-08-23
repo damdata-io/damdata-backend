@@ -1,8 +1,8 @@
 """
-B2B Sales Leads Feed & Export Endpoints.
+B2B Sales Leads Feed, Streaming, & Export Endpoints.
 """
 
-from datetime import date
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -13,9 +13,11 @@ from api.database import get_db
 from api.dependencies import verify_api_key
 from api.schemas.auth import ApiKeyRecord
 from api.schemas.company import CompanyListResponse
+from api.schemas.webhook import CompanyFeedResponse
 from api.services.company_service import (
     CompanyFilterParams,
     export_companies_csv,
+    get_incremental_feed,
     search_companies,
 )
 
@@ -64,6 +66,39 @@ async def get_b2b_leads(
 
     items, pagination = await search_companies(db, filters)
     return CompanyListResponse(items=items, pagination=pagination)
+
+
+@router.get(
+    "/feed",
+    response_model=CompanyFeedResponse,
+    summary="Incremental B2B Sales Leads Feed",
+    description="Pulls newly registered sales leads incrementally. Pass ?since=<ISO-timestamp> to receive only changes since your last poll.",
+)
+async def get_b2b_leads_feed(
+    since: Annotated[
+        datetime | None, Query(description="Fetch leads modified/created after this UTC ISO timestamp")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=500, description="Batch size (max 500 records)")] = 100,
+    pkd: Annotated[list[str] | None, Query(description="Filter feed by target PKD codes")] = None,
+    voivodeship: Annotated[str | None, Query(description="Filter feed by Voivodeship")] = None,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyFeedResponse:
+    """Incremental leads feed for automated CRM synchronization."""
+    items, next_cursor, has_more = await get_incremental_feed(
+        db=db,
+        since=since,
+        limit=limit,
+        pkd=pkd,
+        voivodeship=voivodeship,
+    )
+
+    return CompanyFeedResponse(
+        items=items,
+        count=len(items),
+        next_since_cursor=next_cursor,
+        has_more=has_more,
+    )
 
 
 @router.get(

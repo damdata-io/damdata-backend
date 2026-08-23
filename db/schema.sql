@@ -188,3 +188,43 @@ CREATE TABLE IF NOT EXISTS api_usage_logs (
 );
 
 CREATE INDEX IF NOT EXISTS idx_api_usage_key_date ON api_usage_logs(api_key_id, created_at);
+
+
+-- ------------------------------------------------------------------------------
+-- 7. WEBHOOKS & LIVE DISPATCH (Automatyczne powiadomienia w czasie rzeczywistym)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS webhooks (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    api_key_id UUID NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,                        -- Nazwa integracji np. "HubSpot CRM Prod"
+    url VARCHAR(500) NOT NULL,                         -- Zewnętrzny endpoint HTTPS klienta
+    secret VARCHAR(64) NOT NULL,                       -- Sekretny klucz do generowania podpisu HMAC-SHA256
+    events TEXT[] NOT NULL DEFAULT ARRAY['company.created'], -- Tablica subskrybowanych zdarzeń
+    filter_pkd TEXT[],                                 -- Opcjonalny filtr kodów PKD
+    filter_voivodeship VARCHAR(100),                   -- Opcjonalny filtr województwa
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_webhooks_api_key ON webhooks(api_key_id);
+CREATE INDEX IF NOT EXISTS idx_webhooks_active ON webhooks(is_active) WHERE is_active = TRUE;
+
+CREATE TABLE IF NOT EXISTS webhook_deliveries (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    webhook_id UUID NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+    event_type VARCHAR(50) NOT NULL,                   -- 'company.created', 'company.updated'
+    payload JSONB NOT NULL,                            -- Pełna treść zdarzenia
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',     -- 'SUCCESS', 'PENDING', 'FAILED'
+    status_code INT,                                   -- Kod odpowiedzi HTTP (np. 200, 500)
+    response_body TEXT,                                -- Odpowiedź z serwera klienta (skrócona)
+    attempts INT NOT NULL DEFAULT 1,                   -- Liczba wykonanych prób
+    max_attempts INT NOT NULL DEFAULT 3,               -- Maksymalna liczba prób (exponential backoff)
+    next_retry_at TIMESTAMP WITH TIME ZONE,            -- Czas kolejnej próby w razie błędu
+    error_message TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    delivered_at TIMESTAMP WITH TIME ZONE
+);
+
+CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_webhook ON webhook_deliveries(webhook_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_pending ON webhook_deliveries(status, next_retry_at) WHERE status = 'PENDING';
