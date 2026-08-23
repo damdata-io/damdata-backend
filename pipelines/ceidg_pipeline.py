@@ -214,15 +214,17 @@ class CeidgPipeline:
         sync_type = "FULL" if full_history else "INCREMENTAL"
 
         with psycopg.connect(self.conn_str) as conn:
-            # Determine sync dates
-            if not full_history and not date_from:
-                last_date = self.get_last_sync_date(conn)
-                date_from = last_date - timedelta(days=1) if last_date else today - timedelta(days=2)
+            if not date_from:
+                if full_history:
+                    date_from = date(2018, 1, 1)  # CEIDG v3 API requires dataOd parameter
+                else:
+                    last_date = self.get_last_sync_date(conn)
+                    date_from = last_date - timedelta(days=1) if last_date else today - timedelta(days=2)
 
-            if not full_history and not date_to:
+            if not date_to:
                 date_to = today
 
-            date_info = f"{date_from} -> {date_to}" if date_from else "ALL HISTORY (NO DATE LIMIT)"
+            date_info = f"{date_from} -> {date_to}"
             print(f"🚀 Starting CEIDG Sync [{sync_type}]: {date_info}")
             log_id = self.create_sync_log(conn, date_from, date_to)
 

@@ -65,11 +65,11 @@ def main():
     # Determine limits based on --full flag
     if args.full:
         is_full = True
-        date_from = None
+        date_from = date(2018, 1, 1)
         ceidg_pages = None
         krs_limit = None
         vat_limit = None
-        mode_desc = "⚡ FULL UNLIMITED HISTORICAL MODE (Zero limits - fetching ALL available records)"
+        mode_desc = "⚡ FULL UNLIMITED HISTORICAL MODE (Zero limits - fetching ALL available records from 2018)"
     else:
         is_full = False
         date_from = today - timedelta(days=args.days)
