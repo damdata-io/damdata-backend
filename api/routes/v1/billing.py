@@ -1,0 +1,350 @@
+"""
+Stripe & Billing Subscriptions, Checkouts, Customer Portal, and Webhooks API Endpoints.
+"""
+
+import logging
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from psycopg import AsyncConnection
+
+from api.database import get_db, get_db_context
+from api.dependencies import get_current_user
+from api.schemas.auth import TIER_CONFIG, PlanTier, UserProfileResponse
+from api.schemas.billing import (
+    CheckoutRequest,
+    CheckoutResponse,
+    PortalResponse,
+    SimulateUpgradeRequest,
+    SubscriptionStatusResponse,
+)
+from clients.stripe_client import stripe_client
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/billing", tags=["Billing & Subscriptions"])
+
+
+@router.post(
+    "/checkout",
+    response_model=CheckoutResponse,
+    summary="Create Stripe hosted checkout session (BLIK, Cards, P24)",
+)
+async def create_checkout_session(
+    payload: CheckoutRequest,
+    current_user: Annotated[UserProfileResponse, Depends(get_current_user)],
+    db: Annotated[AsyncConnection, Depends(get_db)],
+) -> CheckoutResponse:
+    """
+    Generates a secure, hosted Stripe Checkout URL for Pro or Enterprise subscription.
+    Supports BLIK, Visa/Mastercard, Przelewy24, Apple Pay, and Google Pay.
+    """
+    async with db.cursor() as cur:
+        await cur.execute(
+            "SELECT stripe_customer_id FROM users WHERE id = %(id)s;",
+            {"id": current_user.id},
+        )
+        row = await cur.fetchone()
+
+    customer_id = row[0] if row else None
+
+    checkout_url = await stripe_client.create_checkout_session(
+        user_id=str(current_user.id),
+        email=current_user.email,
+        name=current_user.full_name,
+        plan=payload.plan,
+        interval=payload.interval,
+        customer_id=customer_id,
+    )
+    return CheckoutResponse(checkout_url=checkout_url)
+
+
+@router.get(
+    "/portal",
+    response_model=PortalResponse,
+    summary="Get customer billing and invoice portal URL",
+)
+async def get_customer_portal(
+    current_user: Annotated[UserProfileResponse, Depends(get_current_user)],
+    db: Annotated[AsyncConnection, Depends(get_db)],
+) -> PortalResponse:
+    """Returns Stripe Customer Portal URL for managing payment methods and downloading VAT invoices."""
+    async with db.cursor() as cur:
+        await cur.execute(
+            "SELECT stripe_customer_id FROM users WHERE id = %(id)s;",
+            {"id": current_user.id},
+        )
+        row = await cur.fetchone()
+
+    customer_id = row[0] if row else None
+
+    portal_url = await stripe_client.create_customer_portal_session(customer_id=customer_id)
+    return PortalResponse(portal_url=portal_url or "/dashboard/billing")
+
+
+@router.get(
+    "/status",
+    response_model=SubscriptionStatusResponse,
+    summary="Get current user subscription and rate limit status",
+)
+async def get_subscription_status(
+    current_user: Annotated[UserProfileResponse, Depends(get_current_user)],
+    db: Annotated[AsyncConnection, Depends(get_db)],
+) -> SubscriptionStatusResponse:
+    """Returns details about active plan tier, limits, trial duration, and Stripe IDs."""
+    async with db.cursor() as cur:
+        await cur.execute(
+            "SELECT tier, trial_ends_at, stripe_customer_id, stripe_subscription_id FROM users WHERE id = %(id)s;",
+            {"id": current_user.id},
+        )
+        row = await cur.fetchone()
+
+    tier = PlanTier(row[0]) if row else PlanTier.TRIAL
+    config = TIER_CONFIG.get(tier, TIER_CONFIG[PlanTier.TRIAL])
+
+    return SubscriptionStatusResponse(
+        tier=tier,
+        trial_ends_at=row[1] if row else None,
+        is_trial_active=tier == PlanTier.TRIAL,
+        stripe_customer_id=row[2] if row else None,
+        stripe_subscription_id=row[3] if row else None,
+        rate_limit_per_minute=config["rate_limit_per_minute"],
+        monthly_quota=config["monthly_quota"],
+    )
+
+
+@router.post(
+    "/simulate-upgrade",
+    summary="Simulate subscription tier upgrade (Sandbox / Dev Mode)",
+)
+async def simulate_subscription_upgrade(
+    payload: SimulateUpgradeRequest,
+    current_user: Annotated[UserProfileResponse, Depends(get_current_user)],
+    db: Annotated[AsyncConnection, Depends(get_db)],
+) -> dict[str, str]:
+    """
+    Instantly upgrades the user account and synchronizes API key limits.
+    Useful for local testing, demoing features, and sandbox validation.
+    """
+    target_tier = payload.plan
+    config = TIER_CONFIG.get(target_tier, TIER_CONFIG[PlanTier.PRO])
+
+    async with db.cursor() as cur:
+        # 1. Update user tier
+        await cur.execute(
+            """
+            UPDATE users
+            SET tier = %(tier)s,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = %(id)s;
+            """,
+            {"tier": target_tier.value, "id": current_user.id},
+        )
+
+        # 2. Update user's API keys to match the new tier
+        await cur.execute(
+            """
+            UPDATE api_keys
+            SET tier = %(tier)s,
+                rate_limit_per_minute = %(limit)s,
+                monthly_quota = %(quota)s
+            WHERE user_id = %(id)s;
+            """,
+            {
+                "tier": target_tier.value,
+                "limit": config["rate_limit_per_minute"],
+                "quota": config["monthly_quota"],
+                "id": current_user.id,
+            },
+        )
+        await db.commit()
+
+    logger.info("⚡ [Sandbox Billing] Upgraded user %s to tier %s", current_user.email, target_tier.value)
+    return {
+        "status": "success",
+        "message": f"Successfully upgraded account to {target_tier.value}",
+        "tier": target_tier.value,
+    }
+
+
+@router.post(
+    "/webhook/stripe",
+    summary="Stripe Webhook Handler",
+)
+async def handle_stripe_webhook(
+    request: Request,
+    stripe_signature: Annotated[str | None, Header()] = None,
+) -> dict[str, str]:
+    """
+    Receives and cryptographically verifies webhooks from Stripe.
+    Processes checkout.session.completed, subscription lifecycle, and cancellations.
+    """
+    raw_body = await request.body()
+
+    try:
+        event = stripe_client.construct_webhook_event(raw_body, stripe_signature)
+    except Exception as e:
+        logger.warning("⚠️ [Stripe Webhook] Invalid signature / event decode: %s", e)
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Webhook verification error: {e}",
+        ) from e
+
+    event_dict = event if isinstance(event, dict) else event.to_dict()
+    event_type = event_dict.get("type", "")
+    event_data = event_dict.get("data", {}).get("object", {})
+
+    logger.info("🔔 [Stripe Webhook] Received event: %s", event_type)
+
+    if event_type == "checkout.session.completed":
+        user_id = event_data.get("client_reference_id") or event_data.get("metadata", {}).get("user_id")
+        customer_id = event_data.get("customer")
+        subscription_id = event_data.get("subscription")
+        plan = event_data.get("metadata", {}).get("plan", "PRO").upper()
+        customer_email = event_data.get("customer_email") or event_data.get("customer_details", {}).get("email")
+
+        target_tier = PlanTier.ENTERPRISE if "ENTERPRISE" in plan else PlanTier.PRO
+        config = TIER_CONFIG.get(target_tier, TIER_CONFIG[PlanTier.PRO])
+
+        async with get_db_context() as db, db.cursor() as cur:
+            if user_id:
+                await cur.execute(
+                    """
+                    UPDATE users
+                    SET tier = %(tier)s,
+                        stripe_customer_id = %(cust_id)s,
+                        stripe_subscription_id = %(sub_id)s,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = %(id)s;
+                    """,
+                    {
+                        "tier": target_tier.value,
+                        "cust_id": customer_id,
+                        "sub_id": subscription_id,
+                        "id": user_id,
+                    },
+                )
+                await cur.execute(
+                    """
+                    UPDATE api_keys
+                    SET tier = %(tier)s,
+                        rate_limit_per_minute = %(limit)s,
+                        monthly_quota = %(quota)s
+                    WHERE user_id = %(id)s;
+                    """,
+                    {
+                        "tier": target_tier.value,
+                        "limit": config["rate_limit_per_minute"],
+                        "quota": config["monthly_quota"],
+                        "id": user_id,
+                    },
+                )
+            elif customer_email:
+                await cur.execute(
+                    """
+                    UPDATE users
+                    SET tier = %(tier)s,
+                        stripe_customer_id = %(cust_id)s,
+                        stripe_subscription_id = %(sub_id)s,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE email = %(email)s;
+                    """,
+                    {
+                        "tier": target_tier.value,
+                        "cust_id": customer_id,
+                        "sub_id": subscription_id,
+                        "email": customer_email,
+                    },
+                )
+            await db.commit()
+            logger.info(
+                "✅ [Stripe Webhook] Activated %s via checkout session for %s",
+                target_tier.value,
+                user_id or customer_email,
+            )
+
+    elif event_type in ("customer.subscription.created", "customer.subscription.updated"):
+        customer_id = event_data.get("customer")
+        subscription_id = event_data.get("id")
+        user_id = event_data.get("metadata", {}).get("user_id")
+        sub_status = event_data.get("status")
+        plan = event_data.get("metadata", {}).get("plan", "PRO").upper()
+
+        if sub_status in ("active", "trialing"):
+            target_tier = PlanTier.ENTERPRISE if "ENTERPRISE" in plan else PlanTier.PRO
+            config = TIER_CONFIG.get(target_tier, TIER_CONFIG[PlanTier.PRO])
+
+            async with get_db_context() as db, db.cursor() as cur:
+                if user_id:
+                    await cur.execute(
+                        """
+                        UPDATE users
+                        SET tier = %(tier)s,
+                            stripe_customer_id = %(cust_id)s,
+                            stripe_subscription_id = %(sub_id)s,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = %(id)s;
+                        """,
+                        {
+                            "tier": target_tier.value,
+                            "cust_id": customer_id,
+                            "sub_id": subscription_id,
+                            "id": user_id,
+                        },
+                    )
+                    await cur.execute(
+                        """
+                        UPDATE api_keys
+                        SET tier = %(tier)s,
+                            rate_limit_per_minute = %(limit)s,
+                            monthly_quota = %(quota)s
+                        WHERE user_id = %(id)s;
+                        """,
+                        {
+                            "tier": target_tier.value,
+                            "limit": config["rate_limit_per_minute"],
+                            "quota": config["monthly_quota"],
+                            "id": user_id,
+                        },
+                    )
+                elif customer_id:
+                    await cur.execute(
+                        """
+                        UPDATE users
+                        SET tier = %(tier)s,
+                            stripe_subscription_id = %(sub_id)s,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE stripe_customer_id = %(cust_id)s;
+                        """,
+                        {
+                            "tier": target_tier.value,
+                            "sub_id": subscription_id,
+                            "cust_id": customer_id,
+                        },
+                    )
+                await db.commit()
+                logger.info(
+                    "✅ [Stripe Webhook] Subscription %s status: %s -> Tier: %s",
+                    subscription_id,
+                    sub_status,
+                    target_tier.value,
+                )
+
+    elif event_type == "customer.subscription.deleted":
+        customer_id = event_data.get("customer")
+        subscription_id = event_data.get("id")
+
+        async with get_db_context() as db, db.cursor() as cur:
+            await cur.execute(
+                """
+                UPDATE users
+                SET tier = 'BASIC',
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE stripe_subscription_id = %(sub_id)s OR stripe_customer_id = %(cust_id)s;
+                """,
+                {"sub_id": subscription_id, "cust_id": customer_id},
+            )
+            await db.commit()
+            logger.info("⚠️ [Stripe Webhook] Subscription %s deleted/cancelled. Downgraded to BASIC.", subscription_id)
+
+    return {"status": "success", "event": event_type}

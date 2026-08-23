@@ -8,3 +8,5 @@ uvicorn[standard]>=0.32.0
 python-dotenv>=1.0.0
 tenacity>=9.0.0
 sentry-sdk>=2.44.0
+stripe>=15.0.0
+pyjwt>=2.9.0

@@ -11,7 +11,7 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from api.database import get_db
-from api.dependencies import verify_api_key
+from api.dependencies import get_optional_auth_or_guest, verify_api_key
 from api.main import app
 from api.schemas.auth import ApiKeyRecord, PlanTier
 
@@ -36,9 +36,11 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         )
         # Override auth dependency to allow fast endpoint testing
         app.dependency_overrides[verify_api_key] = lambda: self.mock_key
+        app.dependency_overrides[get_optional_auth_or_guest] = lambda: self.mock_key
 
     def tearDown(self):
         app.dependency_overrides.pop(verify_api_key, None)
+        app.dependency_overrides.pop(get_optional_auth_or_guest, None)
         app.dependency_overrides.pop(get_db, None)
 
     def test_01_search_companies_with_filters(self):
@@ -88,6 +90,7 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
 
         mock_cursor = AsyncMock()
         mock_cursor.fetchall.return_value = [mock_row]
+        mock_cursor.fetchone.return_value = (1,)
 
         mock_conn = MagicMock()
         mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
@@ -130,6 +133,7 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         """Verifies GET /api/v1/leads dedicated feed endpoint returns matching leads."""
         mock_cursor = AsyncMock()
         mock_cursor.fetchall.return_value = []
+        mock_cursor.fetchone.return_value = (0,)
 
         mock_conn = MagicMock()
         mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor

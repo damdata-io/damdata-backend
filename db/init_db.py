@@ -31,7 +31,9 @@ def init_database(drop_existing: bool = False, conn_str: str = None):
                     DROP TABLE IF EXISTS webhook_deliveries CASCADE;
                     DROP TABLE IF EXISTS webhooks CASCADE;
                     DROP TABLE IF EXISTS api_usage_logs CASCADE;
+                    DROP TABLE IF EXISTS refresh_tokens CASCADE;
                     DROP TABLE IF EXISTS api_keys CASCADE;
+                    DROP TABLE IF EXISTS users CASCADE;
                     DROP TABLE IF EXISTS company_vat_enrichment CASCADE;
                     DROP TABLE IF EXISTS company_industries CASCADE;
                     DROP TABLE IF EXISTS pkd_codes CASCADE;

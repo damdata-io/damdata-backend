@@ -10,7 +10,7 @@ from fastapi.responses import StreamingResponse
 from psycopg import AsyncConnection
 
 from api.database import get_db
-from api.dependencies import verify_api_key
+from api.dependencies import get_optional_auth_or_guest, verify_api_key
 from api.schemas.auth import ApiKeyRecord
 from api.schemas.company import CompanyDetailResponse, CompanyListResponse
 from api.schemas.webhook import CompanyFeedResponse
@@ -52,10 +52,23 @@ async def list_companies(
     search: Annotated[str | None, Query(description="Search by NIP, REGON, KRS number, or company name")] = None,
     page: Annotated[int, Query(ge=1, description="Page number (1-indexed)")] = 1,
     limit: Annotated[int, Query(ge=1, le=100, description="Number of records per page (max 100)")] = 25,
-    current_key: ApiKeyRecord = Depends(verify_api_key),
+    current_key: ApiKeyRecord = Depends(get_optional_auth_or_guest),
     db: AsyncConnection = Depends(get_db),
 ) -> CompanyListResponse:
     """Executes filtered search across normalized companies."""
+    # Enforce strict anti-scraping limits for unauthenticated visitors
+    is_guest = current_key.prefix == "guest_preview"
+    if is_guest:
+        if page > 2:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=(
+                    "Przeglądanie bazy powyżej 2. strony podglądu wymaga darmowego konta. "
+                    "Zarejestruj się na 7-dniowy darmowy Trial, aby odblokować wszystkie 49 500+ firm i eksporty."
+                ),
+            )
+        limit = min(limit, 5)
+
     filters = CompanyFilterParams(
         date_from=date_from,
         date_to=date_to,
@@ -71,7 +84,7 @@ async def list_companies(
         limit=limit,
     )
 
-    items, pagination = await search_companies(db, filters)
+    items, pagination = await search_companies(db, filters, is_guest=is_guest)
     return CompanyListResponse(items=items, pagination=pagination)
 
 
@@ -156,11 +169,12 @@ async def export_companies(
 )
 async def get_company(
     tax_id: str,
-    current_key: ApiKeyRecord = Depends(verify_api_key),
+    current_key: ApiKeyRecord = Depends(get_optional_auth_or_guest),
     db: AsyncConnection = Depends(get_db),
 ) -> CompanyDetailResponse:
     """Retrieves full company profile."""
-    company = await get_company_by_tax_id(tax_id, db)
+    is_guest = current_key.prefix == "guest_preview"
+    company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest)
     if not company:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
