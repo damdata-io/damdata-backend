@@ -18,7 +18,7 @@ _db_pool: AsyncConnectionPool | None = None
 async def init_db_pool() -> AsyncConnectionPool:
     """Initializes the global asynchronous connection pool."""
     global _db_pool
-    if _db_pool is None:
+    if _db_pool is None or getattr(_db_pool, "closed", False):
         settings = get_settings()
         _db_pool = AsyncConnectionPool(
             conninfo=settings.database_conn_str,
@@ -38,14 +38,15 @@ async def close_db_pool():
     """Closes the global asynchronous connection pool gracefully."""
     global _db_pool
     if _db_pool is not None:
-        await _db_pool.close()
+        if not getattr(_db_pool, "closed", False):
+            await _db_pool.close()
         _db_pool = None
         print("🔌 [Database] Async connection pool closed gracefully.")
 
 
 def get_pool() -> AsyncConnectionPool:
     """Returns active pool or raises RuntimeError if not initialized."""
-    if _db_pool is None:
+    if _db_pool is None or getattr(_db_pool, "closed", False):
         raise RuntimeError("Database connection pool is not initialized!")
     return _db_pool
 
@@ -53,15 +54,19 @@ def get_pool() -> AsyncConnectionPool:
 @asynccontextmanager
 async def get_db_context() -> AsyncGenerator[AsyncConnection, None]:
     """Context manager for acquiring a database connection from the pool."""
-    pool = get_pool()
-    async with pool.connection() as conn:
+    global _db_pool
+    if _db_pool is None or getattr(_db_pool, "closed", False):
+        await init_db_pool()
+    async with _db_pool.connection() as conn:
         yield conn
 
 
 async def get_db() -> AsyncGenerator[AsyncConnection, None]:
     """FastAPI dependency for injecting an async database connection."""
-    pool = get_pool()
-    async with pool.connection() as conn:
+    global _db_pool
+    if _db_pool is None or getattr(_db_pool, "closed", False):
+        await init_db_pool()
+    async with _db_pool.connection() as conn:
         yield conn
 
 

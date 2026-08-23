@@ -16,7 +16,7 @@ class TestUserAuthAndDashboardFlow(unittest.TestCase):
     """Test suite verifying customer onboarding, JWT rotation, and user-scoped resource management."""
 
     def setUp(self):
-        self.test_client_ctx = TestClient(app, raise_server_exceptions=False)
+        self.test_client_ctx = TestClient(app, raise_server_exceptions=True)
         self.client = self.test_client_ctx.__enter__()
         self.test_email = f"leadgen_{int(datetime.now(UTC).timestamp())}_{secrets.token_hex(4)}@example.com"
         self.test_password = "SecureB2BPassword123!"
