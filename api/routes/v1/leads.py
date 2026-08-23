@@ -1,0 +1,105 @@
+"""
+B2B Sales Leads Feed & Export Endpoints.
+"""
+
+from datetime import date
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import StreamingResponse
+from psycopg import AsyncConnection
+
+from api.database import get_db
+from api.dependencies import verify_api_key
+from api.schemas.auth import ApiKeyRecord
+from api.schemas.company import CompanyListResponse
+from api.services.company_service import (
+    CompanyFilterParams,
+    export_companies_csv,
+    search_companies,
+)
+
+router = APIRouter(prefix="/leads", tags=["B2B Leads Feed"])
+
+
+@router.get(
+    "",
+    response_model=CompanyListResponse,
+    summary="Get Fresh B2B Registered Leads",
+    description=(
+        "Dedicated sales feed of newly registered companies tailored for POS terminals, "
+        "accounting, leasing, and banking outbound teams. Filter by date, PKD codes, "
+        "voivodeships, and VAT status."
+    ),
+)
+async def get_b2b_leads(
+    registered_from: Annotated[date | None, Query(description="Filter leads registered from date (YYYY-MM-DD)")] = None,
+    registered_to: Annotated[date | None, Query(description="Filter leads registered to date (YYYY-MM-DD)")] = None,
+    pkd: Annotated[list[str] | None, Query(description="Filter by target PKD codes (e.g. 56.10.A, 62.01.Z)")] = None,
+    voivodeship: Annotated[str | None, Query(description="Target Voivodeship (e.g. MAZOWIECKIE)")] = None,
+    city: Annotated[str | None, Query(description="Target City (e.g. Warszawa)")] = None,
+    county: Annotated[str | None, Query(description="Target County (e.g. m.st. Warszawa)")] = None,
+    legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP for JDG or LLC for Sp. z o.o.")] = None,
+    is_vat_active: Annotated[bool | None, Query(description="Only active VAT registered entities")] = None,
+    search: Annotated[str | None, Query(description="Search keyword")] = None,
+    page: Annotated[int, Query(ge=1, description="Page number")] = 1,
+    limit: Annotated[int, Query(ge=1, le=100, description="Page size (max 100)")] = 25,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyListResponse:
+    """Retrieves newly registered business leads."""
+    filters = CompanyFilterParams(
+        date_from=registered_from,
+        date_to=registered_to,
+        pkd=pkd,
+        voivodeship=voivodeship,
+        city=city,
+        county=county,
+        legal_form=legal_form,
+        is_vat_active=is_vat_active,
+        search=search,
+        page=page,
+        limit=limit,
+    )
+
+    items, pagination = await search_companies(db, filters)
+    return CompanyListResponse(items=items, pagination=pagination)
+
+
+@router.get(
+    "/export",
+    summary="Export B2B Leads to CSV / Excel",
+    description="Streams fresh B2B leads to a CSV file formatted for direct import into CRM systems (HubSpot, Pipedrive, Salesforce, Excel).",
+)
+async def export_b2b_leads(
+    registered_from: Annotated[date | None, Query(description="Filter leads registered from date")] = None,
+    registered_to: Annotated[date | None, Query(description="Filter leads registered to date")] = None,
+    pkd: Annotated[list[str] | None, Query(description="Filter by target PKD codes")] = None,
+    voivodeship: Annotated[str | None, Query(description="Target Voivodeship")] = None,
+    city: Annotated[str | None, Query(description="Target City")] = None,
+    county: Annotated[str | None, Query(description="Target County")] = None,
+    legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP, LLC")] = None,
+    is_vat_active: Annotated[bool | None, Query(description="Active VAT only")] = None,
+    search: Annotated[str | None, Query(description="Search keyword")] = None,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+):
+    """Streams CSV leads directly to client."""
+    filters = CompanyFilterParams(
+        date_from=registered_from,
+        date_to=registered_to,
+        pkd=pkd,
+        voivodeship=voivodeship,
+        city=city,
+        county=county,
+        legal_form=legal_form,
+        is_vat_active=is_vat_active,
+        search=search,
+    )
+
+    filename = f"damdata_leads_{date.today().strftime('%Y%m%d')}.csv"
+    return StreamingResponse(
+        export_companies_csv(db, filters),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )

@@ -1,0 +1,316 @@
+"""
+Unit and Integration Tests for Companies & Leads Search, Filtering, Lookup, and CSV Export.
+"""
+
+import unittest
+import uuid
+from datetime import UTC, date, datetime
+from unittest.mock import AsyncMock, MagicMock
+
+from fastapi import status
+from fastapi.testclient import TestClient
+
+from api.database import get_db
+from api.dependencies import verify_api_key
+from api.main import app
+from api.schemas.auth import ApiKeyRecord, PlanTier
+
+
+class TestCompaniesAndLeadsApi(unittest.TestCase):
+    """Test suite for companies and leads endpoints."""
+
+    def setUp(self):
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.mock_key = ApiKeyRecord(
+            id=uuid.uuid4(),
+            name="Pro Test Client",
+            prefix="dam_live_test",
+            key_hash="hash123",
+            tier=PlanTier.PRO,
+            rate_limit_per_minute=120,
+            monthly_quota=10000,
+            is_active=True,
+            expires_at=None,
+            last_used_at=None,
+            created_at=datetime.now(UTC),
+        )
+        # Override auth dependency to allow fast endpoint testing
+        app.dependency_overrides[verify_api_key] = lambda: self.mock_key
+
+    def tearDown(self):
+        app.dependency_overrides.pop(verify_api_key, None)
+        app.dependency_overrides.pop(get_db, None)
+
+    def test_01_search_companies_with_filters(self):
+        """Verifies GET /api/v1/companies passes query parameters and returns paginated list."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+        reg_date = date(2026, 8, 20)
+
+        # Mock row: id, country_code, tax_id, register_id, krs_number, name, legal_form, status,
+        # registration_date, email, phone, website, created_at, is_vat_active, vat_status,
+        # main_address (dict), main_pkd (dict), pkd_codes (list), total_count
+        mock_row = (
+            comp_id,
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT CONSULTING",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            reg_date,
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            now,
+            True,
+            "ACTIVE",
+            {
+                "address_type": "MAIN",
+                "street": "Marszałkowska",
+                "building_number": "10",
+                "apartment_number": "2",
+                "postal_code": "00-001",
+                "city": "Warszawa",
+                "county": "m.st. Warszawa",
+                "voivodeship": "MAZOWIECKIE",
+                "country_code": "PL",
+            },
+            {
+                "code": "62.01.Z",
+                "description": "Działalność związana z oprogramowaniem",
+                "is_main": True,
+            },
+            ["62.01.Z", "62.02.Z"],
+            1,  # total_count
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = [mock_row]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies?date_from=2026-08-01&date_to=2026-08-22&pkd=62.01.Z&voivodeship=MAZOWIECKIE&city=Warszawa&is_vat_active=true&page=1&limit=25",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+
+        self.assertIn("items", data)
+        self.assertIn("pagination", data)
+        self.assertEqual(len(data["items"]), 1)
+
+        item = data["items"][0]
+        self.assertEqual(item["tax_id"], "5260250995")
+        self.assertEqual(item["name"], "KOWALSKI IT CONSULTING")
+        self.assertEqual(item["legal_form"], "SOLE_PROPRIETORSHIP")
+        self.assertTrue(item["is_vat_active"])
+        self.assertEqual(item["main_address"]["city"], "Warszawa")
+        self.assertEqual(item["main_pkd"]["code"], "62.01.Z")
+        self.assertEqual(item["pkd_codes"], ["62.01.Z", "62.02.Z"])
+
+        pagination = data["pagination"]
+        self.assertEqual(pagination["page"], 1)
+        self.assertEqual(pagination["limit"], 25)
+        self.assertEqual(pagination["total_items"], 1)
+        self.assertEqual(pagination["total_pages"], 1)
+        self.assertFalse(pagination["has_next"])
+        self.assertFalse(pagination["has_prev"])
+
+    def test_02_get_b2b_leads_alias(self):
+        """Verifies GET /api/v1/leads dedicated feed endpoint returns matching leads."""
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = []
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/leads?registered_from=2026-08-20&pkd=56.10.A&voivodeship=MALOPOLSKIE",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["items"], [])
+        self.assertEqual(data["pagination"]["total_items"], 0)
+
+    def test_03_get_company_by_tax_id_found(self):
+        """Verifies GET /api/v1/companies/{tax_id} returns detailed company profile."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT CONSULTING",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            now,
+            now,
+        )
+
+        addr_row = (
+            "MAIN",
+            "Marszałkowska",
+            "10",
+            "2",
+            "00-001",
+            "Warszawa",
+            "m.st. Warszawa",
+            "MAZOWIECKIE",
+            "PL",
+        )
+
+        ind_row = ("62.01.Z", "Działalność związana z oprogramowaniem", True)
+
+        vat_row = (
+            "ACTIVE",
+            True,
+            ["PL61109010140000071219812874"],
+            False,
+            date(2026, 8, 20),
+            "req-12345",
+            now,
+        )
+
+        mock_cursor = AsyncMock()
+        # Responses for 4 sequential queries: company, addresses, industries, vat
+        mock_cursor.fetchone.side_effect = [comp_row, vat_row]
+        mock_cursor.fetchall.side_effect = [[addr_row], [ind_row]]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies/5260250995",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+
+        self.assertEqual(data["tax_id"], "5260250995")
+        self.assertEqual(data["name"], "KOWALSKI IT CONSULTING")
+        self.assertEqual(len(data["addresses"]), 1)
+        self.assertEqual(data["addresses"][0]["city"], "Warszawa")
+        self.assertEqual(len(data["industries"]), 1)
+        self.assertEqual(data["industries"][0]["code"], "62.01.Z")
+        self.assertTrue(data["vat_enrichment"]["is_vat_active"])
+        self.assertEqual(data["vat_enrichment"]["bank_accounts"], ["PL61109010140000071219812874"])
+
+    def test_04_get_company_by_tax_id_not_found(self):
+        """Verifies GET /api/v1/companies/{tax_id} returns 404 for non-existent company."""
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.return_value = None
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies/0000000000",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertIn("not found", response.json()["detail"].lower())
+
+    def test_05_export_companies_csv_stream(self):
+        """Verifies GET /api/v1/companies/export streams UTF-8 BOM CSV with correct headers."""
+        mock_row = (
+            uuid.uuid4(),
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT CONSULTING",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            datetime.now(UTC),
+            True,
+            "ACTIVE",
+            {
+                "voivodeship": "MAZOWIECKIE",
+                "county": "m.st. Warszawa",
+                "city": "Warszawa",
+                "postal_code": "00-001",
+                "street": "Marszałkowska",
+                "building_number": "10",
+            },
+            {"code": "62.01.Z", "description": "Oprogramowanie"},
+            ["62.01.Z"],
+            1,
+        )
+
+        # Create an async iterable mock cursor
+        async def mock_async_iter(self):
+            yield mock_row
+
+        mock_cursor = AsyncMock()
+        mock_cursor.__aiter__ = mock_async_iter
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies/export?date_from=2026-08-01",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.headers["content-type"], "text/csv; charset=utf-8")
+        self.assertIn("attachment; filename=", response.headers["content-disposition"])
+
+        content = response.content.decode("utf-8")
+        # Check UTF-8 BOM is present
+        self.assertTrue(content.startswith("\ufeff"))
+        # Check Header
+        self.assertIn("NIP;REGON;KRS;Nazwa Firmy;Forma Prawna", content)
+        # Check Row data
+        self.assertIn("5260250995;012345678;;KOWALSKI IT CONSULTING", content)
+        self.assertIn("Warszawa", content)
+        self.assertIn("62.01.Z", content)
+
+
+if __name__ == "__main__":
+    unittest.main()
