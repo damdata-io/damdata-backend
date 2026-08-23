@@ -28,6 +28,8 @@ def init_database(drop_existing: bool = False, conn_str: str = None):
         if drop_existing:
             print("⚠️ Dropping old tables...")
             cur.execute("""
+                    DROP TABLE IF EXISTS api_usage_logs CASCADE;
+                    DROP TABLE IF EXISTS api_keys CASCADE;
                     DROP TABLE IF EXISTS company_vat_enrichment CASCADE;
                     DROP TABLE IF EXISTS company_industries CASCADE;
                     DROP TABLE IF EXISTS pkd_codes CASCADE;
