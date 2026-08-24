@@ -11,15 +11,17 @@ from pydantic import BaseModel, Field
 class ChatMessage(BaseModel):
     """Single chat turn representation."""
 
-    role: str = Field(..., description="Role: 'user' or 'assistant'")
-    content: str = Field(..., description="Message text content")
+    role: str = Field(..., max_length=20, description="Role: 'user' or 'assistant'")
+    content: str = Field(..., min_length=1, max_length=1000, description="Message text content (max 1000 chars)")
 
 
 class ChatRequest(BaseModel):
-    """Payload for AI support chat endpoint."""
+    """Payload for AI support chat endpoint with strict bounded history."""
 
-    messages: list[ChatMessage] = Field(..., min_length=1, description="Conversation history turns")
-    user_email: str | None = Field(default=None, description="Optional logged-in user email")
+    messages: list[ChatMessage] = Field(
+        ..., min_length=1, max_length=10, description="Conversation history turns (max 10 turns)"
+    )
+    user_email: str | None = Field(default=None, max_length=255, description="Optional logged-in user email")
 
 
 class ChatResponse(BaseModel):

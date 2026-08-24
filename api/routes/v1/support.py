@@ -6,12 +6,13 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi import status as http_status
 from psycopg import AsyncConnection, sql
 
 from api.database import get_db
 from api.dependencies import get_current_user, get_optional_current_user, require_admin
+from api.limiter import rate_limiter
 from api.schemas.auth import UserProfileResponse
 from api.schemas.support import (
     ChatRequest,
@@ -33,10 +34,30 @@ router = APIRouter(prefix="/support", tags=["Support & AI Copilot"])
     description="Ask a question to DamData AI Copilot with SaaS knowledge base and instant assistance.",
 )
 async def ai_support_chat(
+    request: Request,
+    response: Response,
     payload: ChatRequest,
     current_user: UserProfileResponse | None = Depends(get_optional_current_user),
 ) -> ChatResponse:
-    """Generates intelligent support and sales responses via configured AI model."""
+    """Generates intelligent support and sales responses via configured AI model with rate limiting."""
+    client_ip = request.client.host if request.client else "anonymous_chat"
+    key_id = f"chat_{current_user.id}" if current_user else f"chat_{client_ip}"
+
+    is_allowed, limit, remaining, reset_epoch, retry_after = await rate_limiter.check_rate_limit(
+        key_id=key_id,
+        limit_per_minute=15,
+    )
+    response.headers["X-RateLimit-Limit"] = str(limit)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    response.headers["X-RateLimit-Reset"] = str(reset_epoch)
+
+    if not is_allowed:
+        response.headers["Retry-After"] = str(retry_after)
+        raise HTTPException(
+            status_code=http_status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Zbyt wiele zapytań do asystenta AI. Odczekaj {retry_after}s przed kolejną wiadomością.",
+        )
+
     user_email = payload.user_email or (current_user.email if current_user else None)
     dict_messages = [{"role": msg.role, "content": msg.content} for msg in payload.messages]
 
