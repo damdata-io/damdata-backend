@@ -1,5 +1,7 @@
 """
 V1 API Router.
+Separates Public Developer REST API (included in OpenAPI schema) from
+Internal Web SaaS Portal endpoints (hidden from Developer Swagger docs).
 """
 
 from fastapi import APIRouter
@@ -14,20 +16,28 @@ from api.routes.v1.user import router as user_router
 from api.routes.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
-api_v1_router.include_router(auth_router)
-api_v1_router.include_router(billing_router)
+
+# ------------------------------------------------------------------------------
+# 1. Developer Public REST API Endpoints (Visible in Swagger & ReDoc)
+# ------------------------------------------------------------------------------
 api_v1_router.include_router(companies_router)
 api_v1_router.include_router(leads_router)
-api_v1_router.include_router(support_router)
-api_v1_router.include_router(user_router)
 api_v1_router.include_router(webhooks_router)
+
+# ------------------------------------------------------------------------------
+# 2. Internal Web SaaS Portal Routes (Hidden from Developer Swagger docs)
+# ------------------------------------------------------------------------------
+api_v1_router.include_router(auth_router, include_in_schema=False)
+api_v1_router.include_router(billing_router, include_in_schema=False)
+api_v1_router.include_router(user_router, include_in_schema=False)
+api_v1_router.include_router(support_router, include_in_schema=False)
 
 
 @api_v1_router.get(
     "/",
     summary="API v1 Root Index",
     description="Returns metadata and information about API v1 resources.",
-    tags=["Root"],
+    include_in_schema=False,
 )
 async def v1_root():
     """Returns basic API v1 version and active endpoints."""
@@ -38,9 +48,9 @@ async def v1_root():
         "environment": settings.ENVIRONMENT,
         "documentation": "/docs",
         "endpoints": {
-            "health": "/healthz",
-            "leads": f"{settings.API_V1_STR}/leads (Upcoming)",
-            "companies": f"{settings.API_V1_STR}/companies (Upcoming)",
-            "stats": f"{settings.API_V1_STR}/stats (Upcoming)",
+            "health": "/health",
+            "leads": f"{settings.API_V1_STR}/leads",
+            "companies": f"{settings.API_V1_STR}/companies",
+            "webhooks": f"{settings.API_V1_STR}/webhooks",
         },
     }

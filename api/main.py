@@ -40,13 +40,32 @@ def create_app() -> FastAPI:
     """Factory function for FastAPI application instance."""
     settings = get_settings()
 
+    tags_metadata = [
+        {
+            "name": "Companies",
+            "description": "Search, filter, and inspect Polish companies (CEIDG & KRS) with full addresses and VAT White List verification.",
+        },
+        {
+            "name": "B2B Leads Feed",
+            "description": "High-velocity Change Data Capture (CDC) streaming feed of newly registered businesses tailored for outbound sales teams.",
+        },
+        {
+            "name": "Webhooks",
+            "description": "Real-time outbound event delivery signed with HMAC-SHA256 headers triggered when new businesses are registered.",
+        },
+    ]
+
     app = FastAPI(
         title=settings.PROJECT_NAME,
         version=settings.VERSION,
         description=(
-            "Enterprise data engine and B2B SaaS platform providing real-time, verified newly registered "
-            "company leads, CEIDG/KRS data normalization, and Ministry of Finance VAT White List enrichment."
+            "### 🚀 DamData Enterprise REST API\n\n"
+            "Official developer documentation for accessing real-time, normalized Central & Eastern European (CEE) "
+            "business register data (CEIDG, KRS, MF VAT White List).\n\n"
+            "**Authentication**: Pass your secret token in the `X-API-Key: dam_live_<key>` HTTP header.\n\n"
+            "**Webhooks**: Receive signed HMAC-SHA256 events directly into your CRM."
         ),
+        openapi_tags=tags_metadata,
         docs_url="/docs",
         redoc_url="/redoc",
         openapi_url="/openapi.json",
@@ -67,8 +86,8 @@ def create_app() -> FastAPI:
     async def root():
         return RedirectResponse(url="/docs")
 
-    # Register Routers
-    app.include_router(health_router)
+    # Register Routers (Healthcheck probe excluded from public docs schema)
+    app.include_router(health_router, include_in_schema=False)
     app.include_router(api_v1_router)
 
     return app
