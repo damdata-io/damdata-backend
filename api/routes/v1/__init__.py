@@ -9,6 +9,7 @@ from api.routes.v1.auth import router as auth_router
 from api.routes.v1.billing import router as billing_router
 from api.routes.v1.companies import router as companies_router
 from api.routes.v1.leads import router as leads_router
+from api.routes.v1.support import router as support_router
 from api.routes.v1.user import router as user_router
 from api.routes.v1.webhooks import router as webhooks_router
 
@@ -17,6 +18,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(billing_router)
 api_v1_router.include_router(companies_router)
 api_v1_router.include_router(leads_router)
+api_v1_router.include_router(support_router)
 api_v1_router.include_router(user_router)
 api_v1_router.include_router(webhooks_router)
 

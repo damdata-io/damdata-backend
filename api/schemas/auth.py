@@ -112,6 +112,7 @@ class UserProfileResponse(BaseModel):
     tier: str
     trial_ends_at: datetime | None = None
     exports_count: int = 0
+    is_admin: bool = False
     created_at: datetime
 
 

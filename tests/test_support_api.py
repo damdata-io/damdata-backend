@@ -1,0 +1,220 @@
+"""
+Tests for Support Tickets, AI Support Copilot, and Helpdesk Workflow.
+"""
+
+import unittest
+import uuid
+from datetime import UTC, datetime
+from unittest.mock import AsyncMock, MagicMock
+
+from fastapi.testclient import TestClient
+
+from api.database import get_db
+from api.dependencies import get_current_user, require_admin
+from api.main import app
+from api.schemas.auth import UserProfileResponse
+
+
+class TestSupportApi(unittest.TestCase):
+    """Tests AI chat response generation and ticket workflows."""
+
+    def setUp(self):
+        """Prepares test client and mocks."""
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.test_user_id = str(uuid.uuid4())
+        self.test_email = "customer@example.com"
+        self.admin_user_id = str(uuid.uuid4())
+        self.admin_email = "admin@damdata.io"
+
+    def tearDown(self):
+        """Cleans up dependency overrides."""
+        app.dependency_overrides.clear()
+
+    def test_01_ai_chat_pricing_and_sources(self):
+        """Verifies AI support chat returns structured answers for pricing and CEIDG/KRS."""
+        resp = self.client.post(
+            "/api/v1/support/chat",
+            json={
+                "messages": [{"role": "user", "content": "Ile kosztuje dostęp do bazy i jak działa Trial?"}],
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertIn("reply", data)
+        self.assertIn("Trial", data["reply"])
+        self.assertIn("Basic", data["reply"])
+
+        # Test data sources
+        resp_sources = self.client.post(
+            "/api/v1/support/chat",
+            json={
+                "messages": [{"role": "user", "content": "Skąd pochodzą dane firm w Waszej bazie?"}],
+            },
+        )
+        self.assertEqual(resp_sources.status_code, 200)
+        self.assertIn("CEIDG", resp_sources.json()["reply"])
+        self.assertIn("KRS", resp_sources.json()["reply"])
+
+    def test_02_create_ticket_endpoint(self):
+        """Verifies creating a ticket stores record with automatic AI suggested reply."""
+        ticket_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.return_value = (
+            ticket_id,
+            101,
+            None,
+            self.test_email,
+            "Jan Kowalski",
+            "Zapytanie o plan Enterprise",
+            "Czy oferujecie dedykowany SLA?",
+            "NEW",
+            "NORMAL",
+            "AI_CHAT",
+            None,
+            None,
+            "Sugerowana odpowiedź AI",
+            None,
+            now,
+            now,
+            None,
+        )
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        payload = {
+            "email": self.test_email,
+            "full_name": "Jan Kowalski",
+            "subject": "Zapytanie o plan Enterprise",
+            "message": "Czy oferujecie dedykowany SLA i wsparcie telefoniczne?",
+            "source": "AI_CHAT",
+        }
+        resp = self.client.post("/api/v1/support/tickets", json=payload)
+        self.assertEqual(resp.status_code, 201)
+        data = resp.json()
+
+        self.assertEqual(data["email"], self.test_email)
+        self.assertEqual(data["status"], "NEW")
+        self.assertEqual(data["ticket_number"], 101)
+        self.assertEqual(data["ai_suggested_reply"], "Sugerowana odpowiedź AI")
+
+    def test_03_user_and_admin_ticket_list_and_update(self):
+        """Verifies ticket retrieval and admin update workflow."""
+        ticket_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        mock_cursor = AsyncMock()
+        # count query returns 1, then list query returns rows, then fetch for update, then update returns row
+        mock_cursor.fetchone.side_effect = [
+            (1,),  # count for list
+            # fetch for patch
+            (
+                ticket_id,
+                101,
+                uuid.UUID(self.test_user_id),
+                self.test_email,
+                "Jan Kowalski",
+                "Problem techniczny",
+                "Treść zgłoszenia",
+                "NEW",
+                "NORMAL",
+                "AI_CHAT",
+                None,
+                None,
+                "Sugerowana odpowiedź",
+                None,
+                now,
+                now,
+                None,
+            ),
+            # returning after patch update
+            (
+                ticket_id,
+                101,
+                uuid.UUID(self.test_user_id),
+                self.test_email,
+                "Jan Kowalski",
+                "Problem techniczny",
+                "Treść zgłoszenia",
+                "RESOLVED",
+                "NORMAL",
+                "AI_CHAT",
+                "Student Helpdesk",
+                None,
+                "Sugerowana odpowiedź",
+                "Zgłoszenie zostało rozwiązane.",
+                now,
+                now,
+                now,
+            ),
+        ]
+        mock_cursor.fetchall.return_value = [
+            (
+                ticket_id,
+                101,
+                uuid.UUID(self.test_user_id),
+                self.test_email,
+                "Jan Kowalski",
+                "Problem techniczny",
+                "Treść zgłoszenia",
+                "NEW",
+                "NORMAL",
+                "AI_CHAT",
+                None,
+                None,
+                "Sugerowana odpowiedź",
+                None,
+                now,
+                now,
+                None,
+            )
+        ]
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        # Mock Admin User
+        admin_profile = UserProfileResponse(
+            id=self.admin_user_id,
+            email=self.admin_email,
+            full_name="Admin Support",
+            tier="ENTERPRISE",
+            is_admin=True,
+            created_at=datetime.now(UTC),
+        )
+        app.dependency_overrides[get_current_user] = lambda: admin_profile
+        app.dependency_overrides[require_admin] = lambda: admin_profile
+
+        # 1. Admin lists tickets
+        list_resp = self.client.get("/api/v1/support/tickets")
+        self.assertEqual(list_resp.status_code, 200)
+        self.assertEqual(list_resp.json()["total"], 1)
+
+        # 2. Admin updates ticket with reply
+        patch_resp = self.client.patch(
+            f"/api/v1/support/tickets/{ticket_id}",
+            json={
+                "status": "RESOLVED",
+                "staff_reply": "Zgłoszenie zostało rozwiązane.",
+                "assigned_to": "Student Helpdesk",
+            },
+        )
+        self.assertEqual(patch_resp.status_code, 200)
+        self.assertEqual(patch_resp.json()["status"], "RESOLVED")
+        self.assertEqual(patch_resp.json()["staff_reply"], "Zgłoszenie zostało rozwiązane.")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -62,6 +62,14 @@ class Settings(BaseSettings):
     STRIPE_ENTERPRISE_YEARLY_PRICE_ID: str | None = None
     FRONTEND_URL: str = "http://localhost:3000"
 
+    # AI Support Copilot & Models Configuration
+    AI_PROVIDER: str = "gemini"  # "gemini", "deepseek", "openai", "mock"
+    AI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_API_KEY: str | None = None
+    DEEPSEEK_API_KEY: str | None = None
+    OPENAI_API_KEY: str | None = None
+    SUPPORT_EMAIL_RECIPIENT: str = "support@damdata.io"
+
     @property
     def database_conn_str(self) -> str:
         """Constructs psycopg connection string."""

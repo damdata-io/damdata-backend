@@ -5,7 +5,7 @@ FastAPI Security and Authentication Dependencies.
 from datetime import UTC, datetime
 from uuid import UUID
 
-from fastapi import HTTPException, Request, Response, Security, status
+from fastapi import Depends, HTTPException, Request, Response, Security, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.security.api_key import APIKeyHeader
 
@@ -266,7 +266,7 @@ async def get_current_user(
     async with get_db_context() as db, db.cursor() as cur:
         await cur.execute(
             """
-            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active
+            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE)
             FROM users
             WHERE id = %(id)s;
             """,
@@ -288,5 +288,30 @@ async def get_current_user(
         tier=row[4],
         trial_ends_at=row[5],
         exports_count=row[6],
+        is_admin=bool(row[9]),
         created_at=row[7],
     )
+
+
+async def get_optional_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Security(bearer_scheme),
+) -> UserProfileResponse | None:
+    """Optional user authentication returning profile if logged in or None."""
+    if not credentials or not credentials.credentials:
+        return None
+    try:
+        return await get_current_user(credentials)
+    except HTTPException:
+        return None
+
+
+async def require_admin(
+    current_user: UserProfileResponse = Depends(get_current_user),
+) -> UserProfileResponse:
+    """Restricts endpoint strictly to system administrators / helpdesk staff."""
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access restricted. Administrator privileges required.",
+        )
+    return current_user

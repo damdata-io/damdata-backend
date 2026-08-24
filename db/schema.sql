@@ -268,3 +268,34 @@ CREATE TABLE IF NOT EXISTS webhook_deliveries (
 
 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_webhook ON webhook_deliveries(webhook_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_pending ON webhook_deliveries(status, next_retry_at) WHERE status = 'PENDING';
+
+
+-- ------------------------------------------------------------------------------
+-- 8. SUPPORT TICKETS (Zgłoszenia obsługi klienta i Helpdesk)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS support_tickets (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    ticket_number SERIAL UNIQUE,
+    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+    email VARCHAR(255) NOT NULL,
+    full_name VARCHAR(255),
+    subject VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'NEW',       -- 'NEW', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'
+    priority VARCHAR(50) NOT NULL DEFAULT 'NORMAL',  -- 'LOW', 'NORMAL', 'HIGH', 'URGENT'
+    source VARCHAR(50) NOT NULL DEFAULT 'AI_CHAT',   -- 'AI_CHAT', 'CONTACT_FORM', 'EMAIL'
+    assigned_to VARCHAR(255),
+    ai_summary TEXT,
+    ai_suggested_reply TEXT,
+    staff_reply TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP WITH TIME ZONE
+);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_email ON support_tickets(email);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id);
+CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
