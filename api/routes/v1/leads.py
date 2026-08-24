@@ -5,7 +5,8 @@ B2B Sales Leads Feed, Streaming, & Export Endpoints.
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import status as http_status
 from fastapi.responses import StreamingResponse
 from psycopg import AsyncConnection
 
@@ -53,11 +54,11 @@ async def get_b2b_leads(
     # Enforce strict anti-scraping limits for unauthenticated visitors
     is_guest = current_key.prefix == "guest_preview"
     if is_guest:
-        if page > 2:
+        if page > 3:
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                status_code=http_status.HTTP_401_UNAUTHORIZED,
                 detail=(
-                    "Przeglądanie bazy powyżej 2. strony podglądu wymaga darmowego konta. "
+                    "Przeglądanie bazy powyżej 3. strony podglądu wymaga darmowego konta. "
                     "Zarejestruj się na 7-dniowy darmowy Trial, aby odblokować wszystkie 49 500+ leadów i eksporty."
                 ),
             )

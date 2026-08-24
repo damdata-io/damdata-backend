@@ -60,11 +60,11 @@ async def list_companies(
     # Enforce strict anti-scraping limits for unauthenticated visitors
     is_guest = current_key.prefix == "guest_preview"
     if is_guest:
-        if page > 2:
+        if page > 3:
             raise HTTPException(
                 status_code=http_status.HTTP_401_UNAUTHORIZED,
                 detail=(
-                    "Przeglądanie bazy powyżej 2. strony podglądu wymaga darmowego konta. "
+                    "Przeglądanie bazy powyżej 3. strony podglądu wymaga darmowego konta. "
                     "Zarejestruj się na 7-dniowy darmowy Trial, aby odblokować wszystkie 49 500+ firm i eksporty."
                 ),
             )
