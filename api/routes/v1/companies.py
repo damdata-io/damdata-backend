@@ -5,7 +5,8 @@ Companies and Business Entity Search, Lookup, Feed, and Export Endpoints.
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import status as http_status
 from fastapi.responses import StreamingResponse
 from psycopg import AsyncConnection
 
@@ -61,7 +62,7 @@ async def list_companies(
     if is_guest:
         if page > 2:
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
+                status_code=http_status.HTTP_401_UNAUTHORIZED,
                 detail=(
                     "Przeglądanie bazy powyżej 2. strony podglądu wymaga darmowego konta. "
                     "Zarejestruj się na 7-dniowy darmowy Trial, aby odblokować wszystkie 49 500+ firm i eksporty."
@@ -177,7 +178,7 @@ async def get_company(
     company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest)
     if not company:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
+            status_code=http_status.HTTP_404_NOT_FOUND,
             detail=f"Company with identifier '{tax_id}' was not found in register.",
         )
     return company
