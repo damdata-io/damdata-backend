@@ -48,7 +48,7 @@ async def v1_root():
         "environment": settings.ENVIRONMENT,
         "documentation": "/docs",
         "endpoints": {
-            "health": "/health",
+            "health": "/healthz",
             "leads": f"{settings.API_V1_STR}/leads",
             "companies": f"{settings.API_V1_STR}/companies",
             "webhooks": f"{settings.API_V1_STR}/webhooks",
