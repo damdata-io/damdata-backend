@@ -176,6 +176,76 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(bad_resp.status_code, 400)
 
+    async def test_07_trial_lifecycle_templates_and_unsubscribe_links(self):
+        """Verifies trial lifecycle emails render proper copy and 1-click unsubscribe links."""
+        with patch.object(email_service, "send_email", new_callable=AsyncMock) as mock_send:
+            mock_send.return_value = {"id": "msg_trial"}
+
+            # 1. 48h warning
+            await email_service.send_trial_warning_email(
+                email=self.test_email,
+                full_name=self.test_name,
+                days_left=2,
+            )
+            self.assertEqual(mock_send.call_count, 1)
+            warn_args = mock_send.call_args.kwargs
+            self.assertIn("kończy się za 48h", warn_args["subject"])
+            self.assertIn("/unsubscribe?token=", warn_args["html_content"])
+
+            # 2. Trial expired
+            await email_service.send_trial_expired_email(
+                email=self.test_email,
+                full_name=self.test_name,
+            )
+            self.assertEqual(mock_send.call_count, 2)
+            exp_args = mock_send.call_args.kwargs
+            self.assertIn("wygasł", exp_args["subject"])
+            self.assertIn("/unsubscribe?token=", exp_args["html_content"])
+
+            # 3. Weekly digest
+            await email_service.send_weekly_market_digest(
+                email=self.test_email,
+                companies_count=5210,
+                sample_leads=[{"name": "Nova Sp. z o.o.", "city": "Warszawa", "pkd_code": "62.01.Z"}],
+            )
+            self.assertEqual(mock_send.call_count, 3)
+            digest_args = mock_send.call_args.kwargs
+            self.assertIn("5,210", digest_args["subject"])
+            self.assertIn("Nova Sp. z o.o.", digest_args["html_content"])
+
+    def test_08_newsletter_subscribe_and_unsubscribe_endpoints(self):
+        """Verifies newsletter subscribe and 1-click unsubscribe API endpoints."""
+        mock_db = MagicMock()
+        mock_db.commit = AsyncMock()
+        mock_cursor = AsyncMock()
+        mock_db.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_cursor.fetchone.return_value = (uuid.uuid4(),)
+
+        app.dependency_overrides[get_db] = lambda: mock_db
+
+        with patch.object(email_service, "send_newsletter_welcome_email", new_callable=AsyncMock) as mock_nl_welcome:
+            mock_nl_welcome.return_value = {"id": "msg_nl"}
+
+            # 1. Subscribe to newsletter
+            sub_resp = self.client.post(
+                "/api/v1/newsletter/subscribe",
+                json={"email": "newsletter.fan@example.com", "source": "LANDING_PAGE"},
+            )
+            self.assertEqual(sub_resp.status_code, 201)
+            self.assertIn("zapisany", sub_resp.json()["message"])
+
+            # 2. 1-Click Unsubscribe via GET link with valid token
+            from api.security import generate_unsubscribe_token
+
+            unsub_token = generate_unsubscribe_token("newsletter.fan@example.com")
+            unsub_resp = self.client.get(f"/api/v1/newsletter/unsubscribe?token={unsub_token}")
+            self.assertEqual(unsub_resp.status_code, 200)
+            self.assertIn("wypisany", unsub_resp.json()["message"])
+
+            # 3. 1-Click Unsubscribe with invalid token
+            bad_unsub = self.client.get("/api/v1/newsletter/unsubscribe?token=fake_invalid_token")
+            self.assertEqual(bad_unsub.status_code, 400)
+
 
 if __name__ == "__main__":
     unittest.main()

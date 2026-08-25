@@ -149,3 +149,11 @@ def generate_refresh_token() -> tuple[str, str]:
     raw_token = f"dam_refresh_{secrets.token_urlsafe(36)}"
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     return raw_token, token_hash
+
+
+def generate_unsubscribe_token(email: str) -> str:
+    """Creates a cryptographic token for 1-click newsletter and marketing unsubscribe."""
+    return create_access_token(
+        data={"sub": email.lower().strip(), "type": "unsubscribe"},
+        expires_delta=datetime.timedelta(days=365 * 5),
+    )

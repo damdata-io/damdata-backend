@@ -68,6 +68,72 @@ def safe_run(task_name: str, task_fn):
             pass
 
 
+def run_trial_lifecycle_checks():
+    """Checks for expiring and expired trials and dispatches nurturing emails."""
+    db_host = os.getenv("DB_HOST", "127.0.0.1")
+    db_port = int(os.getenv("DB_PORT", "5432"))
+    db_name = os.getenv("DB_NAME", "damdata")
+    db_user = os.getenv("DB_USER", "postgres")
+    db_pass = os.getenv("DB_PASS", "")
+    conn_str = f"host={db_host} port={db_port} dbname={db_name} user={db_user} password={db_pass}"
+
+    try:
+        import asyncio
+
+        import psycopg
+
+        from clients.email_client import email_service
+
+        with psycopg.connect(conn_str) as conn, conn.cursor() as cur:
+            # 1. 48-hour Trial Warning
+            cur.execute(
+                """
+                SELECT id, email, full_name
+                FROM users
+                WHERE tier = 'TRIAL'
+                  AND marketing_opt_in = TRUE
+                  AND trial_ends_at IS NOT NULL
+                  AND trial_ends_at BETWEEN CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP + INTERVAL '48 hours'
+                  AND trial_warning_sent_at IS NULL;
+                """
+            )
+            warning_users = cur.fetchall()
+            for u in warning_users:
+                user_id, email, full_name = u
+                print(f"📧 [Lifecycle] Sending 48h Trial Warning to {email}...")
+                asyncio.run(email_service.send_trial_warning_email(email, full_name, days_left=2))
+                cur.execute(
+                    "UPDATE users SET trial_warning_sent_at = CURRENT_TIMESTAMP WHERE id = %s;",
+                    (user_id,),
+                )
+                conn.commit()
+
+            # 2. Trial Expired Notification
+            cur.execute(
+                """
+                SELECT id, email, full_name
+                FROM users
+                WHERE tier = 'TRIAL'
+                  AND marketing_opt_in = TRUE
+                  AND trial_ends_at IS NOT NULL
+                  AND trial_ends_at <= CURRENT_TIMESTAMP
+                  AND trial_expired_sent_at IS NULL;
+                """
+            )
+            expired_users = cur.fetchall()
+            for u in expired_users:
+                user_id, email, full_name = u
+                print(f"📧 [Lifecycle] Sending Trial Expired Notice to {email}...")
+                asyncio.run(email_service.send_trial_expired_email(email, full_name))
+                cur.execute(
+                    "UPDATE users SET trial_expired_sent_at = CURRENT_TIMESTAMP WHERE id = %s;",
+                    (user_id,),
+                )
+                conn.commit()
+    except Exception as err:
+        print(f"⚠️ [Lifecycle] Error processing trial lifecycle checks: {err}")
+
+
 def run_full_sync_cycle(
     krs_pipeline: KrsPipeline,
     ceidg_pipeline: CeidgPipeline,
@@ -89,6 +155,7 @@ def run_full_sync_cycle(
             )
             safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT))
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
+            safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
         else:
             safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=KRS_BATCH_LIMIT))
             safe_run(
@@ -98,6 +165,7 @@ def run_full_sync_cycle(
             safe_run(
                 "VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT, batch_size=30)
             )
+            safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
     except Exception:
         cycle_success = False
 

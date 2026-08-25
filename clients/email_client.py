@@ -23,7 +23,13 @@ class EmailClient:
         self.resend_url = "https://api.resend.com/emails"
 
     def _get_base_template(
-        self, title: str, preheader: str, body_html: str, cta_text: str | None = None, cta_url: str | None = None
+        self,
+        title: str,
+        preheader: str,
+        body_html: str,
+        cta_text: str | None = None,
+        cta_url: str | None = None,
+        unsubscribe_url: str | None = None,
     ) -> str:
         """Wraps email body in a modern, responsive HTML container matching DamData branding."""
         cta_button_html = ""
@@ -33,6 +39,15 @@ class EmailClient:
                 <a href="{cta_url}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #14b8a6 0%, #06b6d4 100%); color: #09090b; font-size: 14px; font-weight: 700; text-decoration: none; padding: 14px 32px; border-radius: 12px; box-shadow: 0 4px 14px rgba(20, 184, 166, 0.35);">
                     {html.escape(cta_text)}
                 </a>
+            </div>
+            """
+
+        unsubscribe_html = ""
+        if unsubscribe_url:
+            unsubscribe_html = f"""
+            <div style="margin-top: 10px; font-size: 10px; color: #475569;">
+                Otrzymujesz tę wiadomość, ponieważ zarejestrowałeś konto lub zapisałeś się na raporty DamData.<br>
+                Nie chcesz otrzymywać tych powiadomień? <a href="{unsubscribe_url}" target="_blank" style="color: #94a3b8; text-decoration: underline;">Wypisz się jednym kliknięciem</a>.
             </div>
             """
 
@@ -96,6 +111,7 @@ class EmailClient:
                             <div style="margin-top: 8px; font-size: 10px; color: #475569;">
                                 Ta wiadomość została wygenerowana automatycznie przez platformę DamData.
                             </div>
+                            {unsubscribe_html}
                         </td>
                     </tr>
                 </table>
@@ -411,6 +427,203 @@ class EmailClient:
         return await self.send_email(
             to=email,
             subject="🔑 Resetowanie hasła do Twojego konta DamData",
+            html_content=html_content,
+        )
+
+    def get_unsubscribe_url(self, email: str) -> str:
+        """Generates a secure 1-click unsubscribe URL for marketing and digest emails."""
+        from api.security import generate_unsubscribe_token
+
+        token = generate_unsubscribe_token(email)
+        frontend_url = self.settings.FRONTEND_URL.rstrip("/")
+        return f"{frontend_url}/unsubscribe?token={token}"
+
+    async def send_trial_warning_email(self, email: str, full_name: str, days_left: int = 2) -> dict[str, Any]:
+        """Sends a gentle 48h warning before Trial expiration with upgrade options."""
+        frontend_url = self.settings.FRONTEND_URL.rstrip("/")
+        name_clean = html.escape(full_name or "Partnerze")
+        unsub_url = self.get_unsubscribe_url(email)
+
+        body = f"""
+        <h2 style="font-size: 18px; font-weight: 700; color: #ffffff; margin-top: 0; margin-bottom: 12px;">
+            Twój darmowy Trial w DamData kończy się za {days_left} dni ⏳
+        </h2>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            Cześć <strong>{name_clean}</strong>! Mamy nadzieję, że zdążyłeś przetestować wyszukiwarkę firm i pobrać pierwsze leady.
+        </p>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            Przypominamy, że Twój 7-dniowy okres próbny dobiega końca. W tym czasie nasz system zindeksował ponad <strong>2 500+ nowych rejestracji w CEIDG i KRS</strong>.
+        </p>
+        <div style="background-color: #0b0f19; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; margin: 16px 0;">
+            <div style="font-weight: 700; color: #2dd4bf; margin-bottom: 6px;">Dlaczego warto przejść na plan płatny:</div>
+            <ul style="margin: 0; padding-left: 20px; color: #cbd5e1; font-size: 13px; line-height: 1.8;">
+                <li>Nieograniczone wyszukiwanie i nielimitowany podgląd danych,</li>
+                <li>Nawet do <strong>10 000 eksportów leadów / miesiąc</strong>,</li>
+                <li>Dostęp do deweloperskiego <strong>REST API i Webhooków w czasie rzeczywistym</strong>.</li>
+            </ul>
+        </div>
+        <p style="color: #94a3b8; font-size: 13px; line-height: 1.6;">
+            Wybierz plan dopasowany do potrzeb Twojego zespołu sprzedaży, aby nie stracić ciągłości strumienia leadów.
+        </p>
+        """
+
+        html_content = self._get_base_template(
+            title="Twój 7-Dniowy Trial DamData kończy się wkrótce",
+            preheader=f"Zostały {days_left} dni darmowego dostępu do bazy firm DamData.",
+            body_html=body,
+            cta_text="Wybierz Plan w Panelu",
+            cta_url=f"{frontend_url}/dashboard/billing",
+            unsubscribe_url=unsub_url,
+        )
+
+        return await self.send_email(
+            to=email,
+            subject="⏳ [Ważne] Twój 7-dniowy pakiet próbny w DamData kończy się za 48h",
+            html_content=html_content,
+        )
+
+    async def send_trial_expired_email(self, email: str, full_name: str) -> dict[str, Any]:
+        """Sends notification that Trial has ended and keys have been paused."""
+        frontend_url = self.settings.FRONTEND_URL.rstrip("/")
+        name_clean = html.escape(full_name or "Partnerze")
+        unsub_url = self.get_unsubscribe_url(email)
+
+        body = f"""
+        <h2 style="font-size: 18px; font-weight: 700; color: #ffffff; margin-top: 0; margin-bottom: 12px;">
+            Twój pakiet próbny w DamData wygasł 🔒
+        </h2>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            Cześć <strong>{name_clean}</strong>! Twój 7-dniowy okres darmowego dostępu dobiegł końca.
+        </p>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            Twój klucz API oraz darmowe limity eksportu zostały tymczasowo wstrzymane. Twoje konto i zapisane filtry pozostają bezpieczne w systemie.
+        </p>
+        <div style="background-color: #0b0f19; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; margin: 16px 0; text-align: center;">
+            <div style="font-size: 14px; font-weight: 700; color: #ffffff; margin-bottom: 4px;">Aktywuj pakiet BASIC (99 zł) lub PRO (299 zł)</div>
+            <div style="font-size: 12px; color: #94a3b8;">Natychmiastowe odblokowanie dostępu do całej bazy 49 500+ podmiotów.</div>
+        </div>
+        """
+
+        html_content = self._get_base_template(
+            title="Twój Trial DamData wygasł",
+            preheader="Twój dostęp próbny wygasł. Wybierz plan, aby odblokować bazę firm.",
+            body_html=body,
+            cta_text="Aktywuj Subskrypcję",
+            cta_url=f"{frontend_url}/dashboard/billing",
+            unsubscribe_url=unsub_url,
+        )
+
+        return await self.send_email(
+            to=email,
+            subject="🔒 Twój Trial w DamData wygasł – Odblokuj pełny dostęp do bazy firm",
+            html_content=html_content,
+        )
+
+    async def send_newsletter_welcome_email(self, email: str) -> dict[str, Any]:
+        """Sends welcome email for new newsletter subscribers."""
+        frontend_url = self.settings.FRONTEND_URL.rstrip("/")
+        unsub_url = self.get_unsubscribe_url(email)
+
+        body = """
+        <h2 style="font-size: 18px; font-weight: 700; color: #ffffff; margin-top: 0; margin-bottom: 12px;">
+            Witaj w Cotygodniowym Raporcie Rynku Firm CEE! 📊
+        </h2>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            Dziękujemy za zapisanie się do darmowego biuletynu <strong>DamData</strong>.
+        </p>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            W każdy poniedziałek o godzinie 8:00 rano otrzymasz na ten adres e-mail zwięzłe podsumowanie:
+        </p>
+        <div style="background-color: #0b0f19; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; margin: 16px 0;">
+            <ul style="margin: 0; padding-left: 20px; color: #cbd5e1; font-size: 13px; line-height: 1.8;">
+                <li>Liczbę nowych firm zarejestrowanych w Polsce (CEIDG + KRS) w minionym tygodniu,</li>
+                <li>Podział na najszybciej rosnące branże (IT, E-commerce, Budownictwo, Usługi),</li>
+                <li>Darmową próbkę 10 zweryfikowanych leadów z Białej Listy VAT.</li>
+            </ul>
+        </div>
+        """
+
+        html_content = self._get_base_template(
+            title="Witaj w biuletynie DamData",
+            preheader="Będziesz otrzymywać darmowy poniedziałkowy raport nowych firm CEE.",
+            body_html=body,
+            cta_text="Przejdź do Wyszukiwarki Firm",
+            cta_url=f"{frontend_url}/dashboard",
+            unsubscribe_url=unsub_url,
+        )
+
+        return await self.send_email(
+            to=email,
+            subject="📊 Witaj w cotygodniowym Raporcie Nowych Firm CEE (DamData)",
+            html_content=html_content,
+        )
+
+    async def send_weekly_market_digest(
+        self,
+        email: str,
+        companies_count: int = 4850,
+        sample_leads: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        """Sends weekly Monday market summary to active subscribers."""
+        frontend_url = self.settings.FRONTEND_URL.rstrip("/")
+        unsub_url = self.get_unsubscribe_url(email)
+
+        leads_html = ""
+        if sample_leads:
+            rows = ""
+            for lead in sample_leads[:5]:
+                name = html.escape(str(lead.get("name", "Firma B2B"))[:45])
+                city = html.escape(str(lead.get("city", "Polska")))
+                pkd = html.escape(str(lead.get("pkd_code", "Działalność gospodarcza")))
+                rows += f"""
+                <tr style="border-bottom: 1px solid #1e293b;">
+                    <td style="padding: 10px 8px; font-weight: 600; color: #ffffff; font-size: 12px;">{name}</td>
+                    <td style="padding: 10px 8px; color: #94a3b8; font-size: 12px;">{city}</td>
+                    <td style="padding: 10px 8px; color: #2dd4bf; font-size: 11px; font-family: monospace;">{pkd}</td>
+                </tr>
+                """
+            leads_html = f"""
+            <div style="margin: 20px 0; background-color: #0b0f19; border: 1px solid #1e293b; border-radius: 12px; overflow: hidden;">
+                <div style="padding: 12px 16px; background-color: #131b2e; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase;">
+                    Przykładowa próbka leadów z ostatniego tygodnia:
+                </div>
+                <table width="100%" cellspacing="0" cellpadding="0" border="0" style="padding: 8px;">
+                    {rows}
+                </table>
+            </div>
+            """
+
+        body = f"""
+        <h2 style="font-size: 18px; font-weight: 700; color: #ffffff; margin-top: 0; margin-bottom: 12px;">
+            Poniedziałkowy Raport Rynku CEE 📈
+        </h2>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            W ubiegłym tygodniu silnik <strong>DamData</strong> zindeksował łącznie:
+        </p>
+        <div style="display: inline-block; background-color: #0f2e2b; border: 1px solid #14b8a6; color: #2dd4bf; font-size: 20px; font-weight: 800; padding: 8px 18px; border-radius: 10px; margin-bottom: 16px;">
+            +{companies_count:,} nowych firm
+        </div>
+        <p style="margin-bottom: 16px; line-height: 1.6;">
+            Wszystkie podmioty zostały zweryfikowane pod kątem statusu rejestracji w CEIDG i KRS oraz rachunków bankowych na Białej Liście VAT.
+        </p>
+        {leads_html}
+        <p style="color: #94a3b8; font-size: 13px; line-height: 1.6;">
+            Chcesz pobrać pełną listę z numerami NIP, REGON, adresami i telefonami do arkusza Excel/CSV lub podpiąć Webhook do swojego CRM?
+        </p>
+        """
+
+        html_content = self._get_base_template(
+            title=f"Raport Nowych Firm: +{companies_count} w minionym tygodniu",
+            preheader=f"Podsumowanie rejestracji CEIDG/KRS: +{companies_count} nowych podmiotów.",
+            body_html=body,
+            cta_text="Przejdź do Bazy Leadów",
+            cta_url=f"{frontend_url}/dashboard",
+            unsubscribe_url=unsub_url,
+        )
+
+        return await self.send_email(
+            to=email,
+            subject=f"📈 Raport Rynku: +{companies_count:,} nowych firm w minionym tygodniu! (DamData)",
             html_content=html_content,
         )
 
