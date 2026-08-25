@@ -6,6 +6,7 @@ import hashlib
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
+from psycopg import sql
 
 from api.database import get_db
 from api.dependencies import get_current_user, verify_api_key
@@ -16,6 +17,7 @@ from api.schemas.auth import (
     RefreshTokenRequest,
     ResetPasswordRequest,
     TokenResponse,
+    UpdateUserProfileRequest,
     UserLoginRequest,
     UserProfileResponse,
     UserRegisterRequest,
@@ -173,7 +175,7 @@ async def login_user(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT id, email, password_hash, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active
+            SELECT id, email, password_hash, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE)
             FROM users
             WHERE email = %(email)s;
             """,
@@ -187,9 +189,20 @@ async def login_user(
                 detail="Invalid email or password.",
             )
 
-        user_id, email, pwd_hash, full_name, company_name, tier, trial_ends, exports_count, created_at, is_active = (
-            user_row
-        )
+        (
+            user_id,
+            email,
+            pwd_hash,
+            full_name,
+            company_name,
+            tier,
+            trial_ends,
+            exports_count,
+            created_at,
+            is_active,
+            is_admin,
+            marketing_opt_in,
+        ) = user_row
 
         if not is_active:
             raise HTTPException(
@@ -229,6 +242,8 @@ async def login_user(
         tier=tier,
         trial_ends_at=trial_ends,
         exports_count=exports_count,
+        is_admin=bool(is_admin),
+        marketing_opt_in=bool(marketing_opt_in),
         created_at=created_at,
     )
 
@@ -259,7 +274,7 @@ async def refresh_access_token(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT r.id, r.user_id, r.expires_at, u.email, u.full_name, u.company_name, u.tier, u.trial_ends_at, u.exports_count, u.created_at, u.is_active
+            SELECT r.id, r.user_id, r.expires_at, u.email, u.full_name, u.company_name, u.tier, u.trial_ends_at, u.exports_count, u.created_at, u.is_active, COALESCE(u.is_admin, FALSE), COALESCE(u.marketing_opt_in, TRUE)
             FROM refresh_tokens r
             JOIN users u ON u.id = r.user_id
             WHERE r.token_hash = %(token_hash)s;
@@ -286,6 +301,8 @@ async def refresh_access_token(
             exports_count,
             created_at,
             is_active,
+            is_admin,
+            marketing_opt_in,
         ) = row
 
         if not is_active:
@@ -331,6 +348,8 @@ async def refresh_access_token(
         tier=tier,
         trial_ends_at=trial_ends,
         exports_count=exports_count,
+        is_admin=bool(is_admin),
+        marketing_opt_in=bool(marketing_opt_in),
         created_at=created_at,
     )
 
@@ -340,6 +359,96 @@ async def refresh_access_token(
         token_type="bearer",
         expires_in=900,
         user=user_profile,
+    )
+
+
+# ------------------------------------------------------------------------------
+# 4. User Profile Query & Update
+# ------------------------------------------------------------------------------
+@router.get(
+    "/profile",
+    response_model=UserProfileResponse,
+    summary="Get Current User Profile",
+)
+async def get_user_profile(
+    current_user: UserProfileResponse = Depends(get_current_user),
+) -> UserProfileResponse:
+    """Returns the authenticated user profile and notification preferences."""
+    return current_user
+
+
+@router.patch(
+    "/profile",
+    response_model=UserProfileResponse,
+    summary="Update User Profile and Marketing Preferences",
+    description="Updates user display name, company name, and newsletter marketing preferences.",
+)
+async def update_user_profile(
+    payload: UpdateUserProfileRequest,
+    current_user: UserProfileResponse = Depends(get_current_user),
+    db=Depends(get_db),
+) -> UserProfileResponse:
+    """Updates user information and syncs newsletter subscription state."""
+    async with db.cursor() as cur:
+        updates = []
+        params = {"id": current_user.id}
+
+        if payload.full_name is not None:
+            updates.append("full_name = %(full_name)s")
+            params["full_name"] = payload.full_name.strip()
+
+        if payload.company_name is not None:
+            updates.append("company_name = %(company_name)s")
+            params["company_name"] = payload.company_name.strip() or None
+
+        if payload.marketing_opt_in is not None:
+            updates.append("marketing_opt_in = %(marketing_opt_in)s")
+            params["marketing_opt_in"] = payload.marketing_opt_in
+            if not payload.marketing_opt_in:
+                updates.append("unsubscribed_at = CURRENT_TIMESTAMP")
+                await cur.execute(
+                    "UPDATE newsletter_subscribers SET is_active = FALSE, unsubscribed_at = CURRENT_TIMESTAMP WHERE email = %(email)s;",
+                    {"email": current_user.email},
+                )
+            else:
+                updates.append("unsubscribed_at = NULL")
+                await cur.execute(
+                    """
+                    INSERT INTO newsletter_subscribers (email, source, is_active, unsubscribed_at)
+                    VALUES (%(email)s, 'SETTINGS', TRUE, NULL)
+                    ON CONFLICT (email) DO UPDATE SET is_active = TRUE, unsubscribed_at = NULL, updated_at = CURRENT_TIMESTAMP;
+                    """,
+                    {"email": current_user.email},
+                )
+
+        if updates:
+            set_clauses = [sql.SQL(u) for u in updates]
+            query = sql.SQL("UPDATE users SET {fields}, updated_at = CURRENT_TIMESTAMP WHERE id = %(id)s").format(
+                fields=sql.SQL(", ").join(set_clauses)
+            )
+            await cur.execute(query, params)
+            await db.commit()
+
+        await cur.execute(
+            """
+            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE)
+            FROM users WHERE id = %(id)s;
+            """,
+            {"id": current_user.id},
+        )
+        row = await cur.fetchone()
+
+    return UserProfileResponse(
+        id=str(row[0]),
+        email=row[1],
+        full_name=row[2],
+        company_name=row[3],
+        tier=row[4],
+        trial_ends_at=row[5],
+        exports_count=row[6],
+        created_at=row[7],
+        is_admin=bool(row[8]),
+        marketing_opt_in=bool(row[9]),
     )
 
 

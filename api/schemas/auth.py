@@ -123,7 +123,14 @@ class UserProfileResponse(BaseModel):
     trial_ends_at: datetime | None = None
     exports_count: int = 0
     is_admin: bool = False
+    marketing_opt_in: bool = True
     created_at: datetime
+
+
+class UpdateUserProfileRequest(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=100)
+    company_name: str | None = Field(default=None, max_length=150)
+    marketing_opt_in: bool | None = Field(default=None)
 
 
 class TokenResponse(BaseModel):
