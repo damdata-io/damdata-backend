@@ -19,9 +19,11 @@ from pipelines.vat_enricher import VatEnricher
 load_dotenv()
 
 # Configuration from environment variables
-CEIDG_INTERVAL_HOURS = int(os.getenv("CEIDG_INTERVAL_HOURS", "6"))
-KRS_INTERVAL_HOURS = int(os.getenv("KRS_INTERVAL_HOURS", "2"))
-VAT_INTERVAL_HOURS = int(os.getenv("VAT_INTERVAL_HOURS", "12"))
+SYNC_INTERVAL_MINUTES = int(os.getenv("SYNC_INTERVAL_MINUTES", "15"))
+CEIDG_PAGE_SIZE = int(os.getenv("CEIDG_PAGE_SIZE", "25"))
+CEIDG_MAX_PAGES = int(os.getenv("CEIDG_MAX_PAGES", "4"))
+KRS_BATCH_LIMIT = int(os.getenv("KRS_BATCH_LIMIT", "100"))
+VAT_BATCH_LIMIT = int(os.getenv("VAT_BATCH_LIMIT", "60"))
 RUN_ON_STARTUP = os.getenv("RUN_ON_STARTUP", "true").lower() in ("true", "1", "yes")
 SENTRY_CRON_SLUG = os.getenv("SENTRY_CRON_SLUG", "damdata-scheduler")
 
@@ -32,9 +34,9 @@ def capture_cron_checkin(monitor_slug: str, status: str, check_in_id: str | None
         from sentry_sdk.crons import capture_checkin
 
         monitor_config = {
-            "schedule": {"type": "interval", "value": KRS_INTERVAL_HOURS, "unit": "hour"},
-            "checkin_margin": 45,
-            "max_runtime": 30,
+            "schedule": {"type": "interval", "value": SYNC_INTERVAL_MINUTES, "unit": "minute"},
+            "checkin_margin": 10,
+            "max_runtime": 10,
             "failure_issue_threshold": 2,
             "recovery_threshold": 1,
         }
@@ -80,14 +82,22 @@ def run_full_sync_cycle(
     cycle_success = True
     try:
         if is_initial:
-            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=100))
-            safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync(page_size=25, max_pages=4))
-            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=50))
+            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=KRS_BATCH_LIMIT))
+            safe_run(
+                "CEIDG Incremental Sync",
+                lambda: ceidg_pipeline.run_sync(page_size=CEIDG_PAGE_SIZE, max_pages=CEIDG_MAX_PAGES),
+            )
+            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT))
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
         else:
-            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=100))
-            safe_run("CEIDG Incremental Sync", lambda: ceidg_pipeline.run_sync(page_size=25, max_pages=10))
-            safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=200, batch_size=30))
+            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=KRS_BATCH_LIMIT))
+            safe_run(
+                "CEIDG Incremental Sync",
+                lambda: ceidg_pipeline.run_sync(page_size=CEIDG_PAGE_SIZE, max_pages=CEIDG_MAX_PAGES),
+            )
+            safe_run(
+                "VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT, batch_size=30)
+            )
     except Exception:
         cycle_success = False
 
@@ -100,7 +110,7 @@ def run_full_sync_cycle(
 
 def main():
     print("🚀 === DAMDATA AUTOMATED PIPELINE SCHEDULER STARTED ===")
-    print(f"⚙️ Intervals: CEIDG={CEIDG_INTERVAL_HOURS}h | KRS={KRS_INTERVAL_HOURS}h | VAT={VAT_INTERVAL_HOURS}h")
+    print(f"⚙️ Cadence: Primary Sync Every {SYNC_INTERVAL_MINUTES} minutes (CEIDG + KRS Biuletyn + VAT)")
     print(f"⚙️ Sentry Crons Monitor: {SENTRY_CRON_SLUG}")
     print(f"⚙️ Run on startup: {RUN_ON_STARTUP}")
 
@@ -121,13 +131,13 @@ def main():
         last_cycle_run = now
         last_audit_run = now
 
-    print("\n⏳ Entering scheduled polling loop (checking every 60 seconds)...")
+    print(f"\n⏳ Entering scheduled polling loop (syncing every {SYNC_INTERVAL_MINUTES} minutes)...")
 
     while True:
         now = datetime.now()
 
-        # 1. Main Sync Cycle Check (Primary Interval Trigger)
-        if now - last_cycle_run >= timedelta(hours=KRS_INTERVAL_HOURS):
+        # 1. Main Sync Cycle Check (Every SYNC_INTERVAL_MINUTES)
+        if now - last_cycle_run >= timedelta(minutes=SYNC_INTERVAL_MINUTES):
             run_full_sync_cycle(krs_pipeline, ceidg_pipeline, vat_enricher, integrity_mgr, is_initial=False)
             last_cycle_run = datetime.now()
 
