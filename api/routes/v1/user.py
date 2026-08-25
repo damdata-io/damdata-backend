@@ -43,9 +43,26 @@ async def get_dashboard_stats(
         await cur.execute("SELECT COUNT(*) FROM companies WHERE status = 'ACTIVE';")
         total_companies = (await cur.fetchone())[0]
 
-        # New companies registered today
-        await cur.execute("SELECT COUNT(*) FROM companies WHERE registration_date = CURRENT_DATE;")
+        # New companies registered today, last 24h, or latest ingestion batch
+        await cur.execute(
+            """
+            SELECT COUNT(*) FROM companies
+            WHERE registration_date >= CURRENT_DATE
+               OR created_at >= NOW() - INTERVAL '24 hours';
+            """
+        )
         today_companies = (await cur.fetchone())[0]
+
+        # If 0 (e.g. over weekends or early morning before registry sync), show latest active batch
+        if today_companies == 0:
+            await cur.execute(
+                """
+                SELECT COUNT(*) FROM companies
+                WHERE registration_date = (SELECT MAX(registration_date) FROM companies);
+                """
+            )
+            latest_row = await cur.fetchone()
+            today_companies = latest_row[0] if latest_row and latest_row[0] else 0
 
         # Count API requests for user's keys this month
         await cur.execute(
