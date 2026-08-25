@@ -66,8 +66,8 @@ async def register_user(
 
         await cur.execute(
             """
-            INSERT INTO users (email, password_hash, full_name, company_name, tier, trial_ends_at)
-            VALUES (%(email)s, %(password_hash)s, %(full_name)s, %(company_name)s, 'TRIAL', %(trial_ends_at)s)
+            INSERT INTO users (email, password_hash, full_name, company_name, tier, trial_ends_at, marketing_opt_in)
+            VALUES (%(email)s, %(password_hash)s, %(full_name)s, %(company_name)s, 'TRIAL', %(trial_ends_at)s, %(marketing_opt_in)s)
             RETURNING id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at;
             """,
             {
@@ -76,10 +76,22 @@ async def register_user(
                 "full_name": payload.full_name.strip(),
                 "company_name": payload.company_name.strip() if payload.company_name else None,
                 "trial_ends_at": trial_expiry,
+                "marketing_opt_in": payload.marketing_opt_in,
             },
         )
         user_row = await cur.fetchone()
         user_id = user_row[0]
+
+        if payload.marketing_opt_in:
+            await cur.execute(
+                """
+                INSERT INTO newsletter_subscribers (email, source, is_active, unsubscribed_at)
+                VALUES (%(email)s, 'REGISTRATION', TRUE, NULL)
+                ON CONFLICT (email) DO UPDATE
+                SET is_active = TRUE, unsubscribed_at = NULL, updated_at = CURRENT_TIMESTAMP;
+                """,
+                {"email": email_clean},
+            )
 
         # 3. Automatically generate primary API key
         raw_api_key, prefix, key_hash = generate_api_key("dam_live")

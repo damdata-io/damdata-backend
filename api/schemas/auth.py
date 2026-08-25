@@ -93,6 +93,7 @@ class UserRegisterRequest(BaseModel):
     password: str = Field(..., min_length=8, description="Password (minimum 8 characters)")
     full_name: str = Field(..., min_length=2, description="User full name")
     company_name: str | None = Field(default=None, description="Company name")
+    marketing_opt_in: bool = Field(default=True, description="Opt-in to weekly market digest and product updates")
 
 
 class UserLoginRequest(BaseModel):
