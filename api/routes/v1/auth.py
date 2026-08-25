@@ -5,14 +5,16 @@ Authentication Endpoints: Registration, Login, JWT Token Refresh, Logout, and Pr
 import hashlib
 from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 
 from api.database import get_db
 from api.dependencies import get_current_user, verify_api_key
 from api.schemas.auth import (
     ApiKeyInfoResponse,
     ApiKeyRecord,
+    ForgotPasswordRequest,
     RefreshTokenRequest,
+    ResetPasswordRequest,
     TokenResponse,
     UserLoginRequest,
     UserProfileResponse,
@@ -20,11 +22,13 @@ from api.schemas.auth import (
 )
 from api.security import (
     create_access_token,
+    decode_access_token,
     generate_api_key,
     generate_refresh_token,
     hash_password,
     verify_password,
 )
+from clients.email_client import email_service
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -41,6 +45,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 )
 async def register_user(
     payload: UserRegisterRequest,
+    background_tasks: BackgroundTasks,
     db=Depends(get_db),
 ) -> TokenResponse:
     email_clean = payload.email.strip().lower()
@@ -118,6 +123,14 @@ async def register_user(
         trial_ends_at=user_row[5],
         exports_count=user_row[6],
         created_at=user_row[7],
+    )
+
+    # Dispatch welcome onboarding email asynchronously in background
+    background_tasks.add_task(
+        email_service.send_welcome_email,
+        email=email_clean,
+        full_name=payload.full_name.strip(),
+        api_key=raw_api_key,
     )
 
     return TokenResponse(
@@ -378,3 +391,77 @@ async def get_current_key_info(current_key: ApiKeyRecord = Depends(verify_api_ke
 )
 async def get_my_profile(current_user: UserProfileResponse = Depends(get_current_user)) -> UserProfileResponse:
     return current_user
+
+
+# ------------------------------------------------------------------------------
+# 7. Password Reset Flow (Forgot Password & Reset Token Verification)
+# ------------------------------------------------------------------------------
+@router.post(
+    "/forgot-password",
+    summary="Request Password Reset Link",
+    description="Generates a secure password reset token and dispatches reset instructions to the user email.",
+)
+async def forgot_password(
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db=Depends(get_db),
+):
+    email_clean = payload.email.strip().lower()
+
+    async with db.cursor() as cur:
+        await cur.execute("SELECT id FROM users WHERE email = %(email)s AND is_active = TRUE;", {"email": email_clean})
+        row = await cur.fetchone()
+
+    if row:
+        user_id = row[0]
+        reset_token = create_access_token(
+            data={"sub": str(user_id), "type": "pwd_reset", "email": email_clean},
+            expires_delta=timedelta(hours=1),
+        )
+        background_tasks.add_task(
+            email_service.send_password_reset_email,
+            email=email_clean,
+            reset_token=reset_token,
+        )
+
+    return {"message": "If an account with that email exists, password reset instructions have been sent."}
+
+
+@router.post(
+    "/reset-password",
+    summary="Execute Password Reset",
+    description="Verifies the password reset token and updates the account password.",
+)
+async def reset_password(
+    payload: ResetPasswordRequest,
+    db=Depends(get_db),
+):
+    token_data = decode_access_token(payload.token)
+    if not token_data or token_data.get("type") != "pwd_reset" or not token_data.get("sub"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired password reset link. Please request a new link.",
+        )
+
+    user_id = token_data["sub"]
+    new_hash = hash_password(payload.new_password)
+
+    async with db.cursor() as cur:
+        await cur.execute(
+            """
+            UPDATE users
+            SET password_hash = %(hash)s, updated_at = NOW()
+            WHERE id = %(id)s AND is_active = TRUE
+            RETURNING id;
+            """,
+            {"hash": new_hash, "id": user_id},
+        )
+        updated = await cur.fetchone()
+        if not updated:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User account not found or inactive.",
+            )
+        await db.commit()
+
+    return {"message": "Your password has been successfully reset. You can now log in with your new credentials."}

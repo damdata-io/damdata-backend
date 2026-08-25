@@ -1,0 +1,181 @@
+"""
+Unit and Integration Tests for Transactional Email Service and Password Reset Flows.
+"""
+
+import unittest
+import uuid
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from fastapi.testclient import TestClient
+
+from api.database import get_db
+from api.main import app
+from api.security import create_access_token
+from clients.email_client import EmailClient, email_service
+
+
+class TestEmailService(unittest.IsolatedAsyncioTestCase):
+    """Tests email templating, Resend API integration, and password reset."""
+
+    def setUp(self):
+        self.client = TestClient(app, raise_server_exceptions=False)
+        self.email_client = EmailClient()
+        self.test_email = "jan.kowalski@example.com"
+        self.test_name = "Jan Kowalski"
+
+    def tearDown(self):
+        app.dependency_overrides.clear()
+
+    async def test_01_send_email_dev_mock_mode(self):
+        """Verifies that in dev mode (no RESEND_API_KEY), send_email gracefully returns mock status."""
+        with patch.object(self.email_client.settings, "RESEND_API_KEY", None):
+            res = await self.email_client.send_email(
+                to=self.test_email,
+                subject="Test Dev Email",
+                html_content="<p>Hello World</p>",
+            )
+            self.assertEqual(res["status"], "mock_delivered")
+            self.assertIn(self.test_email, res["recipients"])
+
+    @patch("httpx.AsyncClient.post")
+    async def test_02_send_email_live_resend_mock(self, mock_post):
+        """Verifies that with RESEND_API_KEY, send_email sends POST to Resend API with Bearer token."""
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {"id": "re_msg_123456789", "from": "contact@damdata.io"}
+        mock_post.return_value = mock_resp
+
+        with patch.object(self.email_client.settings, "RESEND_API_KEY", "re_test_key_abc"):
+            res = await self.email_client.send_email(
+                to=self.test_email,
+                subject="Test Live Email",
+                html_content="<p>Live Content</p>",
+            )
+            self.assertEqual(res["id"], "re_msg_123456789")
+            mock_post.assert_called_once()
+            call_kwargs = mock_post.call_args.kwargs
+            self.assertEqual(call_kwargs["headers"]["Authorization"], "Bearer re_test_key_abc")
+            self.assertEqual(call_kwargs["json"]["to"], [self.test_email])
+            self.assertEqual(call_kwargs["json"]["subject"], "Test Live Email")
+
+    async def test_03_send_welcome_email_template(self):
+        """Verifies welcome email renders recipient name, trial benefits, and API key."""
+        with patch.object(email_service, "send_email", new_callable=AsyncMock) as mock_send:
+            mock_send.return_value = {"id": "msg_welcome"}
+
+            await email_service.send_welcome_email(
+                email=self.test_email,
+                full_name=self.test_name,
+                api_key="dam_live_secretkey123",
+            )
+
+            mock_send.assert_called_once()
+            kwargs = mock_send.call_args.kwargs
+            self.assertEqual(kwargs["to"], self.test_email)
+            self.assertIn("Witaj w DamData", kwargs["subject"])
+            self.assertIn("Jan Kowalski", kwargs["html_content"])
+            self.assertIn("dam_live_secretkey123", kwargs["html_content"])
+            self.assertIn("7-dniowy darmowy pakiet TRIAL", kwargs["html_content"])
+
+    async def test_04_send_ticket_confirmation_and_admin_alert(self):
+        """Verifies ticket confirmation to customer and admin notification with AI reply."""
+        with patch.object(email_service, "send_email", new_callable=AsyncMock) as mock_send:
+            mock_send.return_value = {"id": "msg_ticket"}
+
+            # Customer confirmation
+            await email_service.send_ticket_confirmation(
+                email=self.test_email,
+                ticket_number=105,
+                subject="Pytanie o fakturę VAT",
+                message="Dzień dobry, czy wystawiacie faktury VAT z UE?",
+            )
+            self.assertEqual(mock_send.call_count, 1)
+            cust_kwargs = mock_send.call_args.kwargs
+            self.assertEqual(cust_kwargs["to"], self.test_email)
+            self.assertIn("#105", cust_kwargs["subject"])
+            self.assertIn("Pytanie o fakturę VAT", cust_kwargs["html_content"])
+
+            # Admin alert
+            await email_service.send_admin_new_ticket_alert(
+                ticket_number=105,
+                customer_email=self.test_email,
+                customer_name=self.test_name,
+                subject="Pytanie o fakturę VAT",
+                message="Dzień dobry, czy wystawiacie faktury VAT z UE?",
+                ai_suggested_reply="Tak, wystawiamy faktury VAT UE dla wszystkich aktywnych płatników.",
+            )
+            self.assertEqual(mock_send.call_count, 2)
+            admin_kwargs = mock_send.call_args.kwargs
+            self.assertIn("#105", admin_kwargs["subject"])
+            self.assertIn("Sugerowana odpowiedź Asystenta AI", admin_kwargs["html_content"])
+
+    async def test_05_send_staff_reply_and_password_reset(self):
+        """Verifies staff resolution email and password reset template."""
+        with patch.object(email_service, "send_email", new_callable=AsyncMock) as mock_send:
+            mock_send.return_value = {"id": "msg_reply"}
+
+            # Staff reply
+            await email_service.send_ticket_reply_to_customer(
+                email=self.test_email,
+                ticket_number=105,
+                subject="Pytanie o fakturę VAT",
+                staff_reply="Fakturę pobierzesz w zakładce Billing!",
+            )
+            mock_send.assert_called_once()
+            reply_kwargs = mock_send.call_args.kwargs
+            self.assertIn("Fakturę pobierzesz w zakładce Billing!", reply_kwargs["html_content"])
+
+            # Password reset
+            await email_service.send_password_reset_email(
+                email=self.test_email,
+                reset_token="jwt_secure_reset_token_xyz",
+            )
+            self.assertEqual(mock_send.call_count, 2)
+            reset_kwargs = mock_send.call_args.kwargs
+            self.assertIn("reset-password?token=jwt_secure_reset_token_xyz", reset_kwargs["html_content"])
+
+    def test_06_auth_forgot_and_reset_password_endpoints(self):
+        """Verifies forgot-password and reset-password HTTP endpoints."""
+        mock_db = MagicMock()
+        mock_db.commit = AsyncMock()
+        mock_cursor = AsyncMock()
+        mock_db.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        user_uuid = uuid.uuid4()
+        # Mock user exists for forgot-password
+        mock_cursor.fetchone.return_value = (user_uuid,)
+
+        app.dependency_overrides[get_db] = lambda: mock_db
+
+        with patch.object(email_service, "send_password_reset_email", new_callable=AsyncMock) as mock_reset_email:
+            mock_reset_email.return_value = {"id": "msg_reset"}
+
+            # 1. Request forgot-password
+            resp = self.client.post(
+                "/api/v1/auth/forgot-password",
+                json={"email": "jan.kowalski@example.com"},
+            )
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn("message", resp.json())
+
+            # 2. Reset password with valid token
+            valid_token = create_access_token({"sub": str(user_uuid), "type": "pwd_reset"})
+            mock_cursor.fetchone.return_value = (user_uuid,)  # Update succeeded
+
+            reset_resp = self.client.post(
+                "/api/v1/auth/reset-password",
+                json={"token": valid_token, "new_password": "NewSecurePassword123!"},
+            )
+            self.assertEqual(reset_resp.status_code, 200)
+            self.assertIn("successfully reset", reset_resp.json()["message"])
+
+            # 3. Reset password with invalid token
+            bad_resp = self.client.post(
+                "/api/v1/auth/reset-password",
+                json={"token": "invalid_corrupted_token", "new_password": "NewSecurePassword123!"},
+            )
+            self.assertEqual(bad_resp.status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -104,6 +104,15 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str = Field(..., description="Long-lived refresh token")
 
 
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(..., description="User email address")
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(..., description="Password reset token")
+    new_password: str = Field(..., min_length=8, description="New password (minimum 8 characters)")
+
+
 class UserProfileResponse(BaseModel):
     id: str
     email: str

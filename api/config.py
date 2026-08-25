@@ -70,6 +70,12 @@ class Settings(BaseSettings):
     OPENAI_API_KEY: str | None = None
     SUPPORT_EMAIL_RECIPIENT: str = "support@damdata.io"
 
+    # Transactional Email Settings (Resend / SMTP)
+    RESEND_API_KEY: str | None = None
+    EMAIL_FROM: str = "DamData <contact@damdata.io>"
+    ADMIN_NOTIFICATION_EMAIL: str = "contact@damdata.io"
+    EMAIL_ENABLED: bool = True
+
     @property
     def database_conn_str(self) -> str:
         """Constructs psycopg connection string."""

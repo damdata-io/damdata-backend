@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from fastapi import status as http_status
 from psycopg import AsyncConnection, sql
 
@@ -23,6 +23,7 @@ from api.schemas.support import (
     TicketUpdateRequest,
 )
 from api.services.ai_service import ai_support_service
+from clients.email_client import email_service
 
 router = APIRouter(prefix="/support", tags=["Support & AI Copilot"])
 
@@ -82,6 +83,7 @@ async def ai_support_chat(
 )
 async def create_support_ticket(
     payload: TicketCreateRequest,
+    background_tasks: BackgroundTasks,
     current_user: UserProfileResponse | None = Depends(get_optional_current_user),
     db: AsyncConnection = Depends(get_db),
 ) -> TicketResponse:
@@ -121,6 +123,24 @@ async def create_support_ticket(
         )
         row = await cur.fetchone()
         await db.commit()
+
+    # Schedule confirmation email to customer and notification alert to staff in background
+    background_tasks.add_task(
+        email_service.send_ticket_confirmation,
+        email=email,
+        ticket_number=row[1],
+        subject=payload.subject.strip(),
+        message=payload.message.strip(),
+    )
+    background_tasks.add_task(
+        email_service.send_admin_new_ticket_alert,
+        ticket_number=row[1],
+        customer_email=email,
+        customer_name=full_name,
+        subject=payload.subject.strip(),
+        message=payload.message.strip(),
+        ai_suggested_reply=ai_suggested_reply,
+    )
 
     return TicketResponse(
         id=row[0],
@@ -321,6 +341,7 @@ async def get_support_ticket(
 async def update_support_ticket(
     ticket_id: UUID,
     payload: TicketUpdateRequest,
+    background_tasks: BackgroundTasks,
     current_admin: UserProfileResponse = Depends(require_admin),
     db: AsyncConnection = Depends(get_db),
 ) -> TicketResponse:
@@ -379,6 +400,16 @@ async def update_support_ticket(
         )
         updated_row = await cur.fetchone()
         await db.commit()
+
+    # Dispatch staff response email to customer if a new reply was provided
+    if payload.staff_reply and payload.staff_reply.strip() and payload.staff_reply.strip() != (existing[13] or ""):
+        background_tasks.add_task(
+            email_service.send_ticket_reply_to_customer,
+            email=existing[3],
+            ticket_number=existing[1],
+            subject=existing[5],
+            staff_reply=payload.staff_reply.strip(),
+        )
 
     return TicketResponse(
         id=updated_row[0],
