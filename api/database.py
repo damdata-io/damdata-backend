@@ -88,3 +88,74 @@ async def check_db_health() -> tuple[bool, float, str | None]:
     except Exception as e:
         latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
         return False, latency_ms, str(e)
+
+
+async def apply_migrations() -> None:
+    """
+    Applies non-destructive schema migrations on startup (idempotent ALTER TABLE / CREATE TABLE IF NOT EXISTS).
+    Ensures newly added columns and tables are created without needing manual SQL scripts.
+    """
+    global _db_pool
+    if _db_pool is None or getattr(_db_pool, "closed", False):
+        await init_db_pool()
+
+    try:
+        async with _db_pool.connection() as conn, conn.cursor() as cur:
+            # 1. users table columns
+            await cur.execute(
+                """
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN NOT NULL DEFAULT FALSE;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS marketing_opt_in BOOLEAN NOT NULL DEFAULT TRUE;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS unsubscribed_at TIMESTAMP WITH TIME ZONE;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS trial_warning_sent_at TIMESTAMP WITH TIME ZONE;
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS trial_expired_sent_at TIMESTAMP WITH TIME ZONE;
+                """
+            )
+            # 2. newsletter_subscribers table
+            await cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS newsletter_subscribers (
+                    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+                    email VARCHAR(255) NOT NULL UNIQUE,
+                    source VARCHAR(50) NOT NULL DEFAULT 'LANDING_PAGE',
+                    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                    unsubscribed_at TIMESTAMP WITH TIME ZONE,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS idx_newsletter_email ON newsletter_subscribers(email);
+                CREATE INDEX IF NOT EXISTS idx_newsletter_active ON newsletter_subscribers(is_active) WHERE is_active = TRUE;
+                """
+            )
+            # 3. support_tickets table
+            await cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS support_tickets (
+                    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+                    ticket_number SERIAL UNIQUE,
+                    user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+                    email VARCHAR(255) NOT NULL,
+                    full_name VARCHAR(255),
+                    subject VARCHAR(255) NOT NULL,
+                    message TEXT NOT NULL,
+                    status VARCHAR(50) NOT NULL DEFAULT 'NEW',
+                    priority VARCHAR(50) NOT NULL DEFAULT 'NORMAL',
+                    source VARCHAR(50) NOT NULL DEFAULT 'AI_CHAT',
+                    assigned_to VARCHAR(255),
+                    ai_summary TEXT,
+                    ai_suggested_reply TEXT,
+                    staff_reply TEXT,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    resolved_at TIMESTAMP WITH TIME ZONE
+                );
+                CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status);
+                CREATE INDEX IF NOT EXISTS idx_support_tickets_email ON support_tickets(email);
+                CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id);
+                CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
+                """
+            )
+            await conn.commit()
+            print("✅ [Database] Idempotent schema migrations verified and applied successfully.")
+    except Exception as e:
+        print(f"⚠️ [Database] Schema migration warning: {e}")

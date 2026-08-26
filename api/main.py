@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 
 from api.config import get_settings
-from api.database import close_db_pool, init_db_pool
+from api.database import apply_migrations, close_db_pool, init_db_pool
 from api.routes.health import router as health_router
 from api.routes.v1 import api_v1_router
 from clients.monitoring import init_sentry
@@ -21,14 +21,16 @@ async def lifespan(app: FastAPI):
     Application lifespan context manager:
     - Sets up Sentry error & performance monitoring.
     - Initializes the PostgreSQL async connection pool.
+    - Runs non-destructive schema migrations (ensuring tables/columns exist).
     - Closes connection pool gracefully on shutdown.
     """
     # 1. Startup
     init_sentry()
     try:
         await init_db_pool()
+        await apply_migrations()
     except Exception as e:
-        print(f"⚠️ [Startup Warning] Failed to connect to database immediately: {e}")
+        print(f"⚠️ [Startup Warning] Failed to initialize database: {e}")
 
     yield
 
