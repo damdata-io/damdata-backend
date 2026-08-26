@@ -5,7 +5,7 @@ Tests for Support Tickets, AI Support Copilot, and Helpdesk Workflow.
 import unittest
 import uuid
 from datetime import UTC, datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -25,9 +25,12 @@ class TestSupportApi(unittest.TestCase):
         self.test_email = "customer@example.com"
         self.admin_user_id = str(uuid.uuid4())
         self.admin_email = "admin@damdata.io"
+        self.email_patcher = patch("clients.email_client.email_service.send_email", new_callable=AsyncMock)
+        self.mock_send_email = self.email_patcher.start()
 
     def tearDown(self):
-        """Cleans up dependency overrides."""
+        """Cleans up dependency overrides and patchers."""
+        self.email_patcher.stop()
         app.dependency_overrides.clear()
 
     def test_01_ai_chat_pricing_and_sources(self):
