@@ -141,7 +141,42 @@ async def export_companies(
     current_key: ApiKeyRecord = Depends(verify_api_key),
     db: AsyncConnection = Depends(get_db),
 ):
-    """Streams CSV file directly to client."""
+    """Streams CSV file directly to client and tracks lead quota usage."""
+    # 1. Resolve user ID and verify export quota
+    user_id = None
+    if current_key.prefix == "dam_jwt_session":
+        user_id = current_key.id
+    else:
+        async with db.cursor() as cur:
+            await cur.execute("SELECT user_id FROM api_keys WHERE id = %(id)s;", {"id": current_key.id})
+            row = await cur.fetchone()
+            if row and row[0]:
+                user_id = row[0]
+
+    if user_id:
+        async with db.cursor() as cur:
+            await cur.execute("SELECT exports_count, tier FROM users WHERE id = %(id)s;", {"id": user_id})
+            user_row = await cur.fetchone()
+            if user_row:
+                exports_count, tier = user_row
+                exports_limit = (
+                    50 if tier == "TRIAL" else (1000 if tier == "BASIC" else (10000 if tier == "PRO" else 999999))
+                )
+                if exports_count >= exports_limit:
+                    raise HTTPException(
+                        status_code=http_status.HTTP_403_FORBIDDEN,
+                        detail=(
+                            f"Wykorzystano limit pobranych leadów w Twoim pakiecie ({exports_count}/{exports_limit}). "
+                            "Przejdź do zakładki Subskrypcja, aby zwiększyć pakiet i pobierać kolejne paczki."
+                        ),
+                    )
+                # Increment user's export count
+                await cur.execute(
+                    "UPDATE users SET exports_count = LEAST(exports_count + 50, %(limit)s), updated_at = CURRENT_TIMESTAMP WHERE id = %(id)s;",
+                    {"id": user_id, "limit": exports_limit},
+                )
+                await db.commit()
+
     filters = CompanyFilterParams(
         date_from=date_from,
         date_to=date_to,

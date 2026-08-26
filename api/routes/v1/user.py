@@ -89,13 +89,17 @@ async def get_dashboard_stats(
         )
         webhooks_count = (await cur.fetchone())[0]
 
-    tier_enum = PlanTier(current_user.tier) if current_user.tier in PlanTier._value2member_map_ else PlanTier.TRIAL
+        # Fetch fresh exports_count and tier directly from users table
+        await cur.execute("SELECT exports_count, tier FROM users WHERE id = %(user_id)s;", {"user_id": current_user.id})
+        user_db_row = await cur.fetchone()
+        user_exports_count = user_db_row[0] if user_db_row else current_user.exports_count
+        user_tier = user_db_row[1] if user_db_row else current_user.tier
+
+    tier_enum = PlanTier(user_tier) if user_tier in PlanTier._value2member_map_ else PlanTier.TRIAL
     tier_info = TIER_CONFIG.get(tier_enum, {})
     monthly_quota = tier_info.get("monthly_quota", 50)
     exports_limit = (
-        50
-        if current_user.tier == "TRIAL"
-        else (1000 if current_user.tier == "BASIC" else (10000 if current_user.tier == "PRO" else 999999))
+        50 if user_tier == "TRIAL" else (1000 if user_tier == "BASIC" else (10000 if user_tier == "PRO" else 999999))
     )
 
     return DashboardStatsResponse(
@@ -103,10 +107,10 @@ async def get_dashboard_stats(
         active_companies_total=total_companies,
         api_requests_this_month=req_count,
         api_quota_limit=monthly_quota,
-        exports_used=current_user.exports_count,
+        exports_used=user_exports_count,
         exports_limit=exports_limit,
         active_webhooks_count=webhooks_count,
-        tier=current_user.tier,
+        tier=user_tier,
     )
 
 
