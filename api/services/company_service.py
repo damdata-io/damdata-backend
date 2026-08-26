@@ -172,13 +172,14 @@ def build_company_query(
             -- Main Industry JSON
             (SELECT json_build_object(
                 'code', ind.code,
-                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description),
+                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
                 'is_main', ind.is_main
              ) FROM company_industries ind
                LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
                LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
                LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
-               WHERE ind.company_id = c.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
+               WHERE ind.company_id = c.id
+               ORDER BY ind.is_main DESC, ind.id ASC LIMIT 1) AS main_pkd,
             -- All PKD Codes array
             (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
              FROM company_industries ind WHERE ind.company_id = c.id) AS pkd_codes
@@ -222,17 +223,18 @@ def build_company_query(
                 'county', a.county,
                 'voivodeship', a.voivodeship,
                 'country_code', a.country_code
-             ) FROM addresses a WHERE a.company_id = p.id AND a.address_type = 'MAIN' LIMIT 1) AS main_address,
+              ) FROM addresses a WHERE a.company_id = p.id AND a.address_type = 'MAIN' LIMIT 1) AS main_address,
             -- Main Industry JSON
             (SELECT json_build_object(
                 'code', ind.code,
-                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description),
+                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
                 'is_main', ind.is_main
              ) FROM company_industries ind
                LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
                LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
                LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
-               WHERE ind.company_id = p.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
+               WHERE ind.company_id = p.id
+               ORDER BY ind.is_main DESC, ind.id ASC LIMIT 1) AS main_pkd,
             -- All PKD Codes array
             (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
              FROM company_industries ind WHERE ind.company_id = p.id) AS pkd_codes

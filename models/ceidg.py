@@ -143,19 +143,31 @@ class CeidgRawCompany(BaseModel):
             )
 
         # 6. Industries (PKD codes)
+        def format_pkd(code_str: str) -> str:
+            clean = code_str.strip().upper()
+            if len(clean) == 5 and clean[:4].isdigit() and clean[4].isalpha():
+                return f"{clean[:2]}.{clean[2:4]}.{clean[4:]}"
+            return clean
+
         industries: list[IndustryCodeCreate] = []
         seen_codes = set()
 
-        if self.pkdGlowny:
-            clean_pkd = self.pkdGlowny.strip()
+        raw_main_pkd = self.pkdGlowny or raw_dict.get("pkdGlowny") or raw_dict.get("pkd_glowny")
+        if raw_main_pkd and isinstance(raw_main_pkd, str):
+            clean_pkd = format_pkd(raw_main_pkd)
             industries.append(IndustryCodeCreate(code=clean_pkd, code_type="PKD", is_main=True))
             seen_codes.add(clean_pkd)
 
-        if self.pkd:
-            for code in self.pkd:
-                clean_c = code.strip()
+        raw_pkd_list = self.pkd or raw_dict.get("pkd") or raw_dict.get("kodyPkd") or []
+        if isinstance(raw_pkd_list, list):
+            for i, code in enumerate(raw_pkd_list):
+                if not code or not isinstance(code, str):
+                    continue
+                clean_c = format_pkd(code)
                 if clean_c and clean_c not in seen_codes:
-                    industries.append(IndustryCodeCreate(code=clean_c, code_type="PKD", is_main=False))
+                    # If no primary PKD was set yet, designate the first one as main
+                    is_primary = len(industries) == 0 and i == 0
+                    industries.append(IndustryCodeCreate(code=clean_c, code_type="PKD", is_main=is_primary))
                     seen_codes.add(clean_c)
 
         return ParsedCompanyPayload(company=company, addresses=addresses, industries=industries)
