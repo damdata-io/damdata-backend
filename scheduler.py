@@ -148,7 +148,10 @@ def run_full_sync_cycle(
     cycle_success = True
     try:
         if is_initial:
-            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=KRS_BATCH_LIMIT))
+            safe_run(
+                "KRS Incremental Sync",
+                lambda: krs_pipeline.run_sync(limit=KRS_BATCH_LIMIT, filter_sp_z_oo=False),
+            )
             safe_run(
                 "CEIDG Incremental Sync",
                 lambda: ceidg_pipeline.run_sync(page_size=CEIDG_PAGE_SIZE, max_pages=CEIDG_MAX_PAGES),
@@ -157,7 +160,10 @@ def run_full_sync_cycle(
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
         else:
-            safe_run("KRS Incremental Sync", lambda: krs_pipeline.run_sync(limit=KRS_BATCH_LIMIT))
+            safe_run(
+                "KRS Incremental Sync",
+                lambda: krs_pipeline.run_sync(limit=KRS_BATCH_LIMIT, filter_sp_z_oo=False),
+            )
             safe_run(
                 "CEIDG Incremental Sync",
                 lambda: ceidg_pipeline.run_sync(page_size=CEIDG_PAGE_SIZE, max_pages=CEIDG_MAX_PAGES),

@@ -231,7 +231,7 @@ class KrsPipeline:
         self,
         date_from: date | None = None,
         date_to: date | None = None,
-        filter_sp_z_oo: bool = True,
+        filter_sp_z_oo: bool = False,
         limit: int | None = None,
         delay_between_requests: float = 0.15,
     ):
