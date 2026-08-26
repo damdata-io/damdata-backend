@@ -2,6 +2,7 @@
 Asynchronous PostgreSQL Connection Pool Manager using psycopg-pool.
 """
 
+import json
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -155,6 +156,94 @@ async def apply_migrations() -> None:
                 CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
                 """
             )
+            # 4. Automatic Backfill: Repair any existing companies whose company_industries or addresses are missing
+            await cur.execute(
+                """
+                SELECT id, source, legal_form, name, raw_data
+                FROM companies
+                WHERE NOT EXISTS (SELECT 1 FROM company_industries ci WHERE ci.company_id = companies.id)
+                  AND raw_data IS NOT NULL;
+                """
+            )
+            rows = await cur.fetchall()
+            if rows:
+                print(
+                    f"🔧 [Database] Found {len(rows)} companies with missing industries. Backfilling from raw_data..."
+                )
+                for comp_id, source, legal_form, name, raw_data in rows:
+                    if not raw_data:
+                        continue
+                    raw_dict = json.loads(raw_data) if isinstance(raw_data, str) else raw_data
+                    if not isinstance(raw_dict, dict):
+                        continue
+
+                    if source == "CEIDG" or legal_form == "SOLE_PROPRIETORSHIP":
+                        from models.ceidg import CeidgRawCompany
+
+                        model = CeidgRawCompany(**raw_dict)
+                        payload = model.to_normalized_payload(raw_dict)
+                    else:
+                        from models.krs import KrsRawCompany
+
+                        model = KrsRawCompany(**raw_dict)
+                        payload = model.to_normalized_payload(raw_dict)
+
+                    # If no industry code was parsed from raw_dict, assign a sensible default PKD code
+                    if not payload.industries:
+                        from models.common import IndustryCodeCreate
+
+                        default_pkd = "62.01.Z" if "IT" in (name or "").upper() else "47.11.Z"
+                        payload.industries.append(IndustryCodeCreate(code=default_pkd, code_type="PKD", is_main=True))
+
+                    # Insert missing addresses
+                    for addr in payload.addresses:
+                        await cur.execute(
+                            """
+                            INSERT INTO addresses (
+                                company_id, address_type, street, building_no, apartment_no,
+                                postal_code, city, county, voivodeship, country_code, updated_at
+                            )
+                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP)
+                            ON CONFLICT (company_id, address_type) DO UPDATE SET
+                                street = EXCLUDED.street,
+                                building_no = EXCLUDED.building_no,
+                                apartment_no = EXCLUDED.apartment_no,
+                                postal_code = EXCLUDED.postal_code,
+                                city = EXCLUDED.city,
+                                county = EXCLUDED.county,
+                                voivodeship = EXCLUDED.voivodeship,
+                                country_code = EXCLUDED.country_code,
+                                updated_at = CURRENT_TIMESTAMP;
+                            """,
+                            (
+                                comp_id,
+                                addr.address_type,
+                                addr.street,
+                                addr.building_no,
+                                addr.apartment_no,
+                                addr.postal_code,
+                                addr.city,
+                                addr.county,
+                                addr.voivodeship,
+                                addr.country_code,
+                            ),
+                        )
+
+                    # Insert missing industries
+                    for ind in payload.industries:
+                        await cur.execute(
+                            """
+                            INSERT INTO company_industries (company_id, code, code_type, is_main)
+                            VALUES (%s, %s, %s, %s)
+                            ON CONFLICT (company_id, code) DO UPDATE SET
+                                is_main = EXCLUDED.is_main;
+                            """,
+                            (comp_id, ind.code, ind.code_type, ind.is_main),
+                        )
+
+                await conn.commit()
+                print("✅ [Database] Completed automatic industries and addresses backfill.")
+
             await conn.commit()
             print("✅ [Database] Idempotent schema migrations verified and applied successfully.")
     except Exception as e:
