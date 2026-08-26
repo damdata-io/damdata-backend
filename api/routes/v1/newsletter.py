@@ -3,7 +3,6 @@ Newsletter Subscription & 1-Click Unsubscribe Endpoints.
 Compliant with GDPR / RODO and e-Privacy directives.
 """
 
-from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
@@ -17,8 +16,8 @@ router = APIRouter(prefix="/newsletter", tags=["Newsletter & Unsubscribe"])
 
 class NewsletterSubscribeRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=255, description="Subscriber email address")
-    source: Literal["LANDING_PAGE", "FOOTER", "POPUP", "BLOG"] = Field(
-        default="LANDING_PAGE", description="Acquisition channel"
+    source: str = Field(
+        default="LANDING_PAGE", description="Acquisition channel (e.g. LANDING_PAGE, WAITLIST_CZ, COVERAGE_SECTION)"
     )
 
 
