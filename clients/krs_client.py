@@ -137,14 +137,14 @@ class KrsClient:
         self,
         date_from: date,
         date_to: date,
-        filter_sp_z_oo: bool = True,
+        filter_sp_z_oo: bool = False,
         batch_size: int = 25,
         delay_between_requests: float = 0.15,
     ) -> Generator[list[KrsRawOdpis], None, None]:
         """
         Iterates over the date range, finds changed KRS entries via BiuletynGodzinowy,
-        fetches OdpisAktualny for each, optionally filters for sp. z o.o.,
-        and yields validated batches of KrsRawOdpis models.
+        prioritizes newly registered entities (highest KRS numbers first),
+        fetches OdpisAktualny for each, and yields validated batches of KrsRawOdpis models.
         """
         current_date = date_from
         one_day = timedelta(days=1)
@@ -152,16 +152,18 @@ class KrsClient:
         while current_date <= date_to:
             print(f"📡 Querying KRS Hourly Bulletin for date: {current_date}...")
             krs_numbers = self.get_bulletin_changed_krs(current_date, hour_from=0, hour_to=23)
-            print(f"📋 Found {len(krs_numbers)} changed KRS entries on {current_date}.")
+            # Prioritize highest KRS numbers (newest companies registered in court)
+            sorted_krs = sorted(krs_numbers, key=lambda x: int(x), reverse=True)
+            print(f"📋 Found {len(sorted_krs)} changed KRS entries on {current_date} (processing newest first).")
 
             batch: list[KrsRawOdpis] = []
-            for _i, krs in enumerate(krs_numbers, 1):
+            for _i, krs in enumerate(sorted_krs, 1):
                 try:
                     odpis = self.get_odpis_aktualny(krs, register="P")
                     if odpis and odpis.dane and odpis.dane.dzial1 and odpis.dane.dzial1.danePodmiotu:
                         forma = (odpis.dane.dzial1.danePodmiotu.formaPrawna or "").upper()
 
-                        # Filter for Sp. z o.o. if required
+                        # Filter for Sp. z o.o. if specifically required
                         if (
                             filter_sp_z_oo
                             and "OGRANICZONĄ" not in forma
