@@ -1,6 +1,7 @@
 import os
 import time
 from collections.abc import Generator
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from typing import Any
 
@@ -65,6 +66,25 @@ class CeidgClient:
 
         return response.json()
 
+    def get_company_detail(self, client: httpx.Client, company_id: str) -> dict[str, Any] | None:
+        """
+        Fetches full company details including all PKD codes from /api/ceidg/v3/firma/{id}.
+        """
+        url = f"https://dane.biznes.gov.pl/api/ceidg/v3/firma/{company_id}"
+        try:
+            resp = client.get(url, headers=self.headers, timeout=self.timeout)
+            if resp.status_code == 200:
+                data = resp.json()
+                firma = data.get("firma")
+                if isinstance(firma, list) and firma:
+                    return firma[0]
+                if isinstance(firma, dict):
+                    return firma
+                return data
+        except Exception:
+            pass
+        return None
+
     def get_new_companies(
         self,
         date_from: date | None = None,
@@ -73,6 +93,7 @@ class CeidgClient:
         page_size: int = 25,
         max_pages: int | None = None,
         delay_between_requests: float = 0.3,
+        fetch_details: bool = True,
     ) -> Generator[list[CeidgRawCompany], None, None]:
         """
         Paginates through CEIDG API to fetch companies registered or updated within a given date range.
@@ -109,9 +130,29 @@ class CeidgClient:
                     print(f"✅ No more records found. Finished pagination on page {current_page}.")
                     break
 
+                # Fetch full company details concurrently to extract true PKD codes
+                if fetch_details and raw_items:
+                    detailed_items = []
+                    with ThreadPoolExecutor(max_workers=10) as executor:
+                        future_to_item = {
+                            executor.submit(self.get_company_detail, client, item.get("id")): item
+                            for item in raw_items
+                            if item.get("id")
+                        }
+                        for future in future_to_item:
+                            orig_item = future_to_item[future]
+                            try:
+                                detail = future.result()
+                                detailed_items.append(detail if detail else orig_item)
+                            except Exception:
+                                detailed_items.append(orig_item)
+                    items_to_validate = detailed_items
+                else:
+                    items_to_validate = raw_items
+
                 # Validate records with Pydantic
                 validated_batch: list[CeidgRawCompany] = []
-                for item in raw_items:
+                for item in items_to_validate:
                     try:
                         validated_batch.append(CeidgRawCompany(**item))
                     except Exception as val_err:
