@@ -140,11 +140,11 @@ class StripeClient:
             "billing_address_collection": "auto",
             "tax_id_collection": {"enabled": True},  # Collects NIP / EU VAT for reverse charge and invoice compliance!
             "automatic_tax": {"enabled": True},  # Automatic tax calculation (VAT, Reverse Charge)
-            "customer_update": {"name": "auto", "address": "auto"},
         }
 
         if customer_id:
             session_params["customer"] = customer_id
+            session_params["customer_update"] = {"name": "auto", "address": "auto"}
         else:
             session_params["customer_email"] = email
 
