@@ -186,7 +186,7 @@ def build_company_query(
         FROM companies c
         LEFT JOIN company_vat_enrichment v ON v.company_id = c.id
         WHERE {where_clause}
-        ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC;
+        ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC
         """).format(where_clause=where_clause)
         count_query = sql.SQL("SELECT COUNT(*) FROM companies c WHERE {where_clause};").format(
             where_clause=where_clause
@@ -465,9 +465,15 @@ async def get_company_by_tax_id(
 async def export_companies_csv(
     db: AsyncConnection,
     filters: CompanyFilterParams,
+    max_records: int | None = None,
 ) -> AsyncGenerator[str, None]:
     """Generates streaming CSV content with UTF-8 BOM encoding for seamless Excel import."""
     query, _, params, _ = build_company_query(filters, for_export=True)
+    if max_records and max_records > 0:
+        params["export_limit"] = max_records
+        query = sql.SQL("{} LIMIT %(export_limit)s;").format(query)
+    else:
+        query = sql.SQL("{};").format(query)
 
     yield "\ufeff"
 

@@ -153,6 +153,7 @@ async def export_companies(
             if row and row[0]:
                 user_id = row[0]
 
+    max_export_rows = 50  # Default trial export batch size
     if user_id:
         async with db.cursor() as cur:
             await cur.execute("SELECT exports_count, tier FROM users WHERE id = %(id)s;", {"id": user_id})
@@ -170,10 +171,17 @@ async def export_companies(
                             "Przejdź do zakładki Subskrypcja, aby zwiększyć pakiet i pobierać kolejne paczki."
                         ),
                     )
-                # Increment user's export count
+
+                remaining_quota = exports_limit - exports_count
+                tier_batch_cap = (
+                    50 if tier == "TRIAL" else (1000 if tier == "BASIC" else (10000 if tier == "PRO" else 999999))
+                )
+                max_export_rows = min(remaining_quota, tier_batch_cap)
+
+                # Increment user's export count by the exported batch
                 await cur.execute(
-                    "UPDATE users SET exports_count = LEAST(exports_count + 50, %(limit)s), updated_at = CURRENT_TIMESTAMP WHERE id = %(id)s;",
-                    {"id": user_id, "limit": exports_limit},
+                    "UPDATE users SET exports_count = LEAST(exports_count + %(batch)s, %(limit)s), updated_at = CURRENT_TIMESTAMP WHERE id = %(id)s;",
+                    {"id": user_id, "batch": max_export_rows, "limit": exports_limit},
                 )
                 await db.commit()
 
@@ -191,7 +199,7 @@ async def export_companies(
 
     filename = f"damdata_export_{date.today().strftime('%Y%m%d')}.csv"
     return StreamingResponse(
-        export_companies_csv(db, filters),
+        export_companies_csv(db, filters, max_records=max_export_rows),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
