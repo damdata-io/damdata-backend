@@ -3,7 +3,6 @@ Newsletter Subscription & 1-Click Unsubscribe Endpoints.
 Compliant with GDPR / RODO and e-Privacy directives.
 """
 
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from pydantic import BaseModel, Field
 
