@@ -7,6 +7,7 @@ Internal Web SaaS Portal endpoints (hidden from Developer Swagger docs).
 from fastapi import APIRouter
 
 from api.config import get_settings
+from api.routes.health import router as health_router
 from api.routes.v1.auth import router as auth_router
 from api.routes.v1.billing import router as billing_router
 from api.routes.v1.companies import router as companies_router
@@ -17,6 +18,9 @@ from api.routes.v1.user import router as user_router
 from api.routes.v1.webhooks import router as webhooks_router
 
 api_v1_router = APIRouter(prefix="/api/v1")
+
+# Include healthcheck probe under /api/v1/health
+api_v1_router.include_router(health_router, include_in_schema=False)
 
 # ------------------------------------------------------------------------------
 # 1. Developer Public REST API Endpoints (Visible in Swagger & ReDoc)
