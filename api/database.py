@@ -183,9 +183,9 @@ async def apply_migrations() -> None:
                         model = CeidgRawCompany(**raw_dict)
                         payload = model.to_normalized_payload(raw_dict)
                     else:
-                        from models.krs import KrsRawCompany
+                        from models.krs import KrsRawOdpis
 
-                        model = KrsRawCompany(**raw_dict)
+                        model = KrsRawOdpis(**raw_dict)
                         payload = model.to_normalized_payload(raw_dict)
 
                     # If no industry code was parsed from raw_dict, assign a sensible default PKD code

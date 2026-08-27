@@ -287,6 +287,7 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
 
         mock_cursor = AsyncMock()
         mock_cursor.__aiter__ = mock_async_iter
+        mock_cursor.fetchone.return_value = None
 
         mock_conn = MagicMock()
         mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
