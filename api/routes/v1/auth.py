@@ -65,12 +65,13 @@ async def register_user(
         # 2. Hash password and insert user
         pwd_hash = hash_password(payload.password)
         trial_expiry = datetime.now(UTC) + timedelta(days=7)
+        pref_lang = payload.preferred_language.strip().lower() if payload.preferred_language in ("pl", "en") else "pl"
 
         await cur.execute(
             """
-            INSERT INTO users (email, password_hash, full_name, company_name, tier, trial_ends_at, marketing_opt_in)
-            VALUES (%(email)s, %(password_hash)s, %(full_name)s, %(company_name)s, 'TRIAL', %(trial_ends_at)s, %(marketing_opt_in)s)
-            RETURNING id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at;
+            INSERT INTO users (email, password_hash, full_name, company_name, tier, trial_ends_at, marketing_opt_in, preferred_language)
+            VALUES (%(email)s, %(password_hash)s, %(full_name)s, %(company_name)s, 'TRIAL', %(trial_ends_at)s, %(marketing_opt_in)s, %(preferred_language)s)
+            RETURNING id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, preferred_language;
             """,
             {
                 "email": email_clean,
@@ -79,6 +80,7 @@ async def register_user(
                 "company_name": payload.company_name.strip() if payload.company_name else None,
                 "trial_ends_at": trial_expiry,
                 "marketing_opt_in": payload.marketing_opt_in,
+                "preferred_language": pref_lang,
             },
         )
         user_row = await cur.fetchone()
@@ -136,6 +138,7 @@ async def register_user(
         tier=user_row[4],
         trial_ends_at=user_row[5],
         exports_count=user_row[6],
+        preferred_language=str(user_row[8]),
         created_at=user_row[7],
     )
 
@@ -145,6 +148,7 @@ async def register_user(
         email=email_clean,
         full_name=payload.full_name.strip(),
         api_key=raw_api_key,
+        lang=pref_lang,
     )
 
     return TokenResponse(
@@ -175,7 +179,7 @@ async def login_user(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT id, email, password_hash, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE)
+            SELECT id, email, password_hash, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl')
             FROM users
             WHERE email = %(email)s;
             """,
@@ -202,6 +206,7 @@ async def login_user(
             is_active,
             is_admin,
             marketing_opt_in,
+            preferred_language,
         ) = user_row
 
         if not is_active:
@@ -244,6 +249,7 @@ async def login_user(
         exports_count=exports_count,
         is_admin=bool(is_admin),
         marketing_opt_in=bool(marketing_opt_in),
+        preferred_language=str(preferred_language),
         created_at=created_at,
     )
 
@@ -274,7 +280,7 @@ async def refresh_access_token(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT r.id, r.user_id, r.expires_at, u.email, u.full_name, u.company_name, u.tier, u.trial_ends_at, u.exports_count, u.created_at, u.is_active, COALESCE(u.is_admin, FALSE), COALESCE(u.marketing_opt_in, TRUE)
+            SELECT r.id, r.user_id, r.expires_at, u.email, u.full_name, u.company_name, u.tier, u.trial_ends_at, u.exports_count, u.created_at, u.is_active, COALESCE(u.is_admin, FALSE), COALESCE(u.marketing_opt_in, TRUE), COALESCE(u.preferred_language, 'pl')
             FROM refresh_tokens r
             JOIN users u ON u.id = r.user_id
             WHERE r.token_hash = %(token_hash)s;
@@ -303,6 +309,7 @@ async def refresh_access_token(
             is_active,
             is_admin,
             marketing_opt_in,
+            preferred_language,
         ) = row
 
         if not is_active:
@@ -350,6 +357,7 @@ async def refresh_access_token(
         exports_count=exports_count,
         is_admin=bool(is_admin),
         marketing_opt_in=bool(marketing_opt_in),
+        preferred_language=str(preferred_language),
         created_at=created_at,
     )
 
@@ -381,7 +389,7 @@ async def get_user_profile(
     "/profile",
     response_model=UserProfileResponse,
     summary="Update User Profile and Marketing Preferences",
-    description="Updates user display name, company name, and newsletter marketing preferences.",
+    description="Updates user display name, company name, communication language, and newsletter marketing preferences.",
 )
 async def update_user_profile(
     payload: UpdateUserProfileRequest,
@@ -400,6 +408,12 @@ async def update_user_profile(
         if payload.company_name is not None:
             updates.append("company_name = %(company_name)s")
             params["company_name"] = payload.company_name.strip() or None
+
+        if payload.preferred_language is not None:
+            lang_clean = payload.preferred_language.strip().lower()
+            if lang_clean in ("pl", "en"):
+                updates.append("preferred_language = %(preferred_language)s")
+                params["preferred_language"] = lang_clean
 
         if payload.marketing_opt_in is not None:
             updates.append("marketing_opt_in = %(marketing_opt_in)s")
@@ -431,7 +445,7 @@ async def update_user_profile(
 
         await cur.execute(
             """
-            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE)
+            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl')
             FROM users WHERE id = %(id)s;
             """,
             {"id": current_user.id},
@@ -449,6 +463,7 @@ async def update_user_profile(
         created_at=row[7],
         is_admin=bool(row[8]),
         marketing_opt_in=bool(row[9]),
+        preferred_language=str(row[10]),
     )
 
 
@@ -458,20 +473,17 @@ async def update_user_profile(
 @router.post(
     "/logout",
     status_code=status.HTTP_200_OK,
-    summary="Logout and Invalidate Session",
+    summary="Logout User",
+    description="Revokes current refresh token, invalidating the persistent session.",
 )
 async def logout_user(
-    payload: RefreshTokenRequest | None = None,
+    payload: RefreshTokenRequest,
     db=Depends(get_db),
 ):
-    """Revokes the given refresh token from PostgreSQL."""
-    if payload and payload.refresh_token:
-        token_hash = hashlib.sha256(payload.refresh_token.strip().encode("utf-8")).hexdigest()
-        async with db.cursor() as cur:
-            await cur.execute(
-                "DELETE FROM refresh_tokens WHERE token_hash = %(token_hash)s;", {"token_hash": token_hash}
-            )
-            await db.commit()
+    token_hash = hashlib.sha256(payload.refresh_token.strip().encode("utf-8")).hexdigest()
+    async with db.cursor() as cur:
+        await cur.execute("DELETE FROM refresh_tokens WHERE token_hash = %(token_hash)s;", {"token_hash": token_hash})
+        await db.commit()
 
     return {"message": "Logged out successfully."}
 
@@ -520,7 +532,7 @@ async def get_my_profile(current_user: UserProfileResponse = Depends(get_current
 @router.post(
     "/forgot-password",
     summary="Request Password Reset Link",
-    description="Generates a secure password reset token and dispatches reset instructions to the user email.",
+    description="Generates a secure password reset token and dispatches reset instructions to the user email in their preferred language.",
 )
 async def forgot_password(
     payload: ForgotPasswordRequest,
@@ -530,11 +542,15 @@ async def forgot_password(
     email_clean = payload.email.strip().lower()
 
     async with db.cursor() as cur:
-        await cur.execute("SELECT id FROM users WHERE email = %(email)s AND is_active = TRUE;", {"email": email_clean})
+        await cur.execute(
+            "SELECT id, COALESCE(preferred_language, 'pl') FROM users WHERE email = %(email)s AND is_active = TRUE;",
+            {"email": email_clean},
+        )
         row = await cur.fetchone()
 
     if row:
         user_id = row[0]
+        user_lang = str(row[1]) if len(row) > 1 and row[1] in ("pl", "en") else "pl"
         reset_token = create_access_token(
             data={"sub": str(user_id), "type": "pwd_reset", "email": email_clean},
             expires_delta=timedelta(hours=1),
@@ -543,6 +559,7 @@ async def forgot_password(
             email_service.send_password_reset_email,
             email=email_clean,
             reset_token=reset_token,
+            lang=user_lang,
         )
 
     return {"message": "If an account with that email exists, password reset instructions have been sent."}

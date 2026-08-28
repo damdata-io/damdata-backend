@@ -88,7 +88,7 @@ def run_trial_lifecycle_checks():
             # 1. 48-hour Trial Warning
             cur.execute(
                 """
-                SELECT id, email, full_name
+                SELECT id, email, full_name, COALESCE(preferred_language, 'pl')
                 FROM users
                 WHERE tier = 'TRIAL'
                   AND marketing_opt_in = TRUE
@@ -99,10 +99,10 @@ def run_trial_lifecycle_checks():
             )
             warning_users = cur.fetchall()
             for u in warning_users:
-                user_id, email, full_name = u
+                user_id, email, full_name, pref_lang = u
                 if email and not is_dummy_test_email(email):
-                    print(f"📧 [Lifecycle] Sending 48h Trial Warning to {email}...")
-                    asyncio.run(email_service.send_trial_warning_email(email, full_name, days_left=2))
+                    print(f"📧 [Lifecycle] Sending 48h Trial Warning to {email} (lang: {pref_lang})...")
+                    asyncio.run(email_service.send_trial_warning_email(email, full_name, days_left=2, lang=pref_lang))
                 else:
                     print(f"ℹ️ [Lifecycle] Skipping dummy/test recipient {email} for 48h warning.")
 
@@ -115,7 +115,7 @@ def run_trial_lifecycle_checks():
             # 2. Trial Expired Notification
             cur.execute(
                 """
-                SELECT id, email, full_name
+                SELECT id, email, full_name, COALESCE(preferred_language, 'pl')
                 FROM users
                 WHERE tier = 'TRIAL'
                   AND marketing_opt_in = TRUE
@@ -126,10 +126,10 @@ def run_trial_lifecycle_checks():
             )
             expired_users = cur.fetchall()
             for u in expired_users:
-                user_id, email, full_name = u
+                user_id, email, full_name, pref_lang = u
                 if email and not is_dummy_test_email(email):
-                    print(f"📧 [Lifecycle] Sending Trial Expired Notice to {email}...")
-                    asyncio.run(email_service.send_trial_expired_email(email, full_name))
+                    print(f"📧 [Lifecycle] Sending Trial Expired Notice to {email} (lang: {pref_lang})...")
+                    asyncio.run(email_service.send_trial_expired_email(email, full_name, lang=pref_lang))
                 else:
                     print(f"ℹ️ [Lifecycle] Skipping dummy/test recipient {email} for expiration notice.")
 

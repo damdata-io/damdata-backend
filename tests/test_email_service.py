@@ -153,8 +153,8 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
         mock_db.cursor.return_value.__aenter__.return_value = mock_cursor
 
         user_uuid = uuid.uuid4()
-        # Mock user exists for forgot-password
-        mock_cursor.fetchone.return_value = (user_uuid,)
+        # Mock user exists for forgot-password (id, preferred_language)
+        mock_cursor.fetchone.return_value = (user_uuid, "pl")
 
         app.dependency_overrides[get_db] = lambda: mock_db
 
@@ -256,6 +256,44 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
             # 3. 1-Click Unsubscribe with invalid token
             bad_unsub = self.client.get("/api/v1/newsletter/unsubscribe?token=fake_invalid_token")
             self.assertEqual(bad_unsub.status_code, 400)
+
+    async def test_09_multilingual_templates_en(self):
+        """Verifies that lang='en' generates English subjects, body content, and footers."""
+        with patch.object(email_service, "send_email", new_callable=AsyncMock) as mock_send:
+            mock_send.return_value = {"id": "msg_en"}
+
+            # Welcome EN
+            await email_service.send_welcome_email(
+                email="john.smith@company.com",
+                full_name="John Smith",
+                api_key="dam_live_key_en",
+                lang="en",
+            )
+            en_welcome = mock_send.call_args.kwargs
+            self.assertIn("Welcome to DamData", en_welcome["subject"])
+            self.assertIn("All rights reserved", en_welcome["html_content"])
+            self.assertIn("dam_live_key_en", en_welcome["html_content"])
+
+            # Trial Warning EN
+            await email_service.send_trial_warning_email(
+                email="john.smith@company.com",
+                full_name="John Smith",
+                days_left=2,
+                lang="en",
+            )
+            en_warn = mock_send.call_args.kwargs
+            self.assertIn("DamData Free Trial ends in 2 days", en_warn["subject"])
+            self.assertIn("1-Click Unsubscribe", en_warn["html_content"])
+
+            # Trial Expired EN
+            await email_service.send_trial_expired_email(
+                email="john.smith@company.com",
+                full_name="John Smith",
+                lang="en",
+            )
+            en_exp = mock_send.call_args.kwargs
+            self.assertIn("Trial has expired", en_exp["subject"])
+            self.assertIn("Activate Subscription", en_exp["html_content"])
 
 
 if __name__ == "__main__":

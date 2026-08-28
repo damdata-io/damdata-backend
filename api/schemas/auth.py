@@ -94,6 +94,7 @@ class UserRegisterRequest(BaseModel):
     full_name: str = Field(..., min_length=2, description="User full name")
     company_name: str | None = Field(default=None, description="Company name")
     marketing_opt_in: bool = Field(default=True, description="Opt-in to weekly market digest and product updates")
+    preferred_language: str = Field(default="pl", description="Preferred communication language ('pl' or 'en')")
 
 
 class UserLoginRequest(BaseModel):
@@ -124,6 +125,7 @@ class UserProfileResponse(BaseModel):
     exports_count: int = 0
     is_admin: bool = False
     marketing_opt_in: bool = True
+    preferred_language: str = "pl"
     created_at: datetime
 
 
@@ -131,6 +133,7 @@ class UpdateUserProfileRequest(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
     company_name: str | None = Field(default=None, max_length=150)
     marketing_opt_in: bool | None = Field(default=None)
+    preferred_language: str | None = Field(default=None, description="Preferred language ('pl' or 'en')")
 
 
 class TokenResponse(BaseModel):
