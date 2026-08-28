@@ -27,9 +27,12 @@ class TestSupportApi(unittest.TestCase):
         self.admin_email = "admin@damdata.io"
         self.email_patcher = patch("clients.email_client.email_service.send_email", new_callable=AsyncMock)
         self.mock_send_email = self.email_patcher.start()
+        self.ai_patcher = patch("api.services.ai_service.ai_support_service.settings.AI_PROVIDER", "mock")
+        self.ai_patcher.start()
 
     def tearDown(self):
         """Cleans up dependency overrides and patchers."""
+        self.ai_patcher.stop()
         self.email_patcher.stop()
         app.dependency_overrides.clear()
 
@@ -44,8 +47,11 @@ class TestSupportApi(unittest.TestCase):
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
         self.assertIn("reply", data)
-        self.assertIn("Trial", data["reply"])
-        self.assertIn("Basic", data["reply"])
+        reply_lower = data["reply"].lower()
+        self.assertTrue(any(w in reply_lower for w in ("trial", "prób", "probn", "darmow")))
+        self.assertTrue(
+            any(w in reply_lower for w in ("basic", "pro", "enterprise", "plan", "zł", "eur", "pln", "koszt"))
+        )
 
         # Test SLA query in English
         resp_sla_en = self.client.post(

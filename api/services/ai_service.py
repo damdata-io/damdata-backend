@@ -153,7 +153,9 @@ class AISupportService:
 
     async def _call_gemini(self, messages: list[dict[str, str]]) -> dict[str, Any]:
         """Calls Google Gemini Generative Language API with strict system instruction isolation."""
-        model = self.settings.AI_MODEL or "gemini-2.5-flash"
+        model = self.settings.AI_MODEL or "gemini-3.6-flash"
+        if model in ("gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"):
+            model = "gemini-3.6-flash"
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={self.settings.GEMINI_API_KEY}"
 
         contents = []
@@ -170,7 +172,7 @@ class AISupportService:
             },
         }
 
-        async with httpx.AsyncClient(timeout=15.0) as client:
+        async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(url, json=payload)
             resp.raise_for_status()
             data = resp.json()
