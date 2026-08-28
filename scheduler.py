@@ -82,7 +82,7 @@ def run_trial_lifecycle_checks():
 
         import psycopg
 
-        from clients.email_client import email_service
+        from clients.email_client import email_service, is_dummy_test_email
 
         with psycopg.connect(conn_str) as conn, conn.cursor() as cur:
             # 1. 48-hour Trial Warning
@@ -100,8 +100,12 @@ def run_trial_lifecycle_checks():
             warning_users = cur.fetchall()
             for u in warning_users:
                 user_id, email, full_name = u
-                print(f"📧 [Lifecycle] Sending 48h Trial Warning to {email}...")
-                asyncio.run(email_service.send_trial_warning_email(email, full_name, days_left=2))
+                if email and not is_dummy_test_email(email):
+                    print(f"📧 [Lifecycle] Sending 48h Trial Warning to {email}...")
+                    asyncio.run(email_service.send_trial_warning_email(email, full_name, days_left=2))
+                else:
+                    print(f"ℹ️ [Lifecycle] Skipping dummy/test recipient {email} for 48h warning.")
+
                 cur.execute(
                     "UPDATE users SET trial_warning_sent_at = CURRENT_TIMESTAMP WHERE id = %s;",
                     (user_id,),
@@ -123,8 +127,12 @@ def run_trial_lifecycle_checks():
             expired_users = cur.fetchall()
             for u in expired_users:
                 user_id, email, full_name = u
-                print(f"📧 [Lifecycle] Sending Trial Expired Notice to {email}...")
-                asyncio.run(email_service.send_trial_expired_email(email, full_name))
+                if email and not is_dummy_test_email(email):
+                    print(f"📧 [Lifecycle] Sending Trial Expired Notice to {email}...")
+                    asyncio.run(email_service.send_trial_expired_email(email, full_name))
+                else:
+                    print(f"ℹ️ [Lifecycle] Skipping dummy/test recipient {email} for expiration notice.")
+
                 cur.execute(
                     "UPDATE users SET trial_expired_sent_at = CURRENT_TIMESTAMP WHERE id = %s;",
                     (user_id,),

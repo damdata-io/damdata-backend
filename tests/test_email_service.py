@@ -20,7 +20,7 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.client = TestClient(app, raise_server_exceptions=False)
         self.email_client = EmailClient()
-        self.test_email = "jan.kowalski@example.com"
+        self.test_email = "jan.kowalski@damdata.io"
         self.test_name = "Jan Kowalski"
 
     def tearDown(self):
@@ -36,6 +36,17 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
             )
             self.assertEqual(res["status"], "mock_delivered")
             self.assertIn(self.test_email, res["recipients"])
+
+    async def test_01b_send_email_skips_dummy_test_domains(self):
+        """Verifies that send_email skips RFC test/dummy domains (e.g. example.com, test.com)."""
+        with patch.object(self.email_client.settings, "RESEND_API_KEY", "re_mock_key"):
+            res = await self.email_client.send_email(
+                to="dummy.user@example.com",
+                subject="Dummy Email",
+                html_content="<p>Dummy</p>",
+            )
+            self.assertEqual(res["status"], "skipped")
+            self.assertEqual(res["id"], "mock_test_domain_skipped")
 
     @patch("httpx.AsyncClient.post")
     async def test_02_send_email_live_resend_mock(self, mock_post):

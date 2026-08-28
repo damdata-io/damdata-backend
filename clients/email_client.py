@@ -15,6 +15,37 @@ from api.config import get_settings
 logger = logging.getLogger("damdata.email")
 
 
+DUMMY_TEST_DOMAINS = {
+    "example.com",
+    "example.org",
+    "example.net",
+    "test.com",
+    "test.org",
+    "test.pl",
+    "sample.com",
+    "sample.org",
+    "localhost",
+    "invalid",
+    "mock.com",
+    "temp.com",
+    "placeholder.com",
+}
+
+
+def is_dummy_test_email(email: str) -> bool:
+    """Checks if an email address belongs to a reserved or dummy testing domain."""
+    if not email or "@" not in email:
+        return True
+    domain = email.split("@")[-1].strip().lower()
+    return (
+        domain in DUMMY_TEST_DOMAINS
+        or domain.endswith(".example")
+        or domain.endswith(".test")
+        or domain.endswith(".invalid")
+        or domain.endswith(".localhost")
+    )
+
+
 class EmailClient:
     """High-performance asynchronous email client powered by Resend."""
 
@@ -140,6 +171,16 @@ class EmailClient:
         recipients = [to] if isinstance(to, str) else to
         api_key = self.settings.RESEND_API_KEY
 
+        # Filter out dummy/test recipients to prevent Resend API 422 rejection
+        valid_recipients = [r for r in recipients if not is_dummy_test_email(r)]
+        if not valid_recipients:
+            logger.info(
+                "ℹ️ [Email Skipped - Test Domain] All recipients are dummy test addresses: %s",
+                recipients,
+            )
+            return {"id": "mock_test_domain_skipped", "status": "skipped", "recipients": recipients}
+        recipients = valid_recipients
+
         # Dev / Mock Mode when RESEND_API_KEY is not configured
         if not api_key:
             logger.info(
@@ -172,6 +213,13 @@ class EmailClient:
                     data = response.json()
                     logger.info("✅ [Email Sent] ID: %s to %s", data.get("id"), recipients)
                     return data
+                elif response.status_code == 422:
+                    logger.warning(
+                        "⚠️ [Resend Validation Warning] Status 422 for %s: %s",
+                        recipients,
+                        response.text,
+                    )
+                    return {"error": response.text, "status_code": 422}
                 else:
                     logger.error(
                         "❌ [Resend API Error] Status %d: %s",
