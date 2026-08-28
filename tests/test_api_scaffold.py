@@ -94,6 +94,17 @@ class TestApiScaffold(unittest.TestCase):
         self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
         self.assertEqual(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
 
+    def test_08_security_txt_endpoint(self):
+        """Verifies that /.well-known/security.txt and /security.txt return RFC 9116 text."""
+        res1 = self.client.get("/.well-known/security.txt")
+        self.assertEqual(res1.status_code, 200)
+        self.assertIn("Contact: mailto:security@damdata.io", res1.text)
+        self.assertIn("text/plain", res1.headers["content-type"])
+
+        res2 = self.client.get("/security.txt")
+        self.assertEqual(res2.status_code, 200)
+        self.assertIn("Expires:", res2.text)
+
 
 if __name__ == "__main__":
     unittest.main()

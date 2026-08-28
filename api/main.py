@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import PlainTextResponse, RedirectResponse
 
 from api.config import get_settings
 from api.database import apply_migrations, close_db_pool, init_db_pool
@@ -98,6 +98,22 @@ def create_app() -> FastAPI:
     @app.get("/", include_in_schema=False)
     async def root():
         return RedirectResponse(url="/docs")
+
+    # RFC 9116 Responsible Security Vulnerability Disclosure Document
+    @app.get("/.well-known/security.txt", include_in_schema=False, response_class=PlainTextResponse)
+    @app.get("/security.txt", include_in_schema=False, response_class=PlainTextResponse)
+    async def security_txt():
+        return (
+            "# DamData Responsible Security & Vulnerability Disclosure Policy\n"
+            "# RFC 9116 Compliant Security Document\n\n"
+            "Contact: mailto:security@damdata.io\n"
+            "Contact: mailto:contact@damdata.io\n"
+            "Expires: 2027-12-31T23:59:59.000Z\n"
+            "Preferred-Languages: pl, en\n"
+            "Canonical: https://damdata.io/.well-known/security.txt\n"
+            "Policy: https://damdata.io/privacy\n"
+            "Hiring: https://damdata.io/\n"
+        )
 
     # Register Routers (Healthcheck probe excluded from public docs schema)
     app.include_router(health_router, include_in_schema=False)
