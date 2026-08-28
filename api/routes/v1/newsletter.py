@@ -58,13 +58,22 @@ async def subscribe_newsletter(
         await db.commit()
 
     # Dispatch welcome email with sample leads asynchronously
-    background_tasks.add_task(
-        email_service.send_newsletter_welcome_email,
-        email=email_clean,
-    )
+    if payload.source.startswith("WAITLIST_"):
+        background_tasks.add_task(
+            email_service.send_waitlist_early_access_email,
+            email=email_clean,
+            source=payload.source,
+        )
+        msg = "Dziękujemy! Twój kod rabatowy 30% oraz potwierdzenie Early Access zostały wysłane na Twój adres e-mail."
+    else:
+        background_tasks.add_task(
+            email_service.send_newsletter_welcome_email,
+            email=email_clean,
+        )
+        msg = "Dziękujemy! Zostałeś pomyślnie zapisany do cotygodniowego Raportu Nowych Firm DamData."
 
     return NewsletterResponse(
-        message="Dziękujemy! Zostałeś pomyślnie zapisany do cotygodniowego Raportu Nowych Firm DamData.",
+        message=msg,
         email=email_clean,
     )
 

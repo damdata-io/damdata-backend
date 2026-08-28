@@ -234,18 +234,32 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
 
         app.dependency_overrides[get_db] = lambda: mock_db
 
-        with patch.object(email_service, "send_newsletter_welcome_email", new_callable=AsyncMock) as mock_nl_welcome:
+        with (
+            patch.object(email_service, "send_newsletter_welcome_email", new_callable=AsyncMock) as mock_nl_welcome,
+            patch.object(email_service, "send_waitlist_early_access_email", new_callable=AsyncMock) as mock_wl_welcome,
+        ):
             mock_nl_welcome.return_value = {"id": "msg_nl"}
+            mock_wl_welcome.return_value = {"id": "msg_wl"}
 
-            # 1. Subscribe to newsletter
+            # 1. Subscribe to generic newsletter
             sub_resp = self.client.post(
                 "/api/v1/newsletter/subscribe",
                 json={"email": "newsletter.fan@example.com", "source": "LANDING_PAGE"},
             )
             self.assertEqual(sub_resp.status_code, 201)
             self.assertIn("zapisany", sub_resp.json()["message"])
+            mock_nl_welcome.assert_called_once_with(email="newsletter.fan@example.com")
 
-            # 2. 1-Click Unsubscribe via GET link with valid token
+            # 2. Subscribe to Czechia waitlist
+            wl_resp = self.client.post(
+                "/api/v1/newsletter/subscribe",
+                json={"email": "czechia.lead@example.com", "source": "WAITLIST_CZ"},
+            )
+            self.assertEqual(wl_resp.status_code, 201)
+            self.assertIn("rabatowy 30%", wl_resp.json()["message"])
+            mock_wl_welcome.assert_called_once_with(email="czechia.lead@example.com", source="WAITLIST_CZ")
+
+            # 3. 1-Click Unsubscribe via GET link with valid token
             from api.security import generate_unsubscribe_token
 
             unsub_token = generate_unsubscribe_token("newsletter.fan@example.com")
@@ -253,7 +267,7 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(unsub_resp.status_code, 200)
             self.assertIn("wypisany", unsub_resp.json()["message"])
 
-            # 3. 1-Click Unsubscribe with invalid token
+            # 4. 1-Click Unsubscribe with invalid token
             bad_unsub = self.client.get("/api/v1/newsletter/unsubscribe?token=fake_invalid_token")
             self.assertEqual(bad_unsub.status_code, 400)
 

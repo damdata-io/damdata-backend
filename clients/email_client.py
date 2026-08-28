@@ -843,6 +843,145 @@ class EmailClient:
             html_content=html_content,
         )
 
+    async def send_waitlist_early_access_email(
+        self,
+        email: str,
+        source: str = "WAITLIST_CZ",
+    ) -> dict[str, Any]:
+        """Sends personalized country early access and waitlist confirmation with 30% discount code."""
+        frontend_url = self.settings.FRONTEND_URL.rstrip("/")
+        unsub_url = self.get_unsubscribe_url(email)
+
+        country_code = source.replace("WAITLIST_", "").upper()
+        country_meta: dict[str, dict[str, str]] = {
+            "CZ": {
+                "name": "Czechy",
+                "flag": "🇨🇿",
+                "registers": "ARES (Administrativní registr), Sąd Rejestrowy (OR), Rejestr Płatników DPH VAT",
+                "forms": "s.r.o. (Spółki z o.o.), a.s. (Spółki Akcyjne), OSVČ (JDG)",
+                "coupon": "CZECHIA30",
+                "timeline": "Q4 2026",
+            },
+            "SK": {
+                "name": "Słowacja",
+                "flag": "🇸🇰",
+                "registers": "RPO (Register právnických osôb), Živnostenský register, IČ DPH",
+                "forms": "s.r.o., a.s., živnosť",
+                "coupon": "SLOVAKIA30",
+                "timeline": "Q4 2026",
+            },
+            "RO": {
+                "name": "Rumunia",
+                "flag": "🇷🇴",
+                "registers": "ONRC (Oficiul Național al Registrului Comerțului), ANAF (Rejestr TVA)",
+                "forms": "S.R.L., S.A., PFA",
+                "coupon": "ROMANIA30",
+                "timeline": "2027",
+            },
+            "HU": {
+                "name": "Węgry",
+                "flag": "🇭🇺",
+                "registers": "E-Cégjegyzék, NAV (Krajowa Administracja Podatkowa i Celna)",
+                "forms": "Kft., Zrt., Nyrt., Bt., Egyéni vállalkozó",
+                "coupon": "HUNGARY30",
+                "timeline": "2027",
+            },
+            "HR": {
+                "name": "Chorwacja",
+                "flag": "🇭🇷",
+                "registers": "Sudski Registar (Rejestr Sądowy), Obrtni Registar (JDG), Porezna Uprava (PDV)",
+                "forms": "d.o.o., j.d.o.o., Obrt, d.d.",
+                "coupon": "CROATIA30",
+                "timeline": "2027",
+            },
+            "DE": {
+                "name": "Niemcy",
+                "flag": "🇩🇪",
+                "registers": "Handelsregister (Rejestr Handlowy), Unternehmensregister, BZSt (USt-IdNr)",
+                "forms": "GmbH, UG (haftungsbeschränkt), AG, Gewerbe",
+                "coupon": "GERMANY30",
+                "timeline": "2027",
+            },
+            "LT": {
+                "name": "Litwa",
+                "flag": "🇱🇹",
+                "registers": "Registrų Centras, VMI (Inspekcja Podatkowa)",
+                "forms": "UAB, AB, MB, Individuali veikla",
+                "coupon": "BALTICS30",
+                "timeline": "2027",
+            },
+        }
+
+        info = country_meta.get(
+            country_code,
+            {
+                "name": "Rynek Europejski CEE",
+                "flag": "🇪🇺",
+                "registers": "Oficjalne rejestry gospodarcze i weryfikacja VAT",
+                "forms": "Spółki kapitałowe i jednoosobowe działalności",
+                "coupon": "EARLY30",
+                "timeline": "Wkrótce",
+            },
+        )
+
+        body = f"""
+        <div style="text-align: center; margin-bottom: 24px;">
+            <div style="font-size: 36px; line-height: 1; margin-bottom: 8px;">{info["flag"]}</div>
+            <h2 style="font-size: 20px; font-weight: 800; color: #ffffff; margin: 0;">
+                Potwierdzenie zapisu na Early Access: {html.escape(info["name"])}
+            </h2>
+        </div>
+
+        <p style="margin-bottom: 16px; line-height: 1.6; color: #cbd5e1;">
+            Dziękujemy za dołączenie do priorytetowej listy oczekujących na uruchomienie strumienia danych dla rynku <strong>{html.escape(info["name"])}</strong>.
+        </p>
+
+        <!-- VIP Coupon Box -->
+        <div style="background: linear-gradient(135deg, rgba(6,194,180,0.15), rgba(59,130,246,0.15)); border: 1px solid rgba(6,194,180,0.4); border-radius: 16px; padding: 22px; text-align: center; margin: 24px 0; box-shadow: 0 0 25px rgba(6,194,180,0.2);">
+            <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #2dd4bf; letter-spacing: 1.5px; margin-bottom: 6px;">
+                🎁 Twój Dedykowany Kod Rabatowy (-30%)
+            </div>
+            <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 28px; font-weight: 900; color: #ffffff; letter-spacing: 3px; margin: 8px 0;">
+                {html.escape(info["coupon"])}
+            </div>
+            <div style="font-size: 12px; color: #94a3b8; max-width: 420px; margin: 0 auto; line-height: 1.5;">
+                Kod został zarezerwowany dla Twojego adresu e-mail i pozwoli aktywować dowolny pakiet z 30% zniżką na zawsze w momencie oficjalnej premiery.
+            </div>
+        </div>
+
+        <div style="background-color: #0b0f19; border: 1px solid #1e293b; border-radius: 12px; padding: 18px; margin: 20px 0;">
+            <div style="font-size: 12px; font-weight: 700; color: #38bdf8; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 0.5px;">
+                Co otrzymasz w dniu premiery ({html.escape(info["timeline"])}):
+            </div>
+            <ul style="margin: 0; padding-left: 20px; color: #cbd5e1; font-size: 13px; line-height: 1.8;">
+                <li>Błyskawiczny feed nowo powstałych podmiotów: <strong>{html.escape(info["forms"])}</strong>,</li>
+                <li>Oficjalne źródła: <em>{html.escape(info["registers"])}</em>,</li>
+                <li>Uniwersalny format JSON i Webhooki HTTP zgodne z polskim rejestrem CEIDG & KRS,</li>
+                <li>Dedykowane powiadomienie e-mail w momencie startu otwartych testów API.</li>
+            </ul>
+        </div>
+
+        <p style="font-size: 13px; color: #94a3b8; line-height: 1.6;">
+            W międzyczasie możesz bezpłatnie przetestować nasz polski feed rejestrów CEIDG & KRS oraz zweryfikować stan Białej Listy VAT.
+        </p>
+        """
+
+        html_content = self._get_base_template(
+            title=f"Early Access {info['name']} - Twój Kod Rabatowy -30%",
+            preheader=f"Oto Twój kod rabatowy {info['coupon']} na start rejestrów w kraju {info['name']}.",
+            body_html=body,
+            cta_text="Przetestuj Polskie Rejestry (Live Demo)",
+            cta_url=f"{frontend_url}/#leads",
+            unsubscribe_url=unsub_url,
+            lang="pl",
+        )
+
+        return await self.send_email(
+            to=email,
+            subject=f"{info['flag']} Jesteś na liście Early Access ({info['name']}) – Twój kod -30%: {info['coupon']}",
+            html_content=html_content,
+        )
+
     async def send_weekly_market_digest(
         self,
         email: str,
