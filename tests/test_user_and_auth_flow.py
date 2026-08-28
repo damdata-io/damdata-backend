@@ -10,10 +10,16 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from api.main import app
+from tests.test_integration_db import is_postgres_available
 
 
 class TestUserAuthAndDashboardFlow(unittest.TestCase):
     """Test suite verifying customer onboarding, JWT rotation, and user-scoped resource management."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not is_postgres_available():
+            raise unittest.SkipTest("PostgreSQL at 127.0.0.1:5432 is not reachable. Skipping auth integration tests.")
 
     def setUp(self):
         self.test_client_ctx = TestClient(app, raise_server_exceptions=True)
