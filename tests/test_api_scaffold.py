@@ -84,6 +84,16 @@ class TestApiScaffold(unittest.TestCase):
         cached_settings = get_settings()
         self.assertIs(settings.PROJECT_NAME, cached_settings.PROJECT_NAME)
 
+    def test_07_security_headers_and_hsts(self):
+        """Verifies that API responses include HSTS, X-Content-Type-Options, and frame protection."""
+        response = self.client.get("/api/v1/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Strict-Transport-Security", response.headers)
+        self.assertIn("max-age=31536000", response.headers["Strict-Transport-Security"])
+        self.assertEqual(response.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(response.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(response.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
+
 
 if __name__ == "__main__":
     unittest.main()

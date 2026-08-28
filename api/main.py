@@ -83,6 +83,17 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    # Security Headers Middleware (HSTS, X-Content-Type-Options, X-Frame-Options, etc.)
+    @app.middleware("http")
+    async def add_security_headers(request, call_next):
+        response = await call_next(request)
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Permissions-Policy"] = "geolocation=(), camera=(), microphone=()"
+        return response
+
     # Root redirect to documentation
     @app.get("/", include_in_schema=False)
     async def root():
