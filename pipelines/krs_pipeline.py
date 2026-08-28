@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import date, timedelta
+from datetime import date
 
 import psycopg
 from dotenv import load_dotenv
@@ -246,8 +246,7 @@ class KrsPipeline:
 
         with psycopg.connect(self.conn_str) as conn:
             if not date_from:
-                last_date = self.get_last_sync_date(conn)
-                date_from = last_date - timedelta(days=1) if last_date else today - timedelta(days=1)
+                date_from = today
 
             if not date_to:
                 date_to = today

@@ -146,10 +146,10 @@ class KrsClient:
         prioritizes newly registered entities (highest KRS numbers first),
         fetches OdpisAktualny for each, and yields validated batches of KrsRawOdpis models.
         """
-        current_date = date_from
+        current_date = date_to
         one_day = timedelta(days=1)
 
-        while current_date <= date_to:
+        while current_date >= date_from:
             print(f"📡 Querying KRS Hourly Bulletin for date: {current_date}...")
             krs_numbers = self.get_bulletin_changed_krs(current_date, hour_from=0, hour_to=23)
             # Prioritize highest KRS numbers (newest companies registered in court)
@@ -186,4 +186,4 @@ class KrsClient:
             if batch:
                 yield batch
 
-            current_date += one_day
+            current_date -= one_day

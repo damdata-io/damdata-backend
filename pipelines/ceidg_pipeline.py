@@ -1,6 +1,6 @@
 import json
 import os
-from datetime import date, timedelta
+from datetime import date
 
 import psycopg
 from dotenv import load_dotenv
@@ -215,11 +215,7 @@ class CeidgPipeline:
 
         with psycopg.connect(self.conn_str) as conn:
             if not date_from:
-                if full_history:
-                    date_from = date(2018, 1, 1)  # CEIDG v3 API requires dataOd parameter
-                else:
-                    last_date = self.get_last_sync_date(conn)
-                    date_from = last_date - timedelta(days=1) if last_date else today - timedelta(days=2)
+                date_from = date(2018, 1, 1) if full_history else today
 
             if not date_to:
                 date_to = today
