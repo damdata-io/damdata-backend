@@ -47,16 +47,29 @@ class TestSupportApi(unittest.TestCase):
         self.assertIn("Trial", data["reply"])
         self.assertIn("Basic", data["reply"])
 
-        # Test data sources
-        resp_sources = self.client.post(
+        # Test SLA query in English
+        resp_sla_en = self.client.post(
             "/api/v1/support/chat",
             json={
-                "messages": [{"role": "user", "content": "Skąd pochodzą dane firm w Waszej bazie?"}],
+                "messages": [{"role": "user", "content": "do you have SLA in pro or enterprise plans"}],
             },
         )
-        self.assertEqual(resp_sources.status_code, 200)
-        self.assertIn("CEIDG", resp_sources.json()["reply"])
-        self.assertIn("KRS", resp_sources.json()["reply"])
+        self.assertEqual(resp_sla_en.status_code, 200)
+        self.assertIn("SLA", resp_sla_en.json()["reply"])
+        self.assertIn("Enterprise", resp_sla_en.json()["reply"])
+        self.assertIn("99.9%", resp_sla_en.json()["reply"])
+
+        # Test SLA query in Polish
+        resp_sla_pl = self.client.post(
+            "/api/v1/support/chat",
+            json={
+                "messages": [{"role": "user", "content": "Czy oferujecie gwarancję SLA w planach biznesowych?"}],
+            },
+        )
+        self.assertEqual(resp_sla_pl.status_code, 200)
+        self.assertIn("SLA", resp_sla_pl.json()["reply"])
+        self.assertIn("Enterprise", resp_sla_pl.json()["reply"])
+        self.assertIn("99.9%", resp_sla_pl.json()["reply"])
 
     def test_02_create_ticket_endpoint(self):
         """Verifies creating a ticket stores record with automatic AI suggested reply."""

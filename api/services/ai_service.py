@@ -222,24 +222,186 @@ class AISupportService:
         }
 
     def _generate_smart_fallback(self, messages: list[dict[str, str]]) -> dict[str, Any]:
-        """Rule-based intelligent knowledge base engine for zero-dependency operation."""
+        """Rule-based intelligent bilingual knowledge base engine with deep intent routing."""
         last_msg = (messages[-1].get("content", "") if messages else "").lower()
 
-        # Pricing & Trial queries
-        if any(w in last_msg for w in ("cena", "cennik", "koszt", "ile kosztuje", "price", "pricing", "plan")):
-            reply = (
-                "W DamData oferujemy elastyczne plany dopasowane do skali biznesu:\n\n"
-                "• **7-Dniowy Trial (0 zł)**: 50 darmowych leadów, test filtrów i klucza API.\n"
-                "• **Basic (199 zł / 49 € / mc)**: 1 000 leadów miesięcznie, eksport CSV/Excel.\n"
-                "• **Pro (599 zł / 149 € / mc)**: 10 000 leadów miesięcznie, pełny dostęp do REST API (120 req/min) i Webhooki.\n"
-                "• **Enterprise (1 599 zł / 399 € / mc)**: Nielimitowane leady, 600 req/min i dedykowany SLA.\n\n"
-                "Przy płatności rocznej otrzymujesz **-20% rabatu**! Czy chcesz przetestować darmowy Trial?"
+        # Robust bilingual language detection
+        pl_markers = (
+            "czy",
+            "jak",
+            "ile",
+            "cennik",
+            "koszt",
+            "firm",
+            "bazy",
+            "rejestr",
+            "działa",
+            "polsce",
+            "zł",
+            "pln",
+            "dostęp",
+            "darmow",
+            "spółk",
+            "działaln",
+            "proszę",
+            "dzień dobry",
+            "witam",
+            "pomoc",
+        )
+        has_pl_diacritics = bool(re.search(r"[ąćęłńóśźż]", last_msg))
+        has_pl_words = any(re.search(rf"\b{re.escape(w)}", last_msg) for w in pl_markers)
+
+        en_markers = (
+            "do you",
+            "how to",
+            "how do",
+            "what is",
+            "what are",
+            "is there",
+            "are there",
+            "can i",
+            "can you",
+            "tell me",
+            "please",
+            "hello",
+            "pricing",
+            "features",
+            "does it",
+            "have you",
+            "who is",
+        )
+        has_en_markers = any(w in last_msg for w in en_markers)
+
+        # Classify language
+        if has_pl_diacritics or has_pl_words:
+            is_en = False
+        elif has_en_markers:
+            is_en = True
+        else:
+            # Fallback to English only if unambiguous English words exist
+            is_en = bool(
+                re.search(r"\b(price|pricing|cost|plans|plan|sla|uptime|support|trial|lead|leads|free)\b", last_msg)
             )
-        # Data Sources & Registers
+
+        # 1. SLA, Uptime & Guarantees
+        if any(w in last_msg for w in ("sla", "uptime", "guarantee", "gwarancj", "dostępność", "dostepnosc")):
+            if is_en:
+                reply = (
+                    "Yes! In DamData, we offer a formal **Service Level Agreement (SLA)** with a **99.9% uptime guarantee** "
+                    "and **1-hour priority response time** in our **Enterprise Plan** (399 € / 1,599 PLN / mo).\n\n"
+                    "For **Pro Plan** users (149 € / 599 PLN / mo), we provide high-availability REST API access (120 req/min) "
+                    "and priority technical support (< 12h response).\n\n"
+                    "Would you like to speak with our technical team about custom Enterprise SLA requirements?"
+                )
+            else:
+                reply = (
+                    "Tak! W DamData formalną umowę **Service Level Agreement (SLA)** z **gwarancją dostępności 99.9%** "
+                    "oraz priorytetowym czasem reakcji < 1h oferujemy w planie **Enterprise** (399 € / 1 599 zł / mc).\n\n"
+                    "W planie **Pro** (149 € / 599 zł / mc) zapewniamy wysoką dostępność REST API (120 req/min) oraz priorytetowe "
+                    "wsparcie techniczne (< 12h).\n\n"
+                    "Czy chciałbyś porozmawiać o dedykowanych warunkach SLA dla Twojej firmy?"
+                )
+
+        # 2. Pricing & Subscriptions (Check before generic trial queries)
+        elif any(
+            w in last_msg
+            for w in (
+                "cena",
+                "cennik",
+                "koszt",
+                "ile kosztuje",
+                "price",
+                "pricing",
+                "cost",
+                "plan",
+                "plans",
+                "subskrypcj",
+                "subscription",
+            )
+        ):
+            if is_en:
+                reply = (
+                    "DamData offers flexible tiers tailored to your outbound sales scale:\n\n"
+                    "• **7-Day Free Trial (0 €)**: 50 free leads, filter testing, and REST API key.\n"
+                    "• **Basic (49 € / 199 PLN / mo)**: 1,000 leads/mo, web explorer, CSV/Excel export.\n"
+                    "• **Pro (149 € / 599 PLN / mo)**: 10,000 leads/mo, REST API (120 req/min), Real-Time Webhooks.\n"
+                    "• **Enterprise (399 € / 1,599 PLN / mo)**: Unlimited leads, 600 req/min, dedicated account manager & SLA.\n\n"
+                    "💡 Annual billing includes a **-20% discount**!"
+                )
+            else:
+                reply = (
+                    "W DamData oferujemy elastyczne plany dopasowane do skali biznesu:\n\n"
+                    "• **7-Dniowy Trial (0 zł)**: 50 darmowych leadów, test filtrów i klucza API.\n"
+                    "• **Basic (199 zł / 49 € / mc)**: 1 000 leadów miesięcznie, eksport CSV/Excel.\n"
+                    "• **Pro (599 zł / 149 € / mc)**: 10 000 leadów miesięcznie, pełny dostęp do REST API (120 req/min) i Webhooki.\n"
+                    "• **Enterprise (1 599 zł / 399 € / mc)**: Nielimitowane leady, 600 req/min i dedykowany SLA.\n\n"
+                    "💡 Przy płatności rocznej otrzymujesz **-20% rabatu**!"
+                )
+
+        # 3. Free Trial / Testing
+        elif any(w in last_msg for w in ("trial", "darmow", "za darmo", "test", "free", "okres próbn", "okres probn")):
+            if is_en:
+                reply = (
+                    "You can test DamData completely free for 7 days!\n\n"
+                    "• **7-Day Free Trial (0 € / 0 PLN)**: 50 free leads, full access to industry & regional filters, and REST API access.\n"
+                    "• No credit card required to start.\n\n"
+                    "Would you like to register your free account now?"
+                )
+            else:
+                reply = (
+                    "Możesz przetestować DamData całkowicie bezpłatnie przez 7 dni!\n\n"
+                    "• **7-Dniowy Darmowy Trial (0 zł)**: 50 darmowych leadów, test filtrów branżowych PKD i lokalizacji oraz klucz do REST API.\n"
+                    "• Do założenia konta nie jest wymagana karta płatnicza.\n\n"
+                    "Czy chcesz odebrać darmowy dostęp próbny?"
+                )
+
+        # 4. Regional Coverage & CEE Expansion
+        elif any(
+            w in last_msg
+            for w in (
+                "czech",
+                "slovakia",
+                "słowacj",
+                "slowacj",
+                "hungary",
+                "węgr",
+                "wegr",
+                "romania",
+                "rumuni",
+                "cee",
+                "kraj",
+                "country",
+                "countries",
+                "coverage",
+                "zasięg",
+                "zasieg",
+            )
+        ):
+            if is_en:
+                reply = (
+                    "DamData is building the unified data engine for Central & Eastern Europe (CEE):\n\n"
+                    "• 🇵🇱 **Poland (Live Now)**: CEIDG, KRS, MF VAT White List (49,500+ active companies, live 24/7 stream).\n"
+                    "• 🇨🇿 **Czechia (Upcoming)**: ARES registry.\n"
+                    "• 🇸🇰 **Slovakia (Upcoming)**: RPO business register.\n"
+                    "• 🇷🇴 **Romania & 🇭🇺 Hungary**: ONRC and NAV registries (Roadmap).\n\n"
+                    "All registers are standardized to one unified JSON schema and NACE Rev. 2 industry codes."
+                )
+            else:
+                reply = (
+                    "DamData buduje jednolity hub danych gospodarczych dla Europy Środkowo-Wschodniej (CEE):\n\n"
+                    "• 🇵🇱 **Polska (Dostępne Live)**: CEIDG, KRS, Biała Lista VAT (49 500+ firm, strumień 24/7 w czasie rzeczywistym).\n"
+                    "• 🇨🇿 **Czechy (Premiera wkrótce)**: rejestr ARES.\n"
+                    "• 🇸🇰 **Słowacja (Premiera wkrótce)**: rejestr RPO.\n"
+                    "• 🇷🇴 **Rumunia & 🇭🇺 Węgry**: rejestry ONRC oraz NAV (Roadmapa).\n\n"
+                    "Wszystkie rynki standaryzujemy do jednego uniwersalnego formatu API i kodów NACE/PKD."
+                )
+
+        # 5. Data Sources & Registers
         elif any(
             w in last_msg
             for w in (
                 "źródł",
+                "zrodl",
                 "ceidg",
                 "krs",
                 "rejestr",
@@ -249,64 +411,129 @@ class AISupportService:
                 "dane",
                 "baza",
                 "bazy",
+                "source",
                 "sources",
                 "vat",
                 "biała lista",
+                "biala lista",
+                "white list",
             )
         ):
-            reply = (
-                "Dane w DamData pochodzą bezpośrednio z oficjalnych rejestrów gospodarczych:\n\n"
-                "1. **CEIDG** – Jednoosobowe działalności gospodarcze (JDG).\n"
-                "2. **KRS** – Spółki z o.o., S.A., komandytowe i partnerskie.\n"
-                "3. **Biała Lista VAT (Ministerstwo Finansów)** – Automatyczna weryfikacja statusu VAT czynnego i rachunków bankowych.\n\n"
-                "Baza jest synchronizowana i deduplikowana 24/7 w czasie rzeczywistym."
+            if is_en:
+                reply = (
+                    "Our database is populated directly from official, governmental registries 24/7:\n\n"
+                    "1. **CEIDG** – Polish Sole Proprietorships (JDG).\n"
+                    "2. **KRS** – Polish Commercial Companies (LLC / Sp. z o.o., Joint-Stock / S.A., Partnerships).\n"
+                    "3. **VAT White List (Ministry of Finance)** – Real-time verification of active VAT status and registered IBAN bank accounts.\n\n"
+                    "Every record is deduplicated, normalized, and refreshed in sub-60s cycles."
+                )
+            else:
+                reply = (
+                    "Dane w DamData pochodzą bezpośrednio z oficjalnych rejestrów państwowych:\n\n"
+                    "1. **CEIDG** – Jednoosobowe działalności gospodarcze (JDG).\n"
+                    "2. **KRS** – Spółki z o.o., S.A., komandytowe i partnerskie.\n"
+                    "3. **Biała Lista VAT (Ministerstwo Finansów)** – Automatyczna weryfikacja statusu VAT czynnego i rachunków bankowych.\n\n"
+                    "Baza jest synchronizowana i deduplikowana 24/7 w czasie rzeczywistym."
+                )
+
+        # 6. GDPR / RODO Compliance
+        elif any(w in last_msg for w in ("rodo", "gdpr", "legal", "prawo", "zgodn", "compliance", "legaln")):
+            if is_en:
+                reply = (
+                    "Yes, using DamData is **100% legal and GDPR compliant**.\n\n"
+                    "All records originate from public, legally open registers (CEIDG, KRS). Under **Article 6(1)(f) of GDPR**, "
+                    "processing publicly registered business data for direct B2B marketing constitutes a legitimate commercial interest."
+                )
+            else:
+                reply = (
+                    "Tak, korzystanie z bazy DamData jest **w 100% legalne i zgodne z RODO**.\n\n"
+                    "Dane pochodzą z publicznych rejestrów jawnych (CEIDG, KRS). Zgodnie z art. 6 ust. 1 lit. f RODO, "
+                    "przetwarzanie danych firmowych w celach marketingu bezpośredniego B2B stanowi prawnie uzasadniony interes administratora."
+                )
+
+        # 7. API, Webhooks & Technical Specs
+        elif any(
+            w in last_msg
+            for w in (
+                "api",
+                "webhook",
+                "integracj",
+                "curl",
+                "swagger",
+                "docs",
+                "klucz",
+                "token",
+                "rate limit",
+                "req/min",
             )
-        # GDPR / RODO
-        elif any(w in last_msg for w in ("rodo", "gdpr", "legaln", "prawo", "zgodn")):
-            reply = (
-                "Tak, korzystanie z bazy DamData jest **w 100% legalne i zgodne z RODO**.\n\n"
-                "Dane pochodzą z publicznych rejestrów jawnych (CEIDG, KRS). Zgodnie z art. 6 ust. 1 lit. f RODO, "
-                "przetwarzanie danych firmowych w celach marketingu bezpośredniego B2B stanowi prawnie uzasadniony interes administratora."
-            )
-        # API & Webhooks
-        elif any(w in last_msg for w in ("api", "webhook", "integracj", "curl", "swagger", "docs", "klucz")):
-            reply = (
-                "DamData posiada nowoczesne, asynchroniczne REST API z opóźnieniem < 2ms:\n\n"
-                "• **Dokumentacja Swagger**: dostępna pod adresem `api.damdata.io/docs`\n"
-                "• **Autoryzacja**: nagłówek `X-API-Key: dam_live_<sekret>`\n"
-                "• **Webhooks**: wysyłane natychmiast po rejestracji nowej firmy z podpisem HMAC-SHA256.\n\n"
-                "Klucz API generujesz natychmiast po założeniu darmowego konta w zakładce *Klucze API*."
-            )
-        # Contact / Human Help / Enterprise
+        ):
+            if is_en:
+                reply = (
+                    "DamData provides a high-speed, asynchronous REST API with sub-2ms query latency:\n\n"
+                    "• **Authentication**: Header `X-API-Key: dam_live_<key>`\n"
+                    "• **Webhooks**: Real-time HTTP push events with HMAC-SHA256 signatures (`X-DamData-Signature`)\n"
+                    "• **Rate Limits**: 120 req/min (Pro), 600 req/min (Enterprise)\n"
+                    "• **Interactive Docs**: Available at `api.damdata.io/docs` (OpenAPI / Swagger).\n\n"
+                    "You can generate API keys directly in your dashboard!"
+                )
+            else:
+                reply = (
+                    "DamData posiada nowoczesne, asynchroniczne REST API z opóźnieniem < 2ms:\n\n"
+                    "• **Dokumentacja Swagger**: dostępna pod adresem `api.damdata.io/docs`\n"
+                    "• **Autoryzacja**: nagłówek `X-API-Key: dam_live_<sekret>`\n"
+                    "• **Webhooks**: wysyłane natychmiast po rejestracji nowej firmy z podpisem HMAC-SHA256.\n"
+                    "• **Limity**: 120 zapytań/min (Pro), 600 zapytań/min (Enterprise).\n\n"
+                    "Klucz API wygenerujesz od razu w panelu klienta w zakładce *Klucze API*."
+                )
+
+        # 8. Contact & Human Helpdesk
         elif any(
             w in last_msg
             for w in (
                 "kontakt",
                 "człowiek",
+                "czlowiek",
                 "konsultant",
                 "pomoc",
                 "support",
                 "telefon",
                 "mail",
-                "student",
                 "helpdesk",
+                "contact",
+                "human",
+                "ticket",
             )
         ):
-            reply = (
-                "Chętnie połączę Cię z naszym zespołem! Możesz opisać swoje zapytanie lub zostawić adres e-mail poniżej, "
-                "a nasz doradca skontaktuje się z Tobą najszybciej jak to możliwe."
-            )
+            if is_en:
+                reply = (
+                    "We'd love to connect you with our team! You can switch to the **Submit Ticket / Helpdesk** tab "
+                    "or leave your email address here, and our specialist will reach out promptly."
+                )
+            else:
+                reply = (
+                    "Chętnie połączę Cię z naszym zespołem! Możesz opisać swoje zapytanie lub zostawić adres e-mail poniżej, "
+                    "a nasz doradca skontaktuje się z Tobą najszybciej jak to możliwe."
+                )
+
+        # Default Fallback
         else:
-            reply = (
-                "Jestem oficjalnym Asystentem DamData. Mogę odpowiedzieć na Twoje pytania dotyczące bazy firm, "
-                "cennika, weryfikacji VAT, integracji REST API oraz 7-dniowego darmowego okresu próbnego.\n\n"
-                "O co chciałbyś zapytać?"
-            )
+            if is_en:
+                reply = (
+                    "I am the DamData AI Copilot. I can assist you with business registry data, pricing tiers, "
+                    "VAT White List verification, REST API & Webhooks integration, and your 7-day free trial.\n\n"
+                    "How can I help you today?"
+                )
+            else:
+                reply = (
+                    "Jestem oficjalnym Asystentem DamData. Mogę odpowiedzieć na Twoje pytania dotyczące bazy firm, "
+                    "cennika, weryfikacji VAT, integracji REST API oraz 7-dniowego darmowego okresu próbnego.\n\n"
+                    "O co chciałbyś zapytać?"
+                )
 
         return {
             "reply": reply,
             "provider": "smart_rules",
-            "model": "damdata-knowledge-engine-v1",
+            "model": "damdata-knowledge-engine-v2",
         }
 
 
