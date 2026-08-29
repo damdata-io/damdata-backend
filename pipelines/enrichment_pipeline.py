@@ -68,6 +68,38 @@ class EnrichmentPipeline:
             },
         )
 
+    async def upsert_contact_async(self, cur: Any, contact: CompanyContactCreate) -> None:
+        """Idempotently saves or updates a company contact record on an async cursor."""
+        sql = """
+            INSERT INTO company_contacts (
+                company_id, contact_type, value, label, source, is_verified, is_primary, is_custom_domain, confidence_score, updated_at
+            )
+            VALUES (
+                %(company_id)s, %(contact_type)s, %(value)s, %(label)s, %(source)s, %(is_verified)s, %(is_primary)s, %(is_custom_domain)s, %(confidence_score)s, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (company_id, contact_type, value) DO UPDATE SET
+                label = COALESCE(EXCLUDED.label, company_contacts.label),
+                is_verified = EXCLUDED.is_verified,
+                is_primary = EXCLUDED.is_primary,
+                is_custom_domain = EXCLUDED.is_custom_domain,
+                confidence_score = EXCLUDED.confidence_score,
+                updated_at = CURRENT_TIMESTAMP;
+        """
+        await cur.execute(
+            sql,
+            {
+                "company_id": contact.company_id,
+                "contact_type": contact.contact_type,
+                "value": contact.value,
+                "label": contact.label,
+                "source": contact.source,
+                "is_verified": contact.is_verified,
+                "is_primary": contact.is_primary,
+                "is_custom_domain": contact.is_custom_domain,
+                "confidence_score": contact.confidence_score,
+            },
+        )
+
     def upsert_social(self, cur: psycopg.Cursor, social: CompanySocialCreate) -> None:
         """Idempotently records social media profile links."""
         sql = """
@@ -80,6 +112,27 @@ class EnrichmentPipeline:
             ON CONFLICT (company_id, platform, profile_url) DO NOTHING;
         """
         cur.execute(
+            sql,
+            {
+                "company_id": social.company_id,
+                "platform": social.platform,
+                "profile_url": social.profile_url,
+                "handle": social.handle,
+            },
+        )
+
+    async def upsert_social_async(self, cur: Any, social: CompanySocialCreate) -> None:
+        """Idempotently records social media profile links on an async cursor."""
+        sql = """
+            INSERT INTO company_socials (
+                company_id, platform, profile_url, handle
+            )
+            VALUES (
+                %(company_id)s, %(platform)s, %(profile_url)s, %(handle)s
+            )
+            ON CONFLICT (company_id, platform, profile_url) DO NOTHING;
+        """
+        await cur.execute(
             sql,
             {
                 "company_id": social.company_id,
@@ -110,6 +163,40 @@ class EnrichmentPipeline:
                 updated_at = CURRENT_TIMESTAMP;
         """
         cur.execute(
+            sql,
+            {
+                "company_id": state.company_id,
+                "status": state.status,
+                "discovered_domain": state.discovered_domain,
+                "discovered_website": state.discovered_website,
+                "emails_count": state.emails_count,
+                "phones_count": state.phones_count,
+                "socials_count": state.socials_count,
+                "error_reason": state.error_reason,
+            },
+        )
+
+    async def upsert_enrichment_state_async(self, cur: Any, state: CompanyEnrichmentStateCreate) -> None:
+        """Tracks the enrichment status, discovered domain, and contact counts on an async cursor."""
+        sql = """
+            INSERT INTO company_enrichment_state (
+                company_id, status, discovered_domain, discovered_website, emails_count, phones_count, socials_count, error_reason, last_enriched_at, updated_at
+            )
+            VALUES (
+                %(company_id)s, %(status)s, %(discovered_domain)s, %(discovered_website)s, %(emails_count)s, %(phones_count)s, %(socials_count)s, %(error_reason)s, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (company_id) DO UPDATE SET
+                status = EXCLUDED.status,
+                discovered_domain = COALESCE(EXCLUDED.discovered_domain, company_enrichment_state.discovered_domain),
+                discovered_website = COALESCE(EXCLUDED.discovered_website, company_enrichment_state.discovered_website),
+                emails_count = EXCLUDED.emails_count,
+                phones_count = EXCLUDED.phones_count,
+                socials_count = EXCLUDED.socials_count,
+                error_reason = EXCLUDED.error_reason,
+                last_enriched_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP;
+        """
+        await cur.execute(
             sql,
             {
                 "company_id": state.company_id,
@@ -221,7 +308,7 @@ class EnrichmentPipeline:
 
     async def enrich_company_online(
         self,
-        conn: psycopg.Connection | Any,
+        conn: Any,
         company_id: str,
         name: str,
         tax_id: str | None = None,
@@ -231,31 +318,56 @@ class EnrichmentPipeline:
     ) -> dict[str, Any]:
         """
         Asynchronously enriches company by crawling its website or digital footprint.
+        Supports both psycopg.AsyncConnection and synchronous psycopg.Connection.
         """
-        # If no website provided, attempt to infer from name / tax_id / contacts
+        import inspect
+
+        is_async = hasattr(conn, "commit") and inspect.iscoroutinefunction(conn.commit)
         target_website = website_hint
 
         if not target_website:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT value FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' LIMIT 1;",
-                    (company_id,),
-                )
-                row = cur.fetchone()
-                if row:
-                    target_website = row[0]
+            if is_async:
+                async with conn.cursor() as cur:
+                    await cur.execute(
+                        "SELECT value FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' LIMIT 1;",
+                        (company_id,),
+                    )
+                    row = await cur.fetchone()
+                    if row:
+                        target_website = row[0]
+            else:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SELECT value FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' LIMIT 1;",
+                        (company_id,),
+                    )
+                    row = cur.fetchone()
+                    if row:
+                        target_website = row[0]
 
         if not target_website:
-            with conn.cursor() as cur:
-                self.upsert_enrichment_state(
-                    cur,
-                    CompanyEnrichmentStateCreate(
-                        company_id=company_id,
-                        status="NOT_FOUND",
-                        error_reason="No website URL provided or discoverable in public registers",
-                    ),
-                )
-                conn.commit()
+            if is_async:
+                async with conn.cursor() as cur:
+                    await self.upsert_enrichment_state_async(
+                        cur,
+                        CompanyEnrichmentStateCreate(
+                            company_id=company_id,
+                            status="NOT_FOUND",
+                            error_reason="No website URL provided or discoverable in public registers",
+                        ),
+                    )
+                    await conn.commit()
+            else:
+                with conn.cursor() as cur:
+                    self.upsert_enrichment_state(
+                        cur,
+                        CompanyEnrichmentStateCreate(
+                            company_id=company_id,
+                            status="NOT_FOUND",
+                            error_reason="No website URL provided or discoverable in public registers",
+                        ),
+                    )
+                    conn.commit()
             return {"status": "NOT_FOUND", "emails": [], "phones": [], "socials": []}
 
         # Perform asynchronous website crawl
@@ -266,67 +378,130 @@ class EnrichmentPipeline:
         socials = crawl_res.get("socials", [])
         domain = crawl_res.get("domain")
 
-        with conn.cursor() as cur:
-            # Save discovered emails
-            for em in emails:
-                self.upsert_contact(
+        if is_async:
+            async with conn.cursor() as cur:
+                # Save discovered emails
+                for em in emails:
+                    await self.upsert_contact_async(
+                        cur,
+                        CompanyContactCreate(
+                            company_id=company_id,
+                            contact_type="EMAIL",
+                            value=em["value"],
+                            label=em.get("label", "Kontakt"),
+                            source="WEBSITE_CRAWLER",
+                            is_verified=em.get("is_verified", False),
+                            is_primary=em.get("is_primary", False),
+                            is_custom_domain=em.get("is_custom_domain", True),
+                            confidence_score=em.get("confidence_score", 0.90),
+                        ),
+                    )
+
+                # Save discovered phones
+                for ph in phones:
+                    await self.upsert_contact_async(
+                        cur,
+                        CompanyContactCreate(
+                            company_id=company_id,
+                            contact_type=ph["type"],
+                            value=ph["value"],
+                            label=ph.get("label", "Telefon"),
+                            source="WEBSITE_CRAWLER",
+                            is_verified=True,
+                            is_primary=ph.get("is_primary", False),
+                            is_custom_domain=True,
+                            confidence_score=ph.get("confidence_score", 0.90),
+                        ),
+                    )
+
+                # Save discovered social links
+                for soc in socials:
+                    await self.upsert_social_async(
+                        cur,
+                        CompanySocialCreate(
+                            company_id=company_id,
+                            platform=soc["platform"],
+                            profile_url=soc["profile_url"],
+                            handle=soc.get("handle"),
+                        ),
+                    )
+
+                # Record final enrichment state
+                await self.upsert_enrichment_state_async(
                     cur,
-                    CompanyContactCreate(
+                    CompanyEnrichmentStateCreate(
                         company_id=company_id,
-                        contact_type="EMAIL",
-                        value=em["value"],
-                        label=em.get("label", "Kontakt"),
-                        source="WEBSITE_CRAWLER",
-                        is_verified=em.get("is_verified", False),
-                        is_primary=em.get("is_primary", False),
-                        is_custom_domain=em.get("is_custom_domain", True),
-                        confidence_score=em.get("confidence_score", 0.90),
+                        status="ENRICHED" if (emails or phones or socials) else "NOT_FOUND",
+                        discovered_domain=domain,
+                        discovered_website=target_website,
+                        emails_count=len(emails),
+                        phones_count=len(phones),
+                        socials_count=len(socials),
                     ),
                 )
+                await conn.commit()
+        else:
+            with conn.cursor() as cur:
+                # Save discovered emails
+                for em in emails:
+                    self.upsert_contact(
+                        cur,
+                        CompanyContactCreate(
+                            company_id=company_id,
+                            contact_type="EMAIL",
+                            value=em["value"],
+                            label=em.get("label", "Kontakt"),
+                            source="WEBSITE_CRAWLER",
+                            is_verified=em.get("is_verified", False),
+                            is_primary=em.get("is_primary", False),
+                            is_custom_domain=em.get("is_custom_domain", True),
+                            confidence_score=em.get("confidence_score", 0.90),
+                        ),
+                    )
 
-            # Save discovered phones
-            for ph in phones:
-                self.upsert_contact(
+                # Save discovered phones
+                for ph in phones:
+                    self.upsert_contact(
+                        cur,
+                        CompanyContactCreate(
+                            company_id=company_id,
+                            contact_type=ph["type"],
+                            value=ph["value"],
+                            label=ph.get("label", "Telefon"),
+                            source="WEBSITE_CRAWLER",
+                            is_verified=True,
+                            is_primary=ph.get("is_primary", False),
+                            is_custom_domain=True,
+                            confidence_score=ph.get("confidence_score", 0.90),
+                        ),
+                    )
+
+                # Save discovered social links
+                for soc in socials:
+                    self.upsert_social(
+                        cur,
+                        CompanySocialCreate(
+                            company_id=company_id,
+                            platform=soc["platform"],
+                            profile_url=soc["profile_url"],
+                            handle=soc.get("handle"),
+                        ),
+                    )
+
+                # Record final enrichment state
+                self.upsert_enrichment_state(
                     cur,
-                    CompanyContactCreate(
+                    CompanyEnrichmentStateCreate(
                         company_id=company_id,
-                        contact_type=ph["type"],
-                        value=ph["value"],
-                        label=ph.get("label", "Telefon"),
-                        source="WEBSITE_CRAWLER",
-                        is_verified=True,
-                        is_primary=ph.get("is_primary", False),
-                        is_custom_domain=True,
-                        confidence_score=ph.get("confidence_score", 0.90),
+                        status="ENRICHED" if (emails or phones or socials) else "NOT_FOUND",
+                        discovered_domain=domain,
+                        discovered_website=target_website,
+                        emails_count=len(emails),
+                        phones_count=len(phones),
+                        socials_count=len(socials),
                     ),
                 )
-
-            # Save discovered social links
-            for soc in socials:
-                self.upsert_social(
-                    cur,
-                    CompanySocialCreate(
-                        company_id=company_id,
-                        platform=soc["platform"],
-                        profile_url=soc["profile_url"],
-                        handle=soc.get("handle"),
-                    ),
-                )
-
-            # Record final enrichment state
-            self.upsert_enrichment_state(
-                cur,
-                CompanyEnrichmentStateCreate(
-                    company_id=company_id,
-                    status="ENRICHED" if (emails or phones or socials) else "NOT_FOUND",
-                    discovered_domain=domain,
-                    discovered_website=target_website,
-                    emails_count=len(emails),
-                    phones_count=len(phones),
-                    socials_count=len(socials),
-                ),
-            )
-            conn.commit()
+                conn.commit()
 
         return {
             "status": "ENRICHED" if (emails or phones or socials) else "NOT_FOUND",
