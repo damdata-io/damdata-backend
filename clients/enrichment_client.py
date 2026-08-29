@@ -310,6 +310,187 @@ class EnrichmentExtractor:
         return results
 
     @staticmethod
+    def decode_cloudflare_email(cfemail: str) -> str | None:
+        """Decodes Cloudflare email-protection hex obfuscated string."""
+        try:
+            r = int(cfemail[:2], 16)
+            email_chars = [chr(int(cfemail[i : i + 2], 16) ^ r) for i in range(2, len(cfemail), 2)]
+            return "".join(email_chars)
+        except Exception:
+            return None
+
+    @classmethod
+    def clean_company_brand(cls, name: str) -> str:
+        """Removes legal suffixes from company name to get the core trading brand."""
+        legal_suffixes = [
+            r"\bSPÓŁKA\s+Z\s+OGRANICZONĄ\s+ODPOWIEDZIALNOŚCIĄ\b",
+            r"\bSPÓŁKA\s+Z\s+O\.?\s*O\.?",
+            r"\bSP\.?\s*Z\s*O\.?\s*O\.?",
+            r"\bSPÓŁKA\s+AKCYJNA\b",
+            r"\bS\.?\s*A\.?",
+            r"\bSPÓŁKA\s+KOMANDYTOWA\b",
+            r"\bSP\.?\s*K\.?",
+            r"\bSPÓŁKA\s+JAWNA\b",
+            r"\bSP\.?\s*J\.?",
+            r"\bPROSTA\s+SPÓŁKA\s+AKCYJNA\b",
+            r"\bP\.?\s*S\.?\s*A\.?",
+            r"\bSPÓŁKA\s+CYWILNA\b",
+            r"\bS\.?\s*C\.?",
+        ]
+        cleaned = name
+        for suff in legal_suffixes:
+            cleaned = re.sub(suff, "", cleaned, flags=re.IGNORECASE)
+        return cleaned.strip()
+
+    @classmethod
+    def generate_domain_candidates(cls, company_name: str, country_code: str = "PL") -> list[str]:
+        """Generates high-probability domain candidates based on company brand."""
+        name = cls.clean_company_brand(company_name).upper()
+        replacements = {
+            "Ą": "A",
+            "Ć": "C",
+            "Ę": "E",
+            "Ł": "L",
+            "Ń": "N",
+            "Ó": "O",
+            "Ś": "S",
+            "Ź": "Z",
+            "Ż": "Z",
+        }
+        for k, v in replacements.items():
+            name = name.replace(k, v)
+
+        words = [w for w in re.split(r"[^A-Z0-9]+", name) if w]
+        if not words:
+            return []
+
+        slug_joined = "".join(words).lower()
+        slug_hyphen = "-".join(words).lower()
+
+        tlds = (
+            [".pl", ".com.pl", ".eu", ".com"] if country_code == "PL" else [f".{country_code.lower()}", ".eu", ".com"]
+        )
+
+        candidates = []
+        for tld in tlds:
+            candidates.append(f"https://{slug_joined}{tld}")
+            if slug_hyphen != slug_joined and len(words) <= 3:
+                candidates.append(f"https://{slug_hyphen}{tld}")
+
+        return candidates
+
+    @classmethod
+    async def search_duckduckgo_for_website(
+        cls,
+        company_name: str,
+        city: str | None = None,
+        client: httpx.AsyncClient | None = None,
+    ) -> str | None:
+        """Searches DuckDuckGo HTML for official company website."""
+        brand = cls.clean_company_brand(company_name)
+        query = f'"{brand}" {city or ""} oficjalna strona'
+        url = f"https://html.duckduckgo.com/html/?q={query}"
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        }
+
+        ignore_domains = {
+            "aleo.com",
+            "rejestr.io",
+            "krs-online.com.pl",
+            "panoramafirm.pl",
+            "pkt.pl",
+            "gowork.pl",
+            "bizraport.pl",
+            "infoveriti.pl",
+            "owg.pl",
+            "ceidg.gov.pl",
+            "ekrs.ms.gov.pl",
+            "gov.pl",
+            "stat.gov.pl",
+            "facebook.com",
+            "instagram.com",
+            "linkedin.com",
+            "youtube.com",
+            "google.com",
+            "wikipedia.org",
+            "wyszukiwarkaregon.stat.gov.pl",
+            "money.pl",
+            "bankier.pl",
+            "oferteo.pl",
+            "allegro.pl",
+            "olx.pl",
+        }
+
+        close_client = False
+        if client is None:
+            client = httpx.AsyncClient(timeout=4.0, follow_redirects=True)
+            close_client = True
+
+        try:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code == 200:
+                matches = re.findall(r'<a class="result__url"[^>]*href="([^"]+)"', resp.text) or re.findall(
+                    r'<a class="result__snippet"[^>]*href="([^"]+)"', resp.text
+                )
+                for raw_link in matches:
+                    parsed = urlparse(raw_link)
+                    target = raw_link
+                    if "uddg=" in raw_link:
+                        import urllib.parse
+
+                        qs = urllib.parse.parse_qs(parsed.query)
+                        if "uddg" in qs:
+                            target = qs["uddg"][0]
+
+                    target_domain = urlparse(target).netloc.replace("www.", "").lower()
+                    if target_domain and not any(ig in target_domain for ig in ignore_domains):
+                        return f"https://{target_domain}"
+        except Exception:
+            pass
+        finally:
+            if close_client:
+                await client.aclose()
+        return None
+
+    @classmethod
+    async def discover_website_for_company(
+        cls,
+        company_name: str,
+        tax_id: str | None = None,
+        city: str | None = None,
+        country_code: str = "PL",
+        client: httpx.AsyncClient | None = None,
+    ) -> str | None:
+        """
+        Discovers company official website via domain candidate probing and search engine fallback.
+        """
+        close_client = False
+        if client is None:
+            client = httpx.AsyncClient(timeout=3.0, follow_redirects=True)
+            close_client = True
+
+        try:
+            # 1. Direct domain candidate probing
+            candidates = cls.generate_domain_candidates(company_name, country_code=country_code)
+            for cand in candidates[:6]:
+                try:
+                    r = await client.get(cand, headers={"User-Agent": "Mozilla/5.0"})
+                    if r.status_code < 400:
+                        return cand
+                except Exception:
+                    continue
+
+            # 2. Search engine discovery fallback
+            ddg = await cls.search_duckduckgo_for_website(company_name, city=city, client=client)
+            if ddg:
+                return ddg
+        finally:
+            if close_client:
+                await client.aclose()
+        return None
+
+    @staticmethod
     async def verify_domain_mx(domain: str) -> bool:
         """
         Asynchronously checks whether domain exists and resolves DNS records.
@@ -319,7 +500,6 @@ class EnrichmentExtractor:
 
         loop = asyncio.get_running_loop()
         try:
-            # Check host resolution
             await loop.getaddrinfo(domain, 80, proto=socket.IPPROTO_TCP)
             return True
         except (socket.gaierror, OSError):
@@ -335,6 +515,8 @@ class EnrichmentExtractor:
         """
         Asynchronously crawls website homepage and key contact/legal pages to extract contacts.
         """
+        import html
+
         parsed_base = urlparse(base_url)
         if not parsed_base.scheme:
             base_url = f"https://{base_url}"
@@ -342,13 +524,19 @@ class EnrichmentExtractor:
 
         domain = parsed_base.netloc.replace("www.", "")
 
-        # Candidate paths to inspect
-        subpaths = [
+        # Initial candidate subpaths
+        subpaths: list[str] = [
             "",
             "/kontakt",
+            "/kontakt/",
             "/contact",
+            "/contact/",
             "/o-nas",
+            "/o-nas/",
+            "/o-mnie",
+            "/o-mnie/",
             "/about",
+            "/about/",
             "/polityka-prywatnosci",
             "/privacy-policy",
             "/regulamin",
@@ -367,26 +555,76 @@ class EnrichmentExtractor:
         phones: dict[str, dict[str, Any]] = {}
         socials: list[dict[str, Any]] = []
         seen_socials: set[str] = set()
+        crawled_urls: set[str] = set()
 
         close_client = False
         if client is None:
-            client = httpx.AsyncClient(timeout=3.5, follow_redirects=True, verify=True)
+            client = httpx.AsyncClient(timeout=4.0, follow_redirects=True, verify=True)
             close_client = True
 
         try:
-            for path in subpaths[:5]:  # Limit crawl depth to top 5 high-priority pages
+            for path in subpaths[:8]:  # Limit crawl depth to top pages
                 target_url = urljoin(base_url, path)
+                if target_url in crawled_urls:
+                    continue
+                crawled_urls.add(target_url)
+
                 try:
                     resp = await client.get(target_url, headers=headers)
                     if resp.status_code >= 400:
                         continue
 
-                    html_text = resp.text
+                    # Unescape HTML entities (e.g. biuro&#064;petproject.pl -> biuro@petproject.pl)
+                    html_text = html.unescape(resp.text)
 
-                    # 1. Extract Emails
+                    # Cloudflare email protection de-obfuscation
+                    cf_matches = re.findall(r'data-cfemail=["\']([a-fA-F0-9]+)["\']', html_text)
+                    for cf in cf_matches:
+                        dec = cls.decode_cloudflare_email(cf)
+                        if dec:
+                            res = cls.clean_and_classify_email(dec)
+                            if res:
+                                em, is_cust = res
+                                if em not in emails:
+                                    emails[em] = {
+                                        "type": "EMAIL",
+                                        "value": em,
+                                        "label": "Główny / Biuro",
+                                        "source": "WEBSITE_CRAWLER",
+                                        "is_verified": is_cust,
+                                        "is_primary": True,
+                                        "is_custom_domain": is_cust,
+                                        "confidence_score": 0.95 if is_cust else 0.80,
+                                    }
+
+                    # Mailto link extraction
+                    mailto_matches = re.findall(r'href=["\']mailto:([^\s"\'?>]+)', html_text, re.IGNORECASE)
+                    for raw_em in mailto_matches:
+                        res = cls.clean_and_classify_email(raw_em)
+                        if res:
+                            em, is_cust = res
+                            if em not in emails:
+                                emails[em] = {
+                                    "type": "EMAIL",
+                                    "value": em,
+                                    "label": "Główny / Biuro",
+                                    "source": "WEBSITE_CRAWLER",
+                                    "is_verified": is_cust,
+                                    "is_primary": len(emails) == 0,
+                                    "is_custom_domain": is_cust,
+                                    "confidence_score": 0.95 if is_cust else 0.80,
+                                }
+
+                    # Strip script, style, svg, and comment tags for clean text extraction
+                    clean_text_html = re.sub(
+                        r"<(script|style|svg|noscript)[^>]*>.*?</\1>", " ", html_text, flags=re.DOTALL | re.IGNORECASE
+                    )
+                    clean_text_html = re.sub(r"<!--.*?-->", " ", clean_text_html, flags=re.DOTALL)
+
+                    # 1. Extract Emails from clean HTML
                     email_matches = re.findall(
                         r"[\w.+-]+@[\w-]+\.[\w.-]+",
-                        html_text,
+                        clean_text_html,
                     )
                     for raw_em in email_matches:
                         res = cls.clean_and_classify_email(raw_em)
@@ -416,30 +654,59 @@ class EnrichmentExtractor:
                                     "confidence_score": 0.95 if is_cust else 0.80,
                                 }
 
-                    # 2. Extract Phone Numbers
-                    phone_matches = re.findall(
-                        r"(?:\+(?:48|420|421)\s*)?(?:(?:\(?\d{2,3}\)?[\s.-]?)?\d{2,3}[\s.-]?\d{2,3}[\s.-]?\d{2,4}|\b[1-9]\d{2}[\s.-]?\d{3}[\s.-]?\d{3}\b|\b[1-9]\d{1}[\s.-]?\d{3}[\s.-]?\d{2}[\s.-]?\d{2}\b)",
-                        html_text,
-                    )
-                    for raw_ph in phone_matches:
+                    # 2. Extract Direct Tel Links
+                    tel_matches = re.findall(r'href=["\']tel:([^\s"\'?>]+)', clean_text_html, re.IGNORECASE)
+                    for raw_ph in tel_matches:
                         res = cls.normalize_phone(raw_ph, country_code=country_code)
                         if res:
                             norm_ph, ph_type = res
                             if norm_ph not in phones:
-                                is_pri = len(phones) == 0
                                 phones[norm_ph] = {
                                     "type": ph_type,
                                     "value": norm_ph,
                                     "label": "Komórkowy / Sprzedaż" if ph_type == "MOBILE" else "Centrala stacjonarna",
                                     "source": "WEBSITE_CRAWLER",
                                     "is_verified": True,
-                                    "is_primary": is_pri,
+                                    "is_primary": len(phones) == 0,
                                     "is_custom_domain": True,
-                                    "confidence_score": 0.90,
+                                    "confidence_score": 0.95,
                                 }
 
-                    # 3. Extract Socials
-                    extracted_socials = cls.extract_social_links(html_text)
+                    # 3. Extract Phone Numbers from text
+                    phone_candidates = re.findall(
+                        r"(?:\+48\s*|\(48\)\s*)?(?:\b\d{3}[\s.-]\d{3}[\s.-]\d{3}\b|\b\d{2}[\s.-]\d{3}[\s.-]\d{2}[\s.-]\d{2}\b|\b\d{9}\b)",
+                        clean_text_html,
+                    )
+                    for raw_ph in phone_candidates:
+                        digits = re.sub(r"\D", "", raw_ph)
+                        if digits.startswith("48") and len(digits) == 11:
+                            digits = digits[2:]
+                        if len(digits) == 9:
+                            prefix2 = digits[:2]
+                            if (
+                                (prefix2 in PL_MOBILE_PREFIXES or prefix2 in PL_LANDLINE_AREA_CODES)
+                                and len(set(digits)) > 3
+                                and not digits.startswith(("2024", "2025", "2026"))
+                            ):
+                                res = cls.normalize_phone(digits, country_code=country_code)
+                                if res:
+                                    norm_ph, ph_type = res
+                                    if norm_ph not in phones:
+                                        phones[norm_ph] = {
+                                            "type": ph_type,
+                                            "value": norm_ph,
+                                            "label": "Komórkowy / Sprzedaż"
+                                            if ph_type == "MOBILE"
+                                            else "Centrala stacjonarna",
+                                            "source": "WEBSITE_CRAWLER",
+                                            "is_verified": True,
+                                            "is_primary": len(phones) == 0,
+                                            "is_custom_domain": True,
+                                            "confidence_score": 0.90,
+                                        }
+
+                    # 4. Extract Socials
+                    extracted_socials = cls.extract_social_links(clean_text_html)
                     for plat, prof_url, hndl in extracted_socials:
                         if prof_url not in seen_socials:
                             seen_socials.add(prof_url)
@@ -450,6 +717,19 @@ class EnrichmentExtractor:
                                     "handle": hndl,
                                 }
                             )
+
+                    # 5. Discover internal contact links from homepage
+                    if path == "":
+                        internal_links = re.findall(
+                            r'href=["\'](?:https?://' + re.escape(domain) + r')?(/[^"\'#?]+)["\']', html_text
+                        )
+                        for il in internal_links:
+                            lower_il = il.lower()
+                            if (
+                                any(k in lower_il for k in ("kontakt", "contact", "o-nas", "o-mnie", "about"))
+                                and il not in subpaths
+                            ):
+                                subpaths.append(il)
 
                 except (TimeoutError, httpx.HTTPError, Exception):
                     continue

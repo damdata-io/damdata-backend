@@ -346,6 +346,50 @@ class EnrichmentPipeline:
                         target_website = row[0]
 
         if not target_website:
+            discovered_site = await self.extractor.discover_website_for_company(
+                name,
+                tax_id=tax_id,
+                city=city,
+                country_code=country_code,
+            )
+            if discovered_site:
+                target_website = discovered_site
+                if is_async:
+                    async with conn.cursor() as cur:
+                        await self.upsert_contact_async(
+                            cur,
+                            CompanyContactCreate(
+                                company_id=company_id,
+                                contact_type="WEBSITE",
+                                value=discovered_site,
+                                label="Strona WWW",
+                                source="WEBSITE_CRAWLER",
+                                is_verified=True,
+                                is_primary=True,
+                                is_custom_domain=True,
+                                confidence_score=0.95,
+                            ),
+                        )
+                        await conn.commit()
+                else:
+                    with conn.cursor() as cur:
+                        self.upsert_contact(
+                            cur,
+                            CompanyContactCreate(
+                                company_id=company_id,
+                                contact_type="WEBSITE",
+                                value=discovered_site,
+                                label="Strona WWW",
+                                source="WEBSITE_CRAWLER",
+                                is_verified=True,
+                                is_primary=True,
+                                is_custom_domain=True,
+                                confidence_score=0.95,
+                            ),
+                        )
+                        conn.commit()
+
+        if not target_website:
             if is_async:
                 async with conn.cursor() as cur:
                     await self.upsert_enrichment_state_async(
@@ -353,7 +397,7 @@ class EnrichmentPipeline:
                         CompanyEnrichmentStateCreate(
                             company_id=company_id,
                             status="NOT_FOUND",
-                            error_reason="No website URL provided or discoverable in public registers",
+                            error_reason="No website URL discoverable for company",
                         ),
                     )
                     await conn.commit()
@@ -364,7 +408,7 @@ class EnrichmentPipeline:
                         CompanyEnrichmentStateCreate(
                             company_id=company_id,
                             status="NOT_FOUND",
-                            error_reason="No website URL provided or discoverable in public registers",
+                            error_reason="No website URL discoverable for company",
                         ),
                     )
                     conn.commit()

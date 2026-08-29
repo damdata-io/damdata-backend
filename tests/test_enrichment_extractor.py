@@ -133,6 +133,40 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         social_plats = [s["platform"] for s in result["socials"]]
         self.assertIn("LINKEDIN", social_plats)
 
+    def test_06_brand_cleaning_and_domain_candidates(self):
+        """Verifies company legal suffix stripping and domain candidate generation."""
+        comp1 = "PET PROJECT SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ"
+        brand1 = EnrichmentExtractor.clean_company_brand(comp1)
+        self.assertEqual(brand1, "PET PROJECT")
+
+        candidates = EnrichmentExtractor.generate_domain_candidates(comp1, "PL")
+        self.assertIn("https://petproject.pl", candidates)
+        self.assertIn("https://pet-project.pl", candidates)
+
+        comp2 = "NOVATECH SP. Z O.O."
+        self.assertEqual(EnrichmentExtractor.clean_company_brand(comp2), "NOVATECH")
+
+    def test_07_decode_cloudflare_email_and_html_entities(self):
+        """Verifies decoding Cloudflare email protection hex strings."""
+        # cfemail for 'test@domain.com'
+        # XOR key 0x5a: 't'(0x74^0x5a=0x2e), 'e'(0x65^0x5a=0x3f), 's'(0x73^0x5a=0x29), 't'(0x74^0x5a=0x2e), '@'(0x40^0x5a=0x1a), 'd'(0x64^0x5a=0x3e), 'o'(0x6f^0x5a=0x35), 'm'(0x6d^0x5a=0x37), 'a'(0x61^0x5a=0x3b), 'i'(0x69^0x5a=0x33), 'n'(0x6e^0x5a=0x34), '.'(0x2e^0x5a=0x74), 'c'(0x63^0x5a=0x39), 'o'(0x6f^0x5a=0x35), 'm'(0x6d^0x5a=0x37)
+        cf_hex = "5a2e3f292e1a3e35373b333474393537"
+        decoded = EnrichmentExtractor.decode_cloudflare_email(cf_hex)
+        self.assertEqual(decoded, "test@domain.com")
+
+    async def test_08_discover_website_for_company(self):
+        """Verifies automatic domain candidate probing."""
+        mock_client = AsyncMock()
+        mock_resp = AsyncMock()
+        mock_resp.status_code = 200
+        mock_client.get.return_value = mock_resp
+
+        discovered = await EnrichmentExtractor.discover_website_for_company(
+            "PET PROJECT SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+            client=mock_client,
+        )
+        self.assertEqual(discovered, "https://petproject.pl")
+
 
 if __name__ == "__main__":
     unittest.main()
