@@ -193,6 +193,14 @@ class CeidgPipeline:
                 {"company_id": company_id, "code": ind.code, "code_type": ind.code_type, "is_main": ind.is_main},
             )
 
+        # 4. Auto-extract raw register contact info if present
+        try:
+            from pipelines.enrichment_pipeline import EnrichmentPipeline
+
+            EnrichmentPipeline().enrich_from_raw_payload(cur, str(company_id), c.raw_data, source="CEIDG")
+        except Exception:
+            pass
+
         return str(company_id)
 
     def run_sync(

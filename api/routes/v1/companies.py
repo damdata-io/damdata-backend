@@ -13,7 +13,12 @@ from psycopg import AsyncConnection
 from api.database import get_db
 from api.dependencies import get_optional_auth_or_guest, verify_api_key
 from api.schemas.auth import ApiKeyRecord
-from api.schemas.company import CompanyDetailResponse, CompanyListResponse
+from api.schemas.company import (
+    CompanyContactSummary,
+    CompanyDetailResponse,
+    CompanyListResponse,
+    CompanySocialSummary,
+)
 from api.schemas.webhook import CompanyFeedResponse
 from api.services.company_service import (
     CompanyFilterParams,
@@ -33,7 +38,8 @@ router = APIRouter(prefix="/companies", tags=["Companies"])
     description=(
         "Search and filter companies across multiple criteria: registration date range, "
         "PKD/NACE industry codes, geographic location (voivodeship, city, county), "
-        "legal form, VAT status, or fuzzy name search. Max 100 items per page."
+        "legal form, VAT status, contact availability (has_email, has_phone, custom_domain_only), "
+        "or fuzzy name search. Max 100 items per page."
     ),
 )
 async def list_companies(
@@ -48,6 +54,11 @@ async def list_companies(
     legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP, LLC, JOINT_STOCK, PARTNERSHIP")] = None,
     is_vat_active: Annotated[
         bool | None, Query(description="Filter by VAT White List active status (true/false)")
+    ] = None,
+    has_email: Annotated[bool | None, Query(description="Filter companies with email contact")] = None,
+    has_phone: Annotated[bool | None, Query(description="Filter companies with phone/mobile number")] = None,
+    custom_domain_only: Annotated[
+        bool | None, Query(description="Filter companies with corporate domain email (@firma.pl)")
     ] = None,
     status: Annotated[str | None, Query(description="Filter by operational status (e.g. ACTIVE)")] = None,
     search: Annotated[str | None, Query(description="Search by NIP, REGON, KRS number, or company name")] = None,
@@ -79,6 +90,9 @@ async def list_companies(
         county=county,
         legal_form=legal_form,
         is_vat_active=is_vat_active,
+        has_email=has_email,
+        has_phone=has_phone,
+        custom_domain_only=custom_domain_only,
         status=status,
         search=search,
         page=page,
@@ -209,7 +223,7 @@ async def export_companies(
     "/{tax_id}",
     response_model=CompanyDetailResponse,
     summary="Get Company by NIP / KRS / REGON",
-    description="Retrieves a complete company profile including all addresses, PKD industry codes, and VAT White List verification.",
+    description="Retrieves a complete company profile including all addresses, PKD industry codes, contacts, socials, and VAT White List verification.",
 )
 async def get_company(
     tax_id: str,
@@ -225,3 +239,84 @@ async def get_company(
             detail=f"Company with identifier '{tax_id}' was not found in register.",
         )
     return company
+
+
+@router.post(
+    "/{tax_id}/enrich",
+    response_model=CompanyDetailResponse,
+    summary="Trigger On-Demand Data Enrichment",
+    description="Crawls the company's digital footprint and website to extract and verify additional emails, phone numbers, and social links.",
+)
+async def enrich_company(
+    tax_id: str,
+    website_hint: Annotated[str | None, Query(description="Optional direct website URL to crawl")] = None,
+    current_key: ApiKeyRecord = Depends(verify_api_key),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyDetailResponse:
+    """Enriches company on demand."""
+    clean_id = tax_id.replace("-", "").strip()
+
+    async with db.cursor() as cur:
+        await cur.execute(
+            "SELECT id, name, tax_id, country_code FROM companies WHERE tax_id = %(id)s OR reg_id = %(id)s OR court_id = %(id)s LIMIT 1;",
+            {"id": clean_id},
+        )
+        row = await cur.fetchone()
+        if not row:
+            raise HTTPException(
+                status_code=http_status.HTTP_404_NOT_FOUND,
+                detail=f"Company with identifier '{tax_id}' was not found in register.",
+            )
+        comp_id, comp_name, comp_tax_id, comp_country = row
+
+    from pipelines.enrichment_pipeline import EnrichmentPipeline
+
+    pipeline = EnrichmentPipeline()
+    await pipeline.enrich_company_online(
+        conn=db,
+        company_id=str(comp_id),
+        name=comp_name,
+        tax_id=comp_tax_id,
+        website_hint=website_hint,
+        country_code=comp_country or "PL",
+    )
+
+    enriched_comp = await get_company_by_tax_id(clean_id, db, is_guest=False)
+    if not enriched_comp:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Failed to retrieve company after enrichment.",
+        )
+    return enriched_comp
+
+
+@router.get(
+    "/{tax_id}/contacts",
+    response_model=list[CompanyContactSummary],
+    summary="Get Company Contacts",
+    description="Returns all normalized contact records (emails, mobile/landline phones, websites) for a company.",
+)
+async def get_company_contacts(
+    tax_id: str,
+    current_key: ApiKeyRecord = Depends(get_optional_auth_or_guest),
+    db: AsyncConnection = Depends(get_db),
+) -> list[CompanyContactSummary]:
+    """Retrieves all contacts for a company."""
+    company = await get_company(tax_id, current_key, db)
+    return company.contacts
+
+
+@router.get(
+    "/{tax_id}/socials",
+    response_model=list[CompanySocialSummary],
+    summary="Get Company Social Profiles",
+    description="Returns all discovered social media profiles (LinkedIn, Facebook, Instagram, Twitter/X, GitHub).",
+)
+async def get_company_socials(
+    tax_id: str,
+    current_key: ApiKeyRecord = Depends(get_optional_auth_or_guest),
+    db: AsyncConnection = Depends(get_db),
+) -> list[CompanySocialSummary]:
+    """Retrieves all social media links for a company."""
+    company = await get_company(tax_id, current_key, db)
+    return company.socials

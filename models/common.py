@@ -67,3 +67,39 @@ class VatEnrichmentCreate(BaseModel):
     restoration_date: date | None = None
     request_id: str | None = None
     raw_data: dict[str, Any] = Field(default_factory=dict)
+
+
+class CompanyContactCreate(BaseModel):
+    """Normalized multi-contact record (email, mobile, landline, website)."""
+
+    company_id: str
+    contact_type: str = Field(..., description="'EMAIL', 'PHONE', 'MOBILE', 'WEBSITE', 'WHATSAPP'")
+    value: str
+    label: str | None = Field(default=None, description="e.g. 'Główny / Biuro', 'Zarząd', 'Sprzedaż'")
+    source: str = Field(default="WEBSITE_CRAWLER", description="'REGISTER', 'WEBSITE_CRAWLER', 'GOOGLE_MAPS'")
+    is_verified: bool = False
+    is_primary: bool = False
+    is_custom_domain: bool = True
+    confidence_score: float = 1.0
+
+
+class CompanySocialCreate(BaseModel):
+    """Normalized social profile record."""
+
+    company_id: str
+    platform: str = Field(..., description="'LINKEDIN', 'FACEBOOK', 'INSTAGRAM', 'TWITTER', 'GITHUB'")
+    profile_url: str
+    handle: str | None = None
+
+
+class CompanyEnrichmentStateCreate(BaseModel):
+    """Tracking metadata for company enrichment."""
+
+    company_id: str
+    status: str = "ENRICHED"
+    discovered_domain: str | None = None
+    discovered_website: str | None = None
+    emails_count: int = 0
+    phones_count: int = 0
+    socials_count: int = 0
+    error_reason: str | None = None

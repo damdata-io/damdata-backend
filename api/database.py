@@ -157,7 +157,60 @@ async def apply_migrations() -> None:
                 CREATE INDEX IF NOT EXISTS idx_support_tickets_created ON support_tickets(created_at DESC);
                 """
             )
-            # 4. Automatic Backfill: Repair any existing companies whose company_industries or addresses are missing
+            # 4. company_contacts, company_socials, and company_enrichment_state tables
+            await cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS company_contacts (
+                    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+                    company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+                    contact_type VARCHAR(20) NOT NULL,
+                    value VARCHAR(255) NOT NULL,
+                    label VARCHAR(100),
+                    source VARCHAR(50) NOT NULL,
+                    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+                    is_primary BOOLEAN NOT NULL DEFAULT FALSE,
+                    is_custom_domain BOOLEAN NOT NULL DEFAULT TRUE,
+                    confidence_score NUMERIC(3, 2) NOT NULL DEFAULT 1.00,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    CONSTRAINT uq_company_contact UNIQUE (company_id, contact_type, value)
+                );
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_company_id ON company_contacts(company_id);
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_type ON company_contacts(contact_type);
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_value ON company_contacts(value);
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_primary ON company_contacts(company_id, is_primary) WHERE is_primary = TRUE;
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_custom_domain ON company_contacts(is_custom_domain) WHERE contact_type = 'EMAIL';
+
+                CREATE TABLE IF NOT EXISTS company_socials (
+                    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+                    company_id UUID NOT NULL REFERENCES companies(id) ON DELETE CASCADE,
+                    platform VARCHAR(30) NOT NULL,
+                    profile_url VARCHAR(500) NOT NULL,
+                    handle VARCHAR(100),
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    CONSTRAINT uq_company_social UNIQUE (company_id, platform, profile_url)
+                );
+                CREATE INDEX IF NOT EXISTS idx_company_socials_company_id ON company_socials(company_id);
+                CREATE INDEX IF NOT EXISTS idx_company_socials_platform ON company_socials(platform);
+
+                CREATE TABLE IF NOT EXISTS company_enrichment_state (
+                    company_id UUID PRIMARY KEY REFERENCES companies(id) ON DELETE CASCADE,
+                    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',
+                    discovered_domain VARCHAR(255),
+                    discovered_website VARCHAR(500),
+                    emails_count INT NOT NULL DEFAULT 0,
+                    phones_count INT NOT NULL DEFAULT 0,
+                    socials_count INT NOT NULL DEFAULT 0,
+                    error_reason TEXT,
+                    last_enriched_at TIMESTAMP WITH TIME ZONE,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS idx_enrichment_state_status ON company_enrichment_state(status);
+                CREATE INDEX IF NOT EXISTS idx_enrichment_state_last_enriched ON company_enrichment_state(last_enriched_at);
+                """
+            )
+            # 5. Automatic Backfill: Repair any existing companies whose company_industries or addresses are missing
             await cur.execute(
                 """
                 SELECT id, source, legal_form, name, raw_data

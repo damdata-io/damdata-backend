@@ -13,8 +13,11 @@ from pydantic import BaseModel
 
 from api.schemas.company import (
     AddressSummary,
+    CompanyContactSummary,
     CompanyDetailResponse,
+    CompanyEnrichmentSummary,
     CompanyListItem,
+    CompanySocialSummary,
     IndustrySummary,
     PaginationMeta,
     VatEnrichmentSummary,
@@ -48,6 +51,9 @@ class CompanyFilterParams(BaseModel):
     county: str | None = None
     legal_form: str | None = None
     is_vat_active: bool | None = None
+    has_email: bool | None = None
+    has_phone: bool | None = None
+    custom_domain_only: bool | None = None
     status: str | None = None
     search: str | None = None
     page: int = 1
@@ -99,7 +105,46 @@ def build_company_query(
         params["is_vat_active"] = filters.is_vat_active
         has_custom_filters = True
 
-    # 4. Location & Industry (Subquery / Join matching)
+    # 4. Contact & Domain Enrichment Filters
+    if filters.has_email is True:
+        conditions.append(
+            sql.SQL(
+                "(EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL') OR c.raw_data->>'email' IS NOT NULL)"
+            )
+        )
+        has_custom_filters = True
+    elif filters.has_email is False:
+        conditions.append(
+            sql.SQL(
+                "(NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL') AND c.raw_data->>'email' IS NULL)"
+            )
+        )
+        has_custom_filters = True
+
+    if filters.has_phone is True:
+        conditions.append(
+            sql.SQL(
+                "(EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('PHONE', 'MOBILE')) OR c.raw_data->>'phone' IS NOT NULL OR c.raw_data->>'telefon' IS NOT NULL)"
+            )
+        )
+        has_custom_filters = True
+    elif filters.has_phone is False:
+        conditions.append(
+            sql.SQL(
+                "(NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('PHONE', 'MOBILE')) AND c.raw_data->>'phone' IS NULL AND c.raw_data->>'telefon' IS NULL)"
+            )
+        )
+        has_custom_filters = True
+
+    if filters.custom_domain_only is True:
+        conditions.append(
+            sql.SQL(
+                "EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL' AND cc.is_custom_domain = TRUE)"
+            )
+        )
+        has_custom_filters = True
+
+    # 5. Location & Industry (Subquery / Join matching)
     if filters.voivodeship:
         conditions.append(
             sql.SQL(
@@ -152,9 +197,9 @@ def build_company_query(
         SELECT
             c.id, c.country_code, c.tax_id, c.reg_id AS register_id, c.court_id AS krs_number, c.name,
             c.legal_form, c.status, c.registration_date,
-            c.raw_data->>'email' AS email,
-            c.raw_data->>'phone' AS phone,
-            c.raw_data->>'website' AS website,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL' ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), c.raw_data->>'email') AS email,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('MOBILE', 'PHONE') ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), c.raw_data->>'phone', c.raw_data->>'telefon') AS phone,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE' ORDER BY cc.is_primary DESC LIMIT 1), c.raw_data->>'website', c.raw_data->>'stronaWww') AS website,
             c.created_at,
             v.is_vat_active, v.vat_status,
             -- Main Address JSON
@@ -192,15 +237,13 @@ def build_company_query(
             where_clause=where_clause
         )
     else:
-        # High-performance CTE Pagination: Slice the indexed companies table FIRST (<2ms), then enrich only the requested N rows!
+        # High-performance CTE Pagination
         data_query = sql.SQL("""
         WITH paged AS (
             SELECT
                 c.id, c.country_code, c.tax_id, c.reg_id AS register_id, c.court_id AS krs_number, c.name,
                 c.legal_form, c.status, c.registration_date,
-                c.raw_data->>'email' AS email,
-                c.raw_data->>'phone' AS phone,
-                c.raw_data->>'website' AS website,
+                c.raw_data,
                 c.created_at
             FROM companies c
             WHERE {where_clause}
@@ -210,7 +253,10 @@ def build_company_query(
         SELECT
             p.id, p.country_code, p.tax_id, p.register_id, p.krs_number, p.name,
             p.legal_form, p.status, p.registration_date,
-            p.email, p.phone, p.website, p.created_at,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = p.id AND cc.contact_type = 'EMAIL' ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), p.raw_data->>'email') AS email,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = p.id AND cc.contact_type IN ('MOBILE', 'PHONE') ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), p.raw_data->>'phone', p.raw_data->>'telefon') AS phone,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = p.id AND cc.contact_type = 'WEBSITE' ORDER BY cc.is_primary DESC LIMIT 1), p.raw_data->>'website', p.raw_data->>'stronaWww') AS website,
+            p.created_at,
             v.is_vat_active, v.vat_status,
             -- Main Address JSON
             (SELECT json_build_object(
@@ -229,15 +275,36 @@ def build_company_query(
                 'code', ind.code,
                 'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
                 'is_main', ind.is_main
-             ) FROM company_industries ind
-               LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
-               LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
-               LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
-               WHERE ind.company_id = p.id
-               ORDER BY ind.is_main DESC, ind.id ASC LIMIT 1) AS main_pkd,
+              ) FROM company_industries ind
+                LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
+                LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
+                LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
+                WHERE ind.company_id = p.id
+                ORDER BY ind.is_main DESC, ind.id ASC LIMIT 1) AS main_pkd,
             -- All PKD Codes array
             (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
-             FROM company_industries ind WHERE ind.company_id = p.id) AS pkd_codes
+             FROM company_industries ind WHERE ind.company_id = p.id) AS pkd_codes,
+            -- Aggregated Contacts Array
+            (SELECT COALESCE(json_agg(json_build_object(
+                'type', cc.contact_type,
+                'value', cc.value,
+                'label', cc.label,
+                'source', cc.source,
+                'is_verified', cc.is_verified,
+                'is_primary', cc.is_primary,
+                'is_custom_domain', cc.is_custom_domain,
+                'confidence_score', cc.confidence_score
+             ) ORDER BY cc.is_primary DESC, cc.confidence_score DESC), '[]'::json)
+             FROM company_contacts cc WHERE cc.company_id = p.id) AS contacts,
+            -- Aggregated Socials Array
+            (SELECT COALESCE(json_agg(json_build_object(
+                'platform', cs.platform,
+                'profile_url', cs.profile_url,
+                'handle', cs.handle
+             )), '[]'::json)
+             FROM company_socials cs WHERE cs.company_id = p.id) AS socials,
+            -- Enrichment State Status
+            (SELECT es.status FROM company_enrichment_state es WHERE es.company_id = p.id LIMIT 1) AS enrichment_status
         FROM paged p
         LEFT JOIN company_vat_enrichment v ON v.company_id = p.id;
         """).format(where_clause=where_clause)
@@ -299,6 +366,35 @@ async def search_companies(
         email = mask_contact_info(r[9], is_email=True) if is_guest else r[9]
         phone = mask_contact_info(r[10], is_email=False) if is_guest else r[10]
 
+        contacts_raw = r[18] if len(r) > 18 and r[18] else []
+        contacts_list = [
+            CompanyContactSummary(
+                type=c["type"],
+                value=mask_contact_info(c["value"], is_email=(c["type"] == "EMAIL")) if is_guest else c["value"],
+                label=c.get("label"),
+                source=c.get("source", "REGISTER"),
+                is_verified=c.get("is_verified", False),
+                is_primary=c.get("is_primary", False),
+                is_custom_domain=c.get("is_custom_domain", True),
+                confidence_score=float(c.get("confidence_score", 1.0)),
+            )
+            for c in contacts_raw
+            if isinstance(c, dict)
+        ]
+
+        socials_raw = r[19] if len(r) > 19 and r[19] else []
+        socials_list = [
+            CompanySocialSummary(
+                platform=s["platform"],
+                profile_url=s["profile_url"],
+                handle=s.get("handle"),
+            )
+            for s in socials_raw
+            if isinstance(s, dict)
+        ]
+
+        enrichment_status = r[20] if len(r) > 20 else None
+
         items.append(
             CompanyListItem(
                 id=str(r[0]),
@@ -312,6 +408,8 @@ async def search_companies(
                 registration_date=r[8],
                 email=email,
                 phone=phone,
+                primary_email=email,
+                primary_phone=phone,
                 website=r[11],
                 created_at=r[12],
                 is_vat_active=r[13],
@@ -319,6 +417,9 @@ async def search_companies(
                 main_address=main_address,
                 main_pkd=main_pkd,
                 pkd_codes=r[17] or [],
+                contacts=contacts_list,
+                socials=socials_list,
+                enrichment_status=enrichment_status,
             )
         )
 
@@ -337,7 +438,7 @@ async def search_companies(
 async def get_company_by_tax_id(
     tax_id: str, db: AsyncConnection, is_guest: bool = False
 ) -> CompanyDetailResponse | None:
-    """Retrieves full company profile including all addresses, industries, and VAT history."""
+    """Retrieves full company profile including all addresses, industries, contacts, socials, and VAT history."""
     clean_id = tax_id.replace("-", "").strip()
 
     async with db.cursor() as cur:
@@ -438,8 +539,80 @@ async def get_company_by_tax_id(
                 checked_at=vat_row[6],
             )
 
+        # 5. Contacts
+        await cur.execute(
+            """
+            SELECT contact_type, value, label, source, is_verified, is_primary, is_custom_domain, confidence_score
+            FROM company_contacts
+            WHERE company_id = %(company_id)s
+            ORDER BY is_primary DESC, confidence_score DESC;
+            """,
+            {"company_id": company_id},
+        )
+        contact_rows = await cur.fetchall()
+        contacts = [
+            CompanyContactSummary(
+                type=cr[0],
+                value=mask_contact_info(cr[1], is_email=(cr[0] == "EMAIL")) if is_guest else cr[1],
+                label=cr[2],
+                source=cr[3],
+                is_verified=cr[4],
+                is_primary=cr[5],
+                is_custom_domain=cr[6],
+                confidence_score=float(cr[7]),
+            )
+            for cr in contact_rows
+        ]
+
+        # 6. Socials
+        await cur.execute(
+            """
+            SELECT platform, profile_url, handle
+            FROM company_socials
+            WHERE company_id = %(company_id)s
+            ORDER BY platform ASC;
+            """,
+            {"company_id": company_id},
+        )
+        soc_rows = await cur.fetchall()
+        socials = [
+            CompanySocialSummary(
+                platform=sr[0],
+                profile_url=sr[1],
+                handle=sr[2],
+            )
+            for sr in soc_rows
+        ]
+
+        # 7. Enrichment State
+        await cur.execute(
+            """
+            SELECT status, discovered_domain, discovered_website, emails_count, phones_count, socials_count, last_enriched_at
+            FROM company_enrichment_state
+            WHERE company_id = %(company_id)s;
+            """,
+            {"company_id": company_id},
+        )
+        enrich_row = await cur.fetchone()
+        enrichment = (
+            CompanyEnrichmentSummary(
+                status=enrich_row[0],
+                discovered_domain=enrich_row[1],
+                discovered_website=enrich_row[2],
+                emails_count=enrich_row[3],
+                phones_count=enrich_row[4],
+                socials_count=enrich_row[5],
+                last_enriched_at=enrich_row[6],
+            )
+            if enrich_row
+            else None
+        )
+
     email = mask_contact_info(comp_row[9], is_email=True) if is_guest else comp_row[9]
     phone = mask_contact_info(comp_row[10], is_email=False) if is_guest else comp_row[10]
+    primary_email = next((c.value for c in contacts if c.type == "EMAIL" and c.is_primary), None) or email
+    primary_phone = next((c.value for c in contacts if c.type in ("PHONE", "MOBILE") and c.is_primary), None) or phone
+    website = next((c.value for c in contacts if c.type == "WEBSITE"), None) or comp_row[11]
 
     return CompanyDetailResponse(
         id=str(comp_row[0]),
@@ -453,10 +626,15 @@ async def get_company_by_tax_id(
         registration_date=comp_row[8],
         email=email,
         phone=phone,
-        website=comp_row[11],
+        primary_email=primary_email,
+        primary_phone=primary_phone,
+        website=website,
+        contacts=contacts,
+        socials=socials,
         addresses=addresses,
         industries=industries,
         vat_enrichment=vat_enrichment,
+        enrichment=enrichment,
         created_at=comp_row[12],
         updated_at=comp_row[13],
     )

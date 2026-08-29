@@ -42,6 +42,39 @@ class VatEnrichmentSummary(BaseModel):
     checked_at: datetime | None = None
 
 
+class CompanyContactSummary(BaseModel):
+    """Normalized contact detail (email, phone, mobile, website)."""
+
+    type: str = Field(description="'EMAIL', 'PHONE', 'MOBILE', 'WEBSITE', 'WHATSAPP'")
+    value: str
+    label: str | None = Field(default=None, description="e.g. 'Główny / Biuro', 'Zarząd', 'Sprzedaż'")
+    source: str = Field(default="WEBSITE_CRAWLER", description="'REGISTER', 'WEBSITE_CRAWLER', 'GOOGLE_MAPS'")
+    is_verified: bool = False
+    is_primary: bool = False
+    is_custom_domain: bool = True
+    confidence_score: float = 1.0
+
+
+class CompanySocialSummary(BaseModel):
+    """Social media profile entry."""
+
+    platform: str = Field(description="'LINKEDIN', 'FACEBOOK', 'INSTAGRAM', 'TWITTER', 'GITHUB'")
+    profile_url: str
+    handle: str | None = None
+
+
+class CompanyEnrichmentSummary(BaseModel):
+    """Enrichment metadata status."""
+
+    status: str = "ENRICHED"
+    discovered_domain: str | None = None
+    discovered_website: str | None = None
+    emails_count: int = 0
+    phones_count: int = 0
+    socials_count: int = 0
+    last_enriched_at: datetime | None = None
+
+
 class CompanyListItem(BaseModel):
     """Lightweight company schema for search results and lead lists."""
 
@@ -56,7 +89,12 @@ class CompanyListItem(BaseModel):
     registration_date: date | None = None
     email: str | None = None
     phone: str | None = None
+    primary_email: str | None = None
+    primary_phone: str | None = None
     website: str | None = None
+    contacts: list[CompanyContactSummary] = Field(default_factory=list)
+    socials: list[CompanySocialSummary] = Field(default_factory=list)
+    enrichment_status: str | None = None
     main_address: AddressSummary | None = None
     main_pkd: IndustrySummary | None = None
     pkd_codes: list[str] = Field(default_factory=list, description="All associated PKD/NACE industry codes")
@@ -84,7 +122,7 @@ class CompanyListResponse(BaseModel):
 
 
 class CompanyDetailResponse(BaseModel):
-    """Complete, detailed company profile with all addresses, industries, and VAT history."""
+    """Complete, detailed company profile with all addresses, industries, contacts, and VAT history."""
 
     id: UUID
     country_code: str = "PL"
@@ -97,9 +135,14 @@ class CompanyDetailResponse(BaseModel):
     registration_date: date | None = None
     email: str | None = None
     phone: str | None = None
+    primary_email: str | None = None
+    primary_phone: str | None = None
     website: str | None = None
+    contacts: list[CompanyContactSummary] = Field(default_factory=list)
+    socials: list[CompanySocialSummary] = Field(default_factory=list)
     addresses: list[AddressSummary] = Field(default_factory=list)
     industries: list[IndustrySummary] = Field(default_factory=list)
     vat_enrichment: VatEnrichmentSummary | None = None
+    enrichment: CompanyEnrichmentSummary | None = None
     created_at: datetime
     updated_at: datetime

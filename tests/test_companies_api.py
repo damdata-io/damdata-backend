@@ -85,7 +85,9 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
                 "is_main": True,
             },
             ["62.01.Z", "62.02.Z"],
-            1,  # total_count
+            [],  # contacts
+            [],  # socials
+            "ENRICHED",  # enrichment_status
         )
 
         mock_cursor = AsyncMock()
@@ -200,9 +202,9 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         )
 
         mock_cursor = AsyncMock()
-        # Responses for 4 sequential queries: company, addresses, industries, vat
-        mock_cursor.fetchone.side_effect = [comp_row, vat_row]
-        mock_cursor.fetchall.side_effect = [[addr_row], [ind_row]]
+        # Responses for queries: company, addresses, industries, vat, contacts, socials, enrichment
+        mock_cursor.fetchone.side_effect = [comp_row, vat_row, None]
+        mock_cursor.fetchall.side_effect = [[addr_row], [ind_row], [], []]
 
         mock_conn = MagicMock()
         mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
