@@ -254,6 +254,17 @@ async def enrich_company(
     db: AsyncConnection = Depends(get_db),
 ) -> CompanyDetailResponse:
     """Enriches company on demand."""
+    from api.schemas.auth import PlanTier
+
+    if current_key.tier == PlanTier.BASIC:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail=(
+                "Funkcja wzbogacania danych na żywo (Live Web Crawler) jest dostępna w pakietach PRO i ENTERPRISE. "
+                "Przejdź do zakładki Subskrypcja, aby zwiększyć pakiet."
+            ),
+        )
+
     clean_id = tax_id.replace("-", "").strip()
 
     async with db.cursor() as cur:
