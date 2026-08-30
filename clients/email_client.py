@@ -860,7 +860,7 @@ class EmailClient:
                 "registers": "ARES (Administrativní registr), Sąd Rejestrowy (OR), Rejestr Płatników DPH VAT",
                 "forms": "s.r.o. (Spółki z o.o.), a.s. (Spółki Akcyjne), OSVČ (JDG)",
                 "coupon": "CZECHIA30",
-                "timeline": "Q4 2026",
+                "timeline": "Q1 2027",
             },
             "SK": {
                 "name": "Słowacja",
@@ -868,7 +868,7 @@ class EmailClient:
                 "registers": "RPO (Register právnických osôb), Živnostenský register, IČ DPH",
                 "forms": "s.r.o., a.s., živnosť",
                 "coupon": "SLOVAKIA30",
-                "timeline": "Q4 2026",
+                "timeline": "Q1 2027",
             },
             "RO": {
                 "name": "Rumunia",
