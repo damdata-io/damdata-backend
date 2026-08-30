@@ -10,7 +10,7 @@
 
 **DamData** is an automated, enterprise-grade data ingestion, verification, and enrichment engine for Central and Eastern European (CEE) business registers (**Poland, Czechia, Slovakia, Romania, Hungary, and Croatia**). 
 
-Built specifically for **B2B SaaS lead generation** (POS terminal distributors, accounting firms, leasing, and banking), it captures newly registered entities, extracts contact/industry/legal data, verifies VAT White List statuses, deduplicates records, and exposes high-performance REST APIs & real-time Webhooks.
+Built specifically for **B2B SaaS lead generation** (POS terminal distributors, accounting firms, leasing, banking, and software agencies), it captures newly registered entities in real-time, extracts direct contacts and digital footprints, verifies VAT White List statuses and bank accounts, deduplicates records, and exposes high-performance REST APIs & sub-60s Webhooks.
 
 ---
 
@@ -27,23 +27,43 @@ damdata/
 │   ├── limiter.py           # In-Memory sliding-window rate limiter (<0.05ms)
 │   ├── schemas/             # Pydantic Request/Response DTO models
 │   │   ├── auth.py          # ApiKey schemas, PlanTier definitions & quotas
-│   │   ├── company.py       # Company & Lead search/filter models
+│   │   ├── company.py       # Company, Lead & Contact search/filter models
 │   │   ├── webhook.py       # Webhook subscription & delivery models
+│   │   ├── support.py       # AI Support chat & Helpdesk ticketing models
 │   │   └── health.py        # System health & liveness probe schemas
 │   ├── services/            # Business logic & SQL query builders (psycopg.sql)
-│   │   ├── company_service.py # Search, filtering, CDC feed, CSV streaming
-│   │   └── webhook_service.py # HMAC-SHA256 signer & async dispatcher
+│   │   ├── company_service.py # Search, filtering, CDC feed, CSV streaming, contacts
+│   │   ├── webhook_service.py # HMAC-SHA256 signer & async dispatcher
+│   │   ├── support_service.py # AI support chat & ticket processing
+│   │   └── email_service.py   # Resend transactional & lifecycle email engine
 │   └── routes/v1/           # API v1 Versioned Endpoints
-│       ├── companies.py     # GET /companies, /companies/feed, /companies/{id}, /export
+│       ├── companies.py     # GET /companies, /feed, /{id}, /export, POST /{id}/enrich
 │       ├── leads.py         # GET /leads, /leads/feed, /leads/export (Sales Feed)
 │       ├── webhooks.py      # POST, GET, DELETE /webhooks, /deliveries, /test
-│       └── auth.py          # GET /auth/me (API key inspection)
+│       ├── auth.py          # GET /auth/me, /forgot-password, /reset-password
+│       ├── support.py       # POST /support/chat, /tickets
+│       └── newsletter.py    # POST /newsletter/subscribe, /unsubscribe
 │
-├── clients/                 # HTTP API clients (CEIDG v3, KRS Hourly Bulletin, MF White List, Sentry)
+├── clients/                 # HTTP clients & data extractors
+│   ├── ceidg_client.py      # CEIDG v3 client (Sole Proprietorships)
+│   ├── krs_client.py        # KRS API & Hourly Bulletin client (Commercial Companies)
+│   ├── vat_client.py        # MF VAT White List batch verification client
+│   ├── enrichment_client.py # Live Web Crawler, Domain Discovery, Cloudflare & Contact extractor
+│   └── monitoring.py        # Sentry & Error Tracking integration
+│
 ├── pipelines/               # ETL pipelines with idempotent PostgreSQL upsert routines
+│   ├── ceidg_pipeline.py    # CEIDG ETL pipeline
+│   ├── krs_pipeline.py      # KRS ETL pipeline
+│   ├── vat_enricher.py      # VAT White List enrichment pipeline
+│   └── enrichment_pipeline.py # Digital footprint & live web enrichment pipeline
+│
 ├── models/                  # Pydantic schemas (raw register payloads & universal domain models)
 ├── db/                      # Database schema, init scripts, indexes, and deduplication engine
-├── tests/                   # Automated unit, integration, and API test suite (42+ tests)
+│   ├── schema.sql           # Canonical PostgreSQL schema & indexes
+│   ├── init_db.py           # Database schema initialization script
+│   └── deduplicate.py       # Cross-register entity resolution & deduplication
+│
+├── tests/                   # Automated unit, integration, and API test suite (75+ tests)
 ├── .github/workflows/       # CI/CD workflows (Ruff, Bandit, PostgreSQL E2E tests, SSH Auto-Deploy)
 ├── docker-compose.yml       # Production stack: PostgreSQL 18, FastAPI, Daily Backups, Scheduler
 ├── scheduler.py             # Resilient 24/7 background scheduler with Sentry Crons monitoring
@@ -69,7 +89,7 @@ pip install -r requirements.txt
 ### 2. Configure Environment Variables
 ```bash
 cp .env.example .env
-# Supply your DB credentials, CEIDG token, and Sentry DSN in .env
+# Supply your DB credentials, CEIDG token, Resend API key, and Sentry DSN in .env
 ```
 
 ### 3. Start Database & FastAPI Locally
@@ -97,21 +117,21 @@ Open your browser and navigate to:
 All API v1 endpoints (except health probes) require authentication via `X-API-Key: dam_live_<secret>`.
 
 ### Subscription Tiers:
-| Plan Tier | API Access | Rate Limit | Target Market |
-| :--- | :---: | :--- | :--- |
-| **`TRIAL`** | ✅ | **10 req/min** (max 50 leads) | 7-day evaluation trial |
-| **`BASIC`** | ❌ *(403)* | — | Web portal only (no API access) |
-| **`PRO`** | ✅ | **120 req/min** (10k leads/mo) | POS distributors & sales teams |
-| **`ENTERPRISE`** | ✅ | **600 req/min** (Unlimited) | Banks, large CRMs, call centers |
-| **`PARTNER`** | ✅ | **1200 req/min** (Custom) | Regional CEE data feed partners |
+| Plan Tier | Price | API Access | Rate Limit | Features & Lead Quota |
+| :--- | :---: | :---: | :--- | :--- |
+| **`TRIAL`** | 0 PLN | ✅ | **10 req/min** | 14-day trial, max 50 lead exports, full web access |
+| **`BASIC`** | 99 PLN/mc | ❌ *(403)* | — | Web portal, 1,000 exports, masked IBANs & crawler contacts |
+| **`PRO`** | 399 PLN/mc | ✅ | **120 req/min** | 10,000 exports, unmasked IBANs, Live Web Crawler |
+| **`ENTERPRISE`** | Custom | ✅ | **600 req/min** | Unlimited exports, automated crawler, sub-60s webhooks |
+| **`PARTNER`** | Custom | ✅ | **1200 req/min** | Custom CEE feed pipelines & dedicated database replica |
 
 ### CLI Management (`manage_keys.py`):
 ```bash
 # Create a new PRO API key:
 python manage_keys.py create --name "POS Client Warsaw" --tier PRO
 
-# Create a 7-day TRIAL key:
-python manage_keys.py create --name "Test Trial" --tier TRIAL --expires-days 7
+# Create a 14-day TRIAL key:
+python manage_keys.py create --name "Test Trial" --tier TRIAL --expires-days 14
 
 # List all active keys:
 python manage_keys.py list
@@ -127,6 +147,9 @@ python manage_keys.py revoke dam_live_8f9a2b7c
 ### 🏢 Companies & B2B Leads Feed
 - `GET /api/v1/companies` – Multi-filter search (date range, PKD codes, voivodeships, cities, legal form, VAT status, pagination).
 - `GET /api/v1/companies/{tax_id}` – Full company profile lookup by NIP, REGON, or KRS with addresses, industries, and bank accounts.
+- `GET /api/v1/companies/{tax_id}/contacts` – List verified email, mobile phone, and web contacts.
+- `GET /api/v1/companies/{tax_id}/socials` – List verified social media channels (LinkedIn, Facebook, Instagram, etc.).
+- `POST /api/v1/companies/{tax_id}/enrich` – Trigger on-demand live digital footprint crawler (PRO/Enterprise).
 - `GET /api/v1/companies/feed` – Incremental CDC feed using `?since=<ISO-timestamp>` cursor.
 - `GET /api/v1/companies/export` – Direct CSV stream with UTF-8 BOM encoding for Microsoft Excel.
 - `GET /api/v1/leads` & `GET /api/v1/leads/export` – Dedicated sales lead feed aliases.
@@ -138,14 +161,19 @@ python manage_keys.py revoke dam_live_8f9a2b7c
 - `GET /api/v1/webhooks/{id}/deliveries` – View delivery logs, HTTP status codes, and latency.
 - `POST /api/v1/webhooks/{id}/test` – Trigger a live test event ping.
 
+### 💬 AI Support & Newsletter
+- `POST /api/v1/support/chat` – AI assistant for onboarding & registry intelligence with prompt injection defense.
+- `POST /api/v1/support/tickets` – Create support tickets with automatic AI draft replies.
+- `POST /api/v1/newsletter/subscribe` & `/unsubscribe` – Newsletter lifecycle management.
+
 ### 🩺 Health & Monitoring
-- `GET /healthz` & `GET /health` – Kubernetes/Uptime probe checking PostgreSQL connectivity and ping latency.
+- `GET /healthz` & `GET /health` – Kubernetes/Uptime probe checking PostgreSQL pool connectivity and latency.
 
 ---
 
 ## 🧪 Testing & Code Quality Protocol
 
-Before every commit or deployment, the entire automated suite is executed:
+Before every commit or deployment, the entire automated suite must pass with 0 errors:
 
 ```bash
 # 1. Lint and Formatting Check
@@ -157,22 +185,6 @@ Before every commit or deployment, the entire automated suite is executed:
 
 # 3. Complete Test Suite (Unit, Integration & API)
 .venv/bin/python -m unittest discover -s tests -v
-```
-
----
-
-## 🚀 Production Deployment (Hetzner VPS)
-
-Deployment is **100% automated** via GitHub Actions upon pushing to the `main` branch.
-
-Manual inspection commands on server:
-```bash
-# Check running containers
-docker compose ps
-
-# View live FastAPI and Scheduler logs
-docker compose logs -f api
-docker compose logs -f scheduler
 ```
 
 ---
@@ -189,4 +201,4 @@ docker compose logs -f scheduler
 ---
 
 ## 📄 License
-Proprietary software. All rights reserved.
+Proprietary software. Copyright (c) 2026 DamData. All rights reserved.

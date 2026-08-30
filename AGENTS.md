@@ -27,6 +27,9 @@
 - Use `ON CONFLICT (company_id, address_type) DO UPDATE SET ...` for `addresses`.
 - Use `ON CONFLICT (company_id, code) DO NOTHING` for `company_industries`.
 - Use `ON CONFLICT (company_id) DO UPDATE SET ...` for `company_vat_enrichment`.
+- Use `ON CONFLICT (company_id, contact_type, value) DO UPDATE SET ...` for `company_contacts`.
+- Use `ON CONFLICT (company_id, platform, profile_url) DO UPDATE SET ...` for `company_socials`.
+- Use `ON CONFLICT (company_id) DO UPDATE SET ...` for `company_enrichment_state`.
 - **Never insert duplicate records under any circumstance.**
 
 ### B. SQL Injection Prevention & Safe Query Construction
@@ -48,14 +51,24 @@
   - `X-RateLimit-Remaining`
   - `X-RateLimit-Reset`
   - `Retry-After` on HTTP 429.
-- Tier Access: `TRIAL` (10 req/min), `BASIC` (HTTP 403 Forbidden for API), `PRO` (120 req/min), `ENTERPRISE` (600 req/min).
+- Tier Access:
+  - `TRIAL`: 10 req/min (max 50 lead exports, 14-day duration).
+  - `BASIC`: HTTP 403 Forbidden for API (Web portal only, 1,000 exports, masked IBANs & crawler contacts).
+  - `PRO`: 120 req/min (10,000 exports, unmasked IBANs, Live Web Crawler).
+  - `ENTERPRISE`: 600 req/min (Unlimited exports, automated background enricher, HMAC webhooks).
 
 ### E. Webhook Standards & Cryptography
 - Webhook signature header format: `X-DamData-Signature: t=<timestamp>,v1=<hmac_sha256_hex>`.
 - Custom User-Agent: `DamData-Webhook-Dispatcher/1.0`.
 - All outgoing webhooks must be delivered asynchronously with exponential backoff (3 attempts).
 
-### F. Domain Normalization Standard
+### F. Digital Footprint & Live Web Enrichment Standard
+1. **Domain Candidate Probing:** Remove legal suffixes (`SP. Z O.O.`, `S.A.`, etc.), strip diacritics, and probe `.pl`, `.com.pl`, `.eu`, `.com`.
+2. **Search Engine Fallback:** Probe DuckDuckGo / SearXNG when candidate probing yields no match.
+3. **De-obfuscation:** Always unescape HTML entities (`html.unescape`) and decode Cloudflare `data-cfemail` strings.
+4. **Phone Normalization:** Enforce strict Polish mobile (`45`, `50`, `51`, `53`, `57`, `60`, `66`, `69`, `72`, `73`, `78`, `79`, `88`) and landline area codes; filter out timestamps, SVGs, and years.
+
+### G. Domain Normalization Standard
 When adding new registers (e.g. ARES for CZ, RPO for SK, NAV for HU, Sudski for HR):
 1. **Raw Models (`models/<source>.py`):** Define Pydantic models mapping exact JSON structure from upstream register.
 2. **Normalizer Method (`to_normalized_payload()`):** Convert raw data into universal domain entities (`CompanyCreate`, `AddressCreate`, `IndustryCodeCreate`, `ParsedCompanyPayload` in `models/common.py`).
@@ -81,18 +94,20 @@ damdata/
 │   ├── limiter.py           # In-Memory sliding-window rate limiter (<0.05ms)
 │   ├── schemas/             # Pydantic Request/Response DTO models
 │   ├── services/            # Business logic & SQL query builders (psycopg.sql)
-│   └── routes/v1/           # API v1 Versioned Endpoints (companies, leads, webhooks, auth)
+│   └── routes/v1/           # API v1 Versioned Endpoints (companies, leads, webhooks, auth, support, newsletter)
 │
-├── clients/                 # HTTP clients for external registers & monitoring
-│   ├── ceidg_client.py      # CEIDG v3 client
-│   ├── krs_client.py        # KRS API & Biuletyn Godzinowy client
-│   ├── vat_client.py        # MF VAT White List batch client
+├── clients/                 # HTTP clients for external registers, crawlers & monitoring
+│   ├── ceidg_client.py      # CEIDG v3 client (Sole Proprietorships)
+│   ├── krs_client.py        # KRS API & Hourly Bulletin client (Commercial Companies)
+│   ├── vat_client.py        # MF VAT White List batch verification client
+│   ├── enrichment_client.py # Live Web Crawler, Domain Discovery, Cloudflare & Contact extractor
 │   └── monitoring.py        # Sentry & Error Tracking integration
 │
 ├── pipelines/               # Ingestion pipelines & DB persistence logic
 │   ├── ceidg_pipeline.py    # CEIDG ETL pipeline
 │   ├── krs_pipeline.py      # KRS ETL pipeline
-│   └── vat_enricher.py      # VAT enrichment pipeline
+│   ├── vat_enricher.py      # VAT enrichment pipeline
+│   └── enrichment_pipeline.py # Digital footprint & live web crawler persistence
 │
 ├── models/                  # Pydantic data schemas & normalization logic
 ├── db/                      # Database schemas, migrations, deduplication
@@ -100,7 +115,7 @@ damdata/
 │   ├── init_db.py           # Database schema initialization script
 │   └── deduplicate.py       # Cross-register entity resolution & deduplication
 │
-├── tests/                   # Complete automated test suite (42+ tests)
+├── tests/                   # Complete automated test suite (75+ tests)
 ├── .github/workflows/       # CI/CD Workflows (Lint, Security, DB Tests, CD Deploy)
 ├── scheduler.py             # 24/7 background scheduler with Sentry Crons heartbeats
 ├── manage_keys.py           # CLI tool for managing API keys (create, list, revoke)
