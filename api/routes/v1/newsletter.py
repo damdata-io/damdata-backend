@@ -64,7 +64,7 @@ async def subscribe_newsletter(
             email=email_clean,
             source=payload.source,
         )
-        msg = "Dziękujemy! Twój kod rabatowy 30% oraz potwierdzenie Early Access zostały wysłane na Twój adres e-mail."
+        msg = "Dziękujemy! Twój kod rabatowy 30% na 1. miesiąc oraz potwierdzenie Early Access zostały wysłane na Twój adres e-mail."
     else:
         background_tasks.add_task(
             email_service.send_newsletter_welcome_email,

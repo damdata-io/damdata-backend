@@ -939,13 +939,13 @@ class EmailClient:
         <!-- VIP Coupon Box -->
         <div style="background: linear-gradient(135deg, rgba(6,194,180,0.15), rgba(59,130,246,0.15)); border: 1px solid rgba(6,194,180,0.4); border-radius: 16px; padding: 22px; text-align: center; margin: 24px 0; box-shadow: 0 0 25px rgba(6,194,180,0.2);">
             <div style="font-size: 11px; text-transform: uppercase; font-weight: 700; color: #2dd4bf; letter-spacing: 1.5px; margin-bottom: 6px;">
-                🎁 Twój Dedykowany Kod Rabatowy (-30%)
+                🎁 Twój Dedykowany Kod Rabatowy (-30% na 1. miesiąc)
             </div>
             <div style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 28px; font-weight: 900; color: #ffffff; letter-spacing: 3px; margin: 8px 0;">
                 {html.escape(info["coupon"])}
             </div>
             <div style="font-size: 12px; color: #94a3b8; max-width: 420px; margin: 0 auto; line-height: 1.5;">
-                Kod został zarezerwowany dla Twojego adresu e-mail i pozwoli aktywować dowolny pakiet z 30% zniżką na zawsze w momencie oficjalnej premiery.
+                Kod został zarezerwowany dla Twojego adresu e-mail i pozwoli aktywować dowolny pakiet z 30% zniżką na pierwszy miesiąc w momencie oficjalnej premiery.
             </div>
         </div>
 
@@ -967,8 +967,8 @@ class EmailClient:
         """
 
         html_content = self._get_base_template(
-            title=f"Early Access {info['name']} - Twój Kod Rabatowy -30%",
-            preheader=f"Oto Twój kod rabatowy {info['coupon']} na start rejestrów w kraju {info['name']}.",
+            title=f"Early Access {info['name']} - Twój Kod Rabatowy -30% na 1. miesiąc",
+            preheader=f"Oto Twój kod rabatowy {info['coupon']} (-30% na 1. miesiąc) na start rejestrów w kraju {info['name']}.",
             body_html=body,
             cta_text="Przetestuj Polskie Rejestry (Live Demo)",
             cta_url=f"{frontend_url}/#leads",
@@ -978,7 +978,7 @@ class EmailClient:
 
         return await self.send_email(
             to=email,
-            subject=f"{info['flag']} Jesteś na liście Early Access ({info['name']}) – Twój kod -30%: {info['coupon']}",
+            subject=f"{info['flag']} Jesteś na liście Early Access ({info['name']}) – Twój kod -30% na 1. miesiąc: {info['coupon']}",
             html_content=html_content,
         )
 
