@@ -52,7 +52,7 @@
   - `X-RateLimit-Reset`
   - `Retry-After` on HTTP 429.
 - Tier Access:
-  - `TRIAL`: 10 req/min (max 50 lead exports, 14-day duration).
+  - `TRIAL`: 10 req/min (max 50 lead exports, 7-day duration).
   - `BASIC`: HTTP 403 Forbidden for API (Web portal only, 1,000 exports, masked IBANs & crawler contacts).
   - `PRO`: 120 req/min (10,000 exports, unmasked IBANs, Live Web Crawler).
   - `ENTERPRISE`: 600 req/min (Unlimited exports, automated background enricher, HMAC webhooks).

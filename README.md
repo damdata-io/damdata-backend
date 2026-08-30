@@ -117,12 +117,12 @@ Open your browser and navigate to:
 All API v1 endpoints (except health probes) require authentication via `X-API-Key: dam_live_<secret>`.
 
 ### Subscription Tiers:
-| Plan Tier | Price | API Access | Rate Limit | Features & Lead Quota |
+| Plan Tier | Price (Monthly / Yearly) | API Access | Rate Limit | Features & Lead Quota |
 | :--- | :---: | :---: | :--- | :--- |
-| **`TRIAL`** | 0 PLN | ✅ | **10 req/min** | 14-day trial, max 50 lead exports, full web access |
-| **`BASIC`** | 99 PLN/mc | ❌ *(403)* | — | Web portal, 1,000 exports, masked IBANs & crawler contacts |
-| **`PRO`** | 399 PLN/mc | ✅ | **120 req/min** | 10,000 exports, unmasked IBANs, Live Web Crawler |
-| **`ENTERPRISE`** | Custom | ✅ | **600 req/min** | Unlimited exports, automated crawler, sub-60s webhooks |
+| **`TRIAL`** | 0 PLN (7 dni) | ✅ | **10 req/min** | 7-day trial, max 50 lead exports, full web access |
+| **`BASIC`** | 179 zł / 149 zł | ❌ *(403)* | — | Web portal, 1,000 exports, masked IBANs & crawler contacts |
+| **`PRO`** | 499 zł / 399 zł | ✅ | **120 req/min** | 10,000 exports, unmasked IBANs, Live Web Crawler |
+| **`ENTERPRISE`** | 1 099 zł / 899 zł | ✅ | **600 req/min** | Unlimited exports, automated crawler, sub-60s webhooks |
 | **`PARTNER`** | Custom | ✅ | **1200 req/min** | Custom CEE feed pipelines & dedicated database replica |
 
 ### CLI Management (`manage_keys.py`):
@@ -130,8 +130,8 @@ All API v1 endpoints (except health probes) require authentication via `X-API-Ke
 # Create a new PRO API key:
 python manage_keys.py create --name "POS Client Warsaw" --tier PRO
 
-# Create a 14-day TRIAL key:
-python manage_keys.py create --name "Test Trial" --tier TRIAL --expires-days 14
+# Create a 7-day TRIAL key:
+python manage_keys.py create --name "Test Trial" --tier TRIAL --expires-days 7
 
 # List all active keys:
 python manage_keys.py list
