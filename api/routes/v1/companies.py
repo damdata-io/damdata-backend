@@ -265,12 +265,24 @@ async def enrich_company(
             ),
         )
 
-    clean_id = tax_id.replace("-", "").strip()
+    raw_id = tax_id.strip()
+    clean_id = raw_id.replace("-", "")
 
     async with db.cursor() as cur:
         await cur.execute(
-            "SELECT id, name, tax_id, country_code FROM companies WHERE tax_id = %(id)s OR reg_id = %(id)s OR court_id = %(id)s LIMIT 1;",
-            {"id": clean_id},
+            """
+            SELECT id, name, tax_id, country_code
+            FROM companies
+            WHERE tax_id = %(raw_id)s
+               OR tax_id = %(clean_id)s
+               OR reg_id = %(raw_id)s
+               OR reg_id = %(clean_id)s
+               OR court_id = %(raw_id)s
+               OR court_id = %(clean_id)s
+               OR id::text = %(raw_id)s
+            LIMIT 1;
+            """,
+            {"raw_id": raw_id, "clean_id": clean_id},
         )
         row = await cur.fetchone()
         if not row:
@@ -292,7 +304,7 @@ async def enrich_company(
         country_code=comp_country or "PL",
     )
 
-    enriched_comp = await get_company_by_tax_id(clean_id, db, is_guest=False)
+    enriched_comp = await get_company_by_tax_id(raw_id, db, is_guest=False)
     if not enriched_comp:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,

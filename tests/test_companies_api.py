@@ -231,6 +231,51 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertTrue(data["vat_enrichment"]["is_vat_active"])
         self.assertEqual(data["vat_enrichment"]["bank_accounts"], ["PL61109010140000071219812874"])
 
+    def test_03b_get_company_by_ceidg_uuid_identifier(self):
+        """Verifies GET /api/v1/companies/{tax_id} successfully matches CEIDG UUIDs with hyphens."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+        ceidg_tax_id = "CEIDG_98BA0FE8-9E72-47E0-BAB5-5A5AE7491301"
+
+        comp_row = (
+            comp_id,
+            "PL",
+            ceidg_tax_id,
+            "012345678",
+            None,
+            "NOWA FIRMA CEIDG",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 30),
+            "biuro@ceidg.pl",
+            "+48601234567",
+            None,
+            now,
+            now,
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, None, None]
+        mock_cursor.fetchall.side_effect = [[], [], [], []]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            f"/api/v1/companies/{ceidg_tax_id}",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["tax_id"], ceidg_tax_id)
+        self.assertEqual(data["name"], "NOWA FIRMA CEIDG")
+
     def test_04_get_company_by_tax_id_not_found(self):
         """Verifies GET /api/v1/companies/{tax_id} returns 404 for non-existent company."""
         mock_cursor = AsyncMock()

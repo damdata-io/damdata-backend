@@ -180,14 +180,16 @@ def build_company_query(
             has_custom_filters = True
 
     if filters.search:
-        clean_search = filters.search.replace("-", "").strip()
+        raw_search = filters.search.strip()
+        clean_search = raw_search.replace("-", "")
         conditions.append(
             sql.SQL(
-                "(c.tax_id = %(clean_search)s OR c.reg_id = %(clean_search)s OR c.court_id = %(clean_search)s OR c.name ILIKE %(search_like)s)"
+                "(c.tax_id = %(raw_search)s OR c.tax_id = %(clean_search)s OR c.reg_id = %(raw_search)s OR c.reg_id = %(clean_search)s OR c.court_id = %(raw_search)s OR c.court_id = %(clean_search)s OR c.name ILIKE %(search_like)s)"
             )
         )
+        params["raw_search"] = raw_search
         params["clean_search"] = clean_search
-        params["search_like"] = f"%{filters.search}%"
+        params["search_like"] = f"%{raw_search}%"
         has_custom_filters = True
 
     where_clause = sql.SQL(" AND ").join(conditions)
@@ -439,7 +441,8 @@ async def get_company_by_tax_id(
     tax_id: str, db: AsyncConnection, is_guest: bool = False
 ) -> CompanyDetailResponse | None:
     """Retrieves full company profile including all addresses, industries, contacts, socials, and VAT history."""
-    clean_id = tax_id.replace("-", "").strip()
+    raw_id = tax_id.strip()
+    clean_id = raw_id.replace("-", "")
 
     async with db.cursor() as cur:
         # 1. Base company details
@@ -452,10 +455,16 @@ async def get_company_by_tax_id(
                    raw_data->>'website' AS website,
                    created_at, updated_at
             FROM companies
-            WHERE tax_id = %(id)s OR reg_id = %(id)s OR court_id = %(id)s
+            WHERE tax_id = %(raw_id)s
+               OR tax_id = %(clean_id)s
+               OR reg_id = %(raw_id)s
+               OR reg_id = %(clean_id)s
+               OR court_id = %(raw_id)s
+               OR court_id = %(clean_id)s
+               OR id::text = %(raw_id)s
             LIMIT 1;
             """,
-            {"id": clean_id},
+            {"raw_id": raw_id, "clean_id": clean_id},
         )
         comp_row = await cur.fetchone()
 
