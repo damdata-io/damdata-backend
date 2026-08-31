@@ -57,6 +57,7 @@ async def list_companies(
     ] = None,
     has_email: Annotated[bool | None, Query(description="Filter companies with email contact")] = None,
     has_phone: Annotated[bool | None, Query(description="Filter companies with phone/mobile number")] = None,
+    has_website: Annotated[bool | None, Query(description="Filter companies with website")] = None,
     custom_domain_only: Annotated[
         bool | None, Query(description="Filter companies with corporate domain email (@firma.pl)")
     ] = None,
@@ -92,6 +93,7 @@ async def list_companies(
         is_vat_active=is_vat_active,
         has_email=has_email,
         has_phone=has_phone,
+        has_website=has_website,
         custom_domain_only=custom_domain_only,
         status=status,
         search=search,
@@ -151,6 +153,12 @@ async def export_companies(
     county: Annotated[str | None, Query(description="Filter by County")] = None,
     legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP, LLC, etc.")] = None,
     is_vat_active: Annotated[bool | None, Query(description="Filter by active VAT status")] = None,
+    has_email: Annotated[bool | None, Query(description="Filter companies with email contact")] = None,
+    has_phone: Annotated[bool | None, Query(description="Filter companies with phone/mobile number")] = None,
+    has_website: Annotated[bool | None, Query(description="Filter companies with website")] = None,
+    custom_domain_only: Annotated[
+        bool | None, Query(description="Filter companies with corporate domain email (@firma.pl)")
+    ] = None,
     search: Annotated[str | None, Query(description="Search by NIP, REGON, or name")] = None,
     current_key: ApiKeyRecord = Depends(verify_api_key),
     db: AsyncConnection = Depends(get_db),
@@ -208,6 +216,10 @@ async def export_companies(
         county=county,
         legal_form=legal_form,
         is_vat_active=is_vat_active,
+        has_email=has_email,
+        has_phone=has_phone,
+        has_website=has_website,
+        custom_domain_only=custom_domain_only,
         search=search,
     )
 

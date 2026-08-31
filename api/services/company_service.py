@@ -53,6 +53,7 @@ class CompanyFilterParams(BaseModel):
     is_vat_active: bool | None = None
     has_email: bool | None = None
     has_phone: bool | None = None
+    has_website: bool | None = None
     custom_domain_only: bool | None = None
     status: str | None = None
     search: str | None = None
@@ -105,7 +106,7 @@ def build_company_query(
         params["is_vat_active"] = filters.is_vat_active
         has_custom_filters = True
 
-    # 4. Contact & Domain Enrichment Filters
+    # 4. Contact Filters (Email, Phone, Website, Custom Domain)
     if filters.has_email is True:
         conditions.append(
             sql.SQL(
@@ -132,6 +133,21 @@ def build_company_query(
         conditions.append(
             sql.SQL(
                 "(NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('PHONE', 'MOBILE')) AND c.raw_data->>'phone' IS NULL AND c.raw_data->>'telefon' IS NULL)"
+            )
+        )
+        has_custom_filters = True
+
+    if filters.has_website is True:
+        conditions.append(
+            sql.SQL(
+                "(EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE') OR c.raw_data->>'website' IS NOT NULL OR c.raw_data->>'stronaWww' IS NOT NULL)"
+            )
+        )
+        has_custom_filters = True
+    elif filters.has_website is False:
+        conditions.append(
+            sql.SQL(
+                "(NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE') AND c.raw_data->>'website' IS NULL AND c.raw_data->>'stronaWww' IS NULL)"
             )
         )
         has_custom_filters = True
