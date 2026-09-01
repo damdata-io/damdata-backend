@@ -8,6 +8,7 @@ from fastapi import APIRouter
 
 from api.config import get_settings
 from api.routes.health import router as health_router
+from api.routes.v1.alerts import router as alerts_router
 from api.routes.v1.auth import router as auth_router
 from api.routes.v1.billing import router as billing_router
 from api.routes.v1.companies import router as companies_router
@@ -28,6 +29,7 @@ api_v1_router.include_router(health_router, include_in_schema=False)
 api_v1_router.include_router(companies_router)
 api_v1_router.include_router(leads_router)
 api_v1_router.include_router(webhooks_router)
+api_v1_router.include_router(alerts_router)
 
 # ------------------------------------------------------------------------------
 # 2. Internal Web SaaS Portal Routes (Hidden from Developer Swagger docs)

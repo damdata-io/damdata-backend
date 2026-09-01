@@ -142,6 +142,131 @@ def run_trial_lifecycle_checks():
         print(f"⚠️ [Lifecycle] Error processing trial lifecycle checks: {err}")
 
 
+def run_daily_lead_alerts():
+    """Checks for active saved search alerts and sends daily lead digests for registrations in the last 24-48h."""
+    db_host = os.getenv("DB_HOST", "127.0.0.1")
+    db_port = int(os.getenv("DB_PORT", "5432"))
+    db_name = os.getenv("DB_NAME", "damdata")
+    db_user = os.getenv("DB_USER", "postgres")
+    db_pass = os.getenv("DB_PASS", "")
+    conn_str = f"host={db_host} port={db_port} dbname={db_name} user={db_user} password={db_pass}"
+
+    try:
+        import asyncio
+        import json
+
+        import psycopg
+        from psycopg_pool import AsyncConnectionPool
+
+        from api.services.company_service import CompanyFilterParams, search_companies
+        from clients.email_client import email_service, is_dummy_test_email
+
+        with psycopg.connect(conn_str) as conn, conn.cursor() as cur:
+            # Query active alerts for active users whose last_sent_at is NULL or older than 20 hours
+            cur.execute(
+                """
+                SELECT a.id, a.user_id, a.name, a.filters, u.email, u.full_name, COALESCE(u.preferred_language, 'pl')
+                FROM user_lead_alerts a
+                JOIN users u ON u.id = a.user_id
+                WHERE a.is_active = TRUE
+                  AND u.is_active = TRUE
+                  AND u.marketing_opt_in = TRUE
+                  AND (a.last_sent_at IS NULL OR a.last_sent_at <= CURRENT_TIMESTAMP - INTERVAL '20 hours');
+                """
+            )
+            alerts = cur.fetchall()
+
+        if not alerts:
+            return
+
+        print(f"🔔 [Daily Alerts] Found {len(alerts)} active lead alerts to process...")
+
+        async def process_alerts():
+            async with (
+                AsyncConnectionPool(conninfo=conn_str, min_size=1, max_size=3) as pool,
+                pool.connection() as async_db,
+            ):
+                for a_row in alerts:
+                    alert_id, user_id, alert_name, filters_json, email, full_name, pref_lang = a_row
+                    if not email or is_dummy_test_email(email):
+                        continue
+
+                    filters_dict = filters_json if isinstance(filters_json, dict) else json.loads(filters_json or "{}")
+                    yesterday = (datetime.now() - timedelta(days=1)).date()
+
+                    filter_params = CompanyFilterParams(
+                        date_from=yesterday,
+                        voivodeship=filters_dict.get("voivodeship"),
+                        city=filters_dict.get("city"),
+                        pkd=filters_dict.get("pkd"),
+                        legal_form=filters_dict.get("legal_form"),
+                        is_vat_active=filters_dict.get("is_vat_active"),
+                        has_email=filters_dict.get("has_email"),
+                        has_phone=filters_dict.get("has_phone"),
+                        has_website=filters_dict.get("has_website"),
+                        custom_domain_only=filters_dict.get("custom_domain_only"),
+                        limit=5,
+                    )
+
+                    items, pagination = await search_companies(async_db, filter_params, is_guest=False)
+                    matching_count = pagination.total_items if pagination else len(items)
+
+                    if matching_count > 0:
+                        print(
+                            f"📧 [Daily Alerts] Sending digest for '{alert_name}' (+{matching_count} leads) to {email}..."
+                        )
+                        leads_sample = []
+                        for item in items:
+                            leads_sample.append(
+                                {
+                                    "name": item.name,
+                                    "tax_id": item.tax_id,
+                                    "city": item.main_address.city if item.main_address else "Polska",
+                                    "pkd_code": item.main_pkd.code
+                                    if item.main_pkd
+                                    else (item.pkd_codes[0] if item.pkd_codes else "N/A"),
+                                    "pkd_desc": item.main_pkd.description if item.main_pkd else "",
+                                    "has_email": bool(
+                                        item.email or (item.contacts and any(c.type == "EMAIL" for c in item.contacts))
+                                    ),
+                                    "has_phone": bool(
+                                        item.phone
+                                        or (item.contacts and any(c.type in ("PHONE", "MOBILE") for c in item.contacts))
+                                    ),
+                                    "has_website": bool(
+                                        item.website
+                                        or (item.contacts and any(c.type == "WEBSITE" for c in item.contacts))
+                                    ),
+                                    "has_custom_domain": bool(
+                                        item.contacts
+                                        and any(c.type == "EMAIL" and c.is_custom_domain for c in item.contacts)
+                                    ),
+                                }
+                            )
+
+                        await email_service.send_daily_lead_alert_email(
+                            email=email,
+                            user_name=full_name or "Użytkowniku",
+                            alert_name=alert_name,
+                            matching_count=matching_count,
+                            leads=leads_sample,
+                            alert_id=str(alert_id),
+                            lang=pref_lang,
+                        )
+
+                        async with async_db.cursor() as cur:
+                            await cur.execute(
+                                "UPDATE user_lead_alerts SET last_sent_at = CURRENT_TIMESTAMP, last_lead_count = %(count)s WHERE id = %(id)s;",
+                                {"id": alert_id, "count": matching_count},
+                            )
+                            await async_db.commit()
+
+        asyncio.run(process_alerts())
+
+    except Exception as err:
+        print(f"⚠️ [Daily Alerts] Error processing daily lead alerts: {err}")
+
+
 def run_full_sync_cycle(
     krs_pipeline: KrsPipeline,
     ceidg_pipeline: CeidgPipeline,
@@ -167,6 +292,7 @@ def run_full_sync_cycle(
             safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT))
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
+            safe_run("Daily Lead Alerts", run_daily_lead_alerts)
         else:
             safe_run(
                 "KRS Incremental Sync",
@@ -180,6 +306,7 @@ def run_full_sync_cycle(
                 "VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT, batch_size=30)
             )
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
+            safe_run("Daily Lead Alerts", run_daily_lead_alerts)
     except Exception:
         cycle_success = False
 

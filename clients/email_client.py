@@ -1051,6 +1051,125 @@ class EmailClient:
             html_content=html_content,
         )
 
+    async def send_daily_lead_alert_email(
+        self,
+        email: str,
+        user_name: str,
+        alert_name: str,
+        matching_count: int,
+        leads: list[dict[str, Any]],
+        alert_id: str | None = None,
+        lang: str = "pl",
+    ) -> dict[str, Any]:
+        """Sends daily 8:00 AM lead digest for a specific saved search alert."""
+        is_en = lang == "en"
+        frontend_url = self.settings.FRONTEND_URL.rstrip("/")
+        unsub_url = self.get_unsubscribe_url(email)
+        dashboard_alert_url = f"{frontend_url}/dashboard/leads"
+
+        greeting = f"Hello {html.escape(user_name)}!" if is_en else f"Cześć {html.escape(user_name)}!"
+
+        title = (
+            f"🔔 Daily Leads Alert: +{matching_count} new companies ({alert_name})"
+            if is_en
+            else f"🔔 Poranny Alert Leadów: +{matching_count} nowych firm ({alert_name})"
+        )
+
+        preheader = (
+            f"Your daily lead digest for '{alert_name}': +{matching_count} fresh registrations in CEIDG/KRS."
+            if is_en
+            else f"Twój poranny raport dla '{alert_name}': +{matching_count} nowych firm w rejestrach."
+        )
+
+        # Build lead preview cards
+        leads_rows = ""
+        for lead in leads[:5]:
+            name = html.escape(str(lead.get("name", "Firma B2B"))[:55])
+            tax_id = html.escape(str(lead.get("tax_id", "—")))
+            city = html.escape(str(lead.get("city", "Polska")))
+            pkd = html.escape(str(lead.get("pkd_code", "N/A")))
+            pkd_desc = html.escape(str(lead.get("pkd_desc", ""))[:40])
+
+            has_email = bool(lead.get("has_email") or lead.get("email"))
+            has_phone = bool(lead.get("has_phone") or lead.get("phone"))
+            has_website = bool(lead.get("has_website") or lead.get("website"))
+            has_custom_domain = bool(lead.get("has_custom_domain"))
+
+            badges_html = ""
+            if has_email:
+                badges_html += '<span style="display: inline-block; background-color: rgba(20, 184, 166, 0.15); color: #2dd4bf; border: 1px solid rgba(20, 184, 166, 0.3); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin-right: 4px;">✉ Email</span>'
+            if has_phone:
+                badges_html += '<span style="display: inline-block; background-color: rgba(6, 182, 212, 0.15); color: #22d3ee; border: 1px solid rgba(6, 182, 212, 0.3); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin-right: 4px;">📞 Tel</span>'
+            if has_website:
+                badges_html += '<span style="display: inline-block; background-color: rgba(168, 85, 247, 0.15); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.3); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; margin-right: 4px;">🌐 WWW</span>'
+            if has_custom_domain:
+                badges_html += '<span style="display: inline-block; background-color: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.3); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px;">@domena</span>'
+            if not badges_html:
+                badges_html = (
+                    '<span style="color: #64748b; font-size: 10px; font-style: italic;">Tylko adres</span>'
+                    if not is_en
+                    else '<span style="color: #64748b; font-size: 10px; font-style: italic;">Address only</span>'
+                )
+
+            leads_rows += f"""
+            <div style="background-color: #0d1322; border: 1px solid #1e293b; border-radius: 12px; padding: 12px 14px; margin-bottom: 10px;">
+                <div style="font-weight: 700; color: #ffffff; font-size: 13px; margin-bottom: 4px;">
+                    {name}
+                </div>
+                <div style="font-size: 11px; color: #94a3b8; margin-bottom: 6px; font-family: monospace;">
+                    NIP: <span style="color: #e2e8f0;">{tax_id}</span> • 📍 {city} • PKD: <span style="color: #2dd4bf;">{pkd}</span> {f"({pkd_desc})" if pkd_desc else ""}
+                </div>
+                <div>
+                    {badges_html}
+                </div>
+            </div>
+            """
+
+        body = f"""
+        <h2 style="font-size: 18px; font-weight: 700; color: #ffffff; margin-top: 0; margin-bottom: 8px;">
+            {greeting}
+        </h2>
+        <p style="margin-bottom: 16px; color: #cbd5e1; font-size: 13px; line-height: 1.6;">
+            {"In the last 24 hours, our register engine captured and verified" if is_en else "W ciągu ostatnich 24 godzin nasz silnik zindeksował i zweryfikował"}:
+        </p>
+        <div style="background-color: #0f2e2b; border: 1px solid #14b8a6; color: #2dd4bf; font-size: 18px; font-weight: 800; padding: 10px 18px; border-radius: 12px; margin-bottom: 18px; display: inline-block;">
+            +{matching_count:,} {"new matching companies" if is_en else "nowych firm"} ({html.escape(alert_name)})
+        </div>
+
+        <div style="margin: 20px 0;">
+            <div style="font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;">
+                {"Top Lead Preview (Sample):" if is_en else "Podgląd najnowszych leadów (próbka):"}
+            </div>
+            {leads_rows}
+        </div>
+
+        <p style="color: #94a3b8; font-size: 12px; line-height: 1.6; margin-top: 16px;">
+            {"Want to download all matching companies with full address and contact details into Excel/CSV?" if is_en else "Chcesz pobrać pełną listę wszystkich pasujących firm z numerami telefonów, mailami i rachunkami bankowymi do Excel/CSV?"}
+        </p>
+        """
+
+        html_content = self._get_base_template(
+            title=title,
+            preheader=preheader,
+            body_html=body,
+            cta_text="Otwórz Bazę Leadów w DamData" if not is_en else "Open Leads in DamData Dashboard",
+            cta_url=dashboard_alert_url,
+            unsubscribe_url=unsub_url,
+            lang=lang,
+        )
+
+        subject = (
+            f"🔔 Daily Lead Alert: +{matching_count} new companies for '{alert_name}'"
+            if is_en
+            else f"🔔 Poranny Alert: +{matching_count} nowych firm dla '{alert_name}' (DamData)"
+        )
+
+        return await self.send_email(
+            to=email,
+            subject=subject,
+            html_content=html_content,
+        )
+
 
 # Global singleton instance
 email_service = EmailClient()

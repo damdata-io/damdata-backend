@@ -208,6 +208,22 @@ async def apply_migrations() -> None:
                 );
                 CREATE INDEX IF NOT EXISTS idx_enrichment_state_status ON company_enrichment_state(status);
                 CREATE INDEX IF NOT EXISTS idx_enrichment_state_last_enriched ON company_enrichment_state(last_enriched_at);
+
+                -- 11. user_lead_alerts table
+                CREATE TABLE IF NOT EXISTS user_lead_alerts (
+                    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+                    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                    name VARCHAR(255) NOT NULL,
+                    filters JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    frequency VARCHAR(50) NOT NULL DEFAULT 'DAILY',
+                    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+                    last_sent_at TIMESTAMP WITH TIME ZONE,
+                    last_lead_count INT DEFAULT 0,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS idx_user_lead_alerts_user ON user_lead_alerts(user_id);
+                CREATE INDEX IF NOT EXISTS idx_user_lead_alerts_active ON user_lead_alerts(is_active, frequency) WHERE is_active = TRUE;
                 """
             )
             # 5. Automatic Backfill: Repair any existing companies whose company_industries or addresses are missing

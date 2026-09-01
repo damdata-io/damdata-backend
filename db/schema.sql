@@ -384,3 +384,24 @@ CREATE TABLE IF NOT EXISTS company_enrichment_state (
 CREATE INDEX IF NOT EXISTS idx_enrichment_state_status ON company_enrichment_state(status);
 CREATE INDEX IF NOT EXISTS idx_enrichment_state_last_enriched ON company_enrichment_state(last_enriched_at);
 
+
+-- ------------------------------------------------------------------------------
+-- 11. USER_LEAD_ALERTS (Zapisane filtry wyszukiwania i codzienne alerty e-mail)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_lead_alerts (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,                         -- Nazwa alertu np. "Nowe Software House'y Mazowsze"
+    filters JSONB NOT NULL DEFAULT '{}'::jsonb,         -- Zapisane parametry wyszukiwania (voivodeship, pkd, has_phone, has_email, has_website, custom_domain_only, legal_form)
+    frequency VARCHAR(50) NOT NULL DEFAULT 'DAILY',     -- 'DAILY' (codziennie o 08:00), 'WEEKLY' (poniedziałki)
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,            -- Czy alert jest aktywny
+    last_sent_at TIMESTAMP WITH TIME ZONE,              -- Czas ostatniego wysłania maila
+    last_lead_count INT DEFAULT 0,                      -- Liczba leadów przesłanych w ostatnim raporcie
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_user_lead_alerts_user ON user_lead_alerts(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_lead_alerts_active ON user_lead_alerts(is_active, frequency) WHERE is_active = TRUE;
+
+
