@@ -188,7 +188,7 @@ services:
   # 6. Wallos - Self-Hosted Subscription & Expense Tracker
   # ----------------------------------------------------------------------------
   wallos:
-    image: bellis/wallos:latest
+    image: bellamy/wallos:latest
     container_name: damdata_wallos
     restart: unless-stopped
     ports:
