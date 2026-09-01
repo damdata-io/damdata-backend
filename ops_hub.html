@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark overflow-x-hidden">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DamData — Ops & Command Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 p-6 sm:p-10 font-sans min-h-screen">
+  <div class="max-w-7xl mx-auto space-y-8">
+    
+    <!-- Top Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <div class="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-widest text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
+            <span>⚡ DamData Enterprise Stack</span>
+          </div>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+          <span>DamData — Ops & Command Hub</span>
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-400 max-w-2xl">
+          Centrala operacyjna: narzędzia deweloperskie, infrastruktura chmurowa, analityka produktowa, zarządzanie sprintami i feedback klientów.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <span class="px-3.5 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-xs font-bold text-slate-300">
+          <span class="text-emerald-400 mr-1.5">●</span> 15 Narzędzi SaaS
+        </span>
+      </div>
+    </div>
+
+    <!-- Category 1: Zarządzanie Projektem, Bugi & Kod -->
+    <div class="space-y-4">
+      <div class="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-teal-400">
+        <span>🎯 Zarządzanie Projektem, Zadania & Kod</span>
+        <div class="h-px flex-1 bg-slate-800/80"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <!-- Linear -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-teal-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">📐</span> Linear
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-400 text-[10px] font-bold border border-teal-500/20">Sprinty & Bugi</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Zarządzanie zadaniami, sprintami rejestrów (ARES, RPO, NAV), integracja z GitHubem i automatyczne tworzenie issue z Sentry.
+            </p>
+          </div>
+          <a href="https://linear.app" target="_blank" class="mt-4 block text-center py-2.5 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 rounded-xl font-bold border border-teal-500/30 transition-colors">
+            Otwórz Linear ↗
+          </a>
+        </div>
+
+        <!-- GitHub -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-slate-700 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">🐙</span> GitHub Repos
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 text-[10px] font-bold border border-slate-700">Code & CI/CD</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Repozytoria <code class="text-teal-300">damdata-backend</code> oraz <code class="text-teal-300">damdata-web</code>, akcje GitHub Actions, branch protection.
+            </p>
+          </div>
+          <a href="https://github.com/damdata-io" target="_blank" class="mt-4 block text-center py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl font-bold border border-slate-700 transition-colors">
+            Otwórz GitHub ↗
+          </a>
+        </div>
+
+        <!-- Discord -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-indigo-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">💬</span> Discord Server
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 text-[10px] font-bold border border-indigo-500/20">Alerty & Feed</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Powiadomienia na żywo: błędy z Sentry, commity z GitHuba, nowe subskrypcje Stripe, alerty Uptime ze stanu rejestrów.
+            </p>
+          </div>
+          <a href="https://discord.com/app" target="_blank" class="mt-4 block text-center py-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 rounded-xl font-bold border border-indigo-500/30 transition-colors">
+            Otwórz Discord ↗
+          </a>
+        </div>
+
+        <!-- Sentry -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-purple-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">🎯</span> Sentry Monitoring
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-400 text-[10px] font-bold border border-purple-500/20">Błędy & Crons</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Śledzenie wyjątków w FastAPI, transakcje crawlerskie, heartbeaty schedulera 24/7 oraz 1 dedykowany monitor Uptime.
+            </p>
+          </div>
+          <a href="https://sentry.io" target="_blank" class="mt-4 block text-center py-2.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 rounded-xl font-bold border border-purple-500/30 transition-colors">
+            Zaloguj się do Sentry ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category 2: Głos Klienta, Feedback & Monetyzacja -->
+    <div class="space-y-4">
+      <div class="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-amber-400">
+        <span>💡 Głos Klienta, Feedback & Sprzedaż</span>
+        <div class="h-px flex-1 bg-slate-800/80"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+        <!-- Featurebase -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">💡</span> Featurebase
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-400 text-[10px] font-bold border border-amber-500/20">Roadmap & Upvoting</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Portal dla klientów do zgłaszania potrzeb (np. nowe rejestry, filtry PKD), publiczna roadmapa oraz changelog wydań.
+            </p>
+          </div>
+          <a href="https://featurebase.app" target="_blank" class="mt-4 block text-center py-2.5 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 rounded-xl font-bold border border-amber-500/30 transition-colors">
+            Otwórz Featurebase ↗
+          </a>
+        </div>
+
+        <!-- Stripe -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-indigo-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">💳</span> Stripe Dashboard
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 text-[10px] font-bold border border-indigo-500/20">Płatności & Faktury</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Subskrypcje Basic (179 zł), Pro (499 zł), Enterprise (1099 zł), kupony rabatowe (TEST100), webhooki subskrypcyjne.
+            </p>
+          </div>
+          <a href="https://dashboard.stripe.com" target="_blank" class="mt-4 block text-center py-2.5 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 rounded-xl font-bold border border-indigo-500/30 transition-colors">
+            Zaloguj się do Stripe ↗
+          </a>
+        </div>
+
+        <!-- Resend -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-cyan-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">📧</span> Resend E-mail
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-cyan-500/10 text-cyan-400 text-[10px] font-bold border border-cyan-500/20">Transakcyjne & Alerty</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Poranne alerty leadów o 08:00, e-maile powitalne z kluczem API, cykl życia Triala (D+4, D+7) i bilety pomocy.
+            </p>
+          </div>
+          <a href="https://resend.com/emails" target="_blank" class="mt-4 block text-center py-2.5 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 rounded-xl font-bold border border-cyan-500/30 transition-colors">
+            Zaloguj się do Resend ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category 3: Analityka, Uptime & Śledzenie Kosztów -->
+    <div class="space-y-4">
+      <div class="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-rose-400">
+        <span>📊 Analityka, Status Uptime & Koszty Projektu</span>
+        <div class="h-px flex-1 bg-slate-800/80"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+        <!-- PostHog -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-yellow-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">🦔</span> PostHog (EU)
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-yellow-500/10 text-yellow-400 text-[10px] font-bold border border-yellow-500/20">Product Analytics</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Nagrania sesji, analiza lejków (Trial → Zakup), klikalność w tabeli leadów i eksport CSV. Chmura EU zgodna z RODO.
+            </p>
+          </div>
+          <a href="https://eu.posthog.com" target="_blank" class="mt-4 block text-center py-2 bg-yellow-500/10 hover:bg-yellow-500/20 text-yellow-300 rounded-xl font-bold border border-yellow-500/30 transition-colors">
+            Otwórz PostHog ↗
+          </a>
+        </div>
+
+        <!-- Better Stack -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">🚦</span> Better Stack
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 text-[10px] font-bold border border-emerald-500/20">Uptime & Status</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Publiczny status page (status.damdata.io), monitoring API, rejestru CEIDG, KRS i Białej Listy z alertami SMS/Push.
+            </p>
+          </div>
+          <a href="https://betterstack.com" target="_blank" class="mt-4 block text-center py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 rounded-xl font-bold border border-emerald-500/30 transition-colors">
+            Otwórz Better Stack ↗
+          </a>
+        </div>
+
+        <!-- Wallos -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-blue-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">💰</span> Wallos Tracker
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-400 text-[10px] font-bold border border-blue-500/20">Koszty & Subskrypcje</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Self-hosted śledzenie stałych wydatków: serwer Hetzner, pule proxy, odnowienia domen .pl/.io, Resend, AI API.
+            </p>
+          </div>
+          <a href="http://localhost:8282" target="_blank" class="mt-4 block text-center py-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 rounded-xl font-bold border border-blue-500/30 transition-colors">
+            Otwórz Wallos ↗
+          </a>
+        </div>
+
+        <!-- Google AI Studio -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-violet-500/40 rounded-2xl p-5 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="flex items-center justify-between">
+              <div class="font-bold text-sm text-white flex items-center gap-2">
+                <span class="text-base">🤖</span> Google AI Studio
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-400 text-[10px] font-bold border border-violet-500/20">Gemini 2.0 API</span>
+            </div>
+            <p class="text-slate-400 mt-2 text-[11px] leading-relaxed">
+              Klucze API Gemini 2.0 Flash zasilające asystenta wsparcia B2B Copilot oraz automatyczną ekstrakcję danych z wizytówek www.
+            </p>
+          </div>
+          <a href="https://aistudio.google.com" target="_blank" class="mt-4 block text-center py-2 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 rounded-xl font-bold border border-violet-500/30 transition-colors">
+            Zaloguj do AI Studio ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category 4: Infrastruktura Chmurowa & Domeny -->
+    <div class="space-y-4">
+      <div class="flex items-center gap-2.5 text-xs font-bold uppercase tracking-wider text-emerald-400">
+        <span>☁️ Infrastruktura Chmurowa, DNS & Rejestratorzy Domen</span>
+        <div class="h-px flex-1 bg-slate-800/80"></div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+        <!-- Cloudflare -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-4 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="font-bold text-sm text-white flex items-center gap-2">
+              <span>☁️</span> Cloudflare
+            </div>
+            <p class="text-slate-400 mt-1.5 text-[11px]">
+              DNS damdata.io, Pages, SSL, HSTS A+, DMARC, ochrona DDoS przed botami.
+            </p>
+          </div>
+          <a href="https://dash.cloudflare.com" target="_blank" class="mt-3 block text-center py-2 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 rounded-xl font-bold border border-amber-500/30 transition-colors">
+            Cloudflare Dash ↗
+          </a>
+        </div>
+
+        <!-- Hetzner -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-rose-500/40 rounded-2xl p-4 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="font-bold text-sm text-white flex items-center gap-2">
+              <span>🇩🇪</span> Hetzner Cloud
+            </div>
+            <p class="text-slate-400 mt-1.5 text-[11px]">
+              Serwer VPS CPX31 (Norymberga), PostgreSQL 18, Docker, 24/7 scheduler.
+            </p>
+          </div>
+          <a href="https://console.hetzner.cloud" target="_blank" class="mt-3 block text-center py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 rounded-xl font-bold border border-rose-500/30 transition-colors">
+            Hetzner Console ↗
+          </a>
+        </div>
+
+        <!-- Porkbun -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-pink-500/40 rounded-2xl p-4 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="font-bold text-sm text-white flex items-center gap-2">
+              <span>🐷</span> Porkbun
+            </div>
+            <p class="text-slate-400 mt-1.5 text-[11px]">
+              Rejestrator głównej domeny damdata.io, delegacja NS do Cloudflare.
+            </p>
+          </div>
+          <a href="https://porkbun.com/account/login" target="_blank" class="mt-3 block text-center py-2 bg-pink-500/10 hover:bg-pink-500/20 text-pink-300 rounded-xl font-bold border border-pink-500/30 transition-colors">
+            Porkbun Panel ↗
+          </a>
+        </div>
+
+        <!-- Seohost.pl -->
+        <div class="bg-slate-900/90 border border-slate-800 hover:border-blue-500/40 rounded-2xl p-4 flex flex-col justify-between transition-all hover:scale-[1.01] shadow-sm">
+          <div>
+            <div class="font-bold text-sm text-white flex items-center gap-2">
+              <span>🇵🇱</span> Seohost.pl
+            </div>
+            <p class="text-slate-400 mt-1.5 text-[11px]">
+              Rejestrator polskich domen krajowych (.pl, .com.pl) oraz skrzynek pocztowych.
+            </p>
+          </div>
+          <a href="https://panel.seohost.pl/login" target="_blank" class="mt-3 block text-center py-2 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 rounded-xl font-bold border border-blue-500/30 transition-colors">
+            Seohost Panel ↗
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Terminal Commands Cheat-Sheet -->
+    <div class="p-5 rounded-2xl bg-slate-900/50 border border-slate-800 space-y-3">
+      <div class="text-xs font-bold uppercase tracking-wider text-slate-400">
+        🛠️ Szybkie Komendy Operacyjne (Terminal)
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px] font-mono">
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-slate-300">
+          <div class="text-slate-500 mb-1"># Testy i jakość kodu backendu:</div>
+          <code>.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/python -m unittest discover -s tests -v</code>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-950/80 border border-slate-800/80 text-slate-300">
+          <div class="text-slate-500 mb-1"># Kompilacja i budowanie frontendu:</div>
+          <code>npm run build && git status</code>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>
