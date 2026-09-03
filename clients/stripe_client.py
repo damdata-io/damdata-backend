@@ -101,6 +101,7 @@ class StripeClient:
         plan: str = "PRO",
         interval: str = "monthly",
         customer_id: str | None = None,
+        locale: str = "pl",
     ) -> str:
         """
         Creates a Stripe Checkout session with BLIK, Card, Przelewy24, and Apple/Google Pay.
@@ -119,8 +120,12 @@ class StripeClient:
         price_item = self.get_price_id_or_data(plan, interval)
         line_items = [{"quantity": 1, **price_item}]
 
+        # Ensure valid Stripe locale (e.g. 'pl', 'en', 'auto')
+        stripe_locale = "pl" if locale == "pl" else ("en" if locale == "en" else "auto")
+
         session_params: dict[str, Any] = {
             "mode": "subscription",
+            "locale": stripe_locale,
             "line_items": line_items,
             "success_url": f"{self.settings.FRONTEND_URL}/dashboard/billing?success=true&session_id={{CHECKOUT_SESSION_ID}}",
             "cancel_url": f"{self.settings.FRONTEND_URL}/dashboard/billing?canceled=true",

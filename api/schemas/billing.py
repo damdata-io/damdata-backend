@@ -14,6 +14,7 @@ class CheckoutRequest(BaseModel):
 
     plan: str = Field(default="PRO", description="Target plan tier: PRO or ENTERPRISE")
     interval: str = Field(default="monthly", description="Billing interval: monthly or yearly")
+    locale: str = Field(default="pl", description="User preferred locale for Stripe checkout interface (pl or en)")
 
 
 class CheckoutResponse(BaseModel):

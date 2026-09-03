@@ -55,6 +55,7 @@ async def create_checkout_session(
         plan=payload.plan,
         interval=payload.interval,
         customer_id=customer_id,
+        locale=payload.locale or "pl",
     )
     return CheckoutResponse(checkout_url=checkout_url)
 
