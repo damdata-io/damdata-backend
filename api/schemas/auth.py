@@ -172,3 +172,16 @@ class DashboardStatsResponse(BaseModel):
     exports_limit: int
     active_webhooks_count: int
     tier: str
+
+
+class ResetExportsRequest(BaseModel):
+    email: str | None = Field(None, description="Email address of user to reset")
+    user_id: UUID | None = Field(None, description="UUID of user to reset")
+
+
+class ResetExportsResponse(BaseModel):
+    message: str
+    user_id: str
+    email: str
+    previous_exports_count: int
+    new_exports_count: int

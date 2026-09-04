@@ -17,6 +17,8 @@ from api.schemas.auth import (
     CreateUserApiKeyRequest,
     DashboardStatsResponse,
     PlanTier,
+    ResetExportsRequest,
+    ResetExportsResponse,
     UserApiKeyResponse,
     UserProfileResponse,
 )
@@ -437,25 +439,67 @@ async def test_user_webhook(
 
 @router.post(
     "/reset-exports",
+    response_model=ResetExportsResponse,
     summary="Reset User Lead Exports Quota (Admin Only)",
-    description="Resets the exports_count counter for a specified user (or current user if omitted). Requires administrator privileges.",
+    description="Resets the exports_count counter for a specified user by email or user_id (defaults to current admin if omitted). Requires administrator privileges.",
 )
 async def reset_user_exports(
-    target_user_id: UUID | None = None,
+    body: ResetExportsRequest | None = None,
     current_user: UserProfileResponse = Depends(get_current_user),
     db=Depends(get_db),
-):
-    """Resets exports_count (admin only)."""
+) -> ResetExportsResponse:
+    """Resets exports_count for target user (admin only)."""
     if not current_user.is_admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Tylko administrator może resetować liczniki zużycia pakietów.",
         )
-    user_to_reset = target_user_id or current_user.id
+
+    target_user_id = body.user_id if body else None
+    target_email = body.email.strip().lower() if body and body.email else None
+
     async with db.cursor() as cur:
+        if target_email:
+            await cur.execute(
+                "SELECT id, email, exports_count FROM users WHERE LOWER(email) = %(email)s;",
+                {"email": target_email},
+            )
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Nie znaleziono użytkownika o adresie: {target_email}",
+                )
+            user_to_reset, resolved_email, prev_count = row
+        elif target_user_id:
+            await cur.execute(
+                "SELECT id, email, exports_count FROM users WHERE id = %(id)s;",
+                {"id": target_user_id},
+            )
+            row = await cur.fetchone()
+            if not row:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Nie znaleziono użytkownika o ID: {target_user_id}",
+                )
+            user_to_reset, resolved_email, prev_count = row
+        else:
+            user_to_reset = current_user.id
+            resolved_email = current_user.email
+            await cur.execute("SELECT exports_count FROM users WHERE id = %(id)s;", {"id": current_user.id})
+            r = await cur.fetchone()
+            prev_count = r[0] if r else 0
+
         await cur.execute(
             "UPDATE users SET exports_count = 0, updated_at = CURRENT_TIMESTAMP WHERE id = %(user_id)s;",
             {"user_id": user_to_reset},
         )
         await db.commit()
-    return {"message": f"Pomyślnie zresetowano licznik eksportów dla użytkownika {user_to_reset}", "exports_count": 0}
+
+    return ResetExportsResponse(
+        message=f"Pomyślnie zresetowano licznik eksportów dla użytkownika {resolved_email}",
+        user_id=str(user_to_reset),
+        email=resolved_email,
+        previous_exports_count=prev_count,
+        new_exports_count=0,
+    )
