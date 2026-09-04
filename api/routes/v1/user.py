@@ -3,6 +3,7 @@ User Dashboard Management Endpoints: API Keys, Webhooks, Usage Metrics, and Quot
 """
 
 import secrets
+import time
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -386,8 +387,6 @@ async def test_user_webhook(
     current_user: UserProfileResponse = Depends(get_current_user),
     db=Depends(get_db),
 ) -> WebhookTestResponse:
-    import time
-
     async with db.cursor() as cur:
         await cur.execute(
             """
@@ -434,3 +433,22 @@ async def test_user_webhook(
             response_time_ms=duration_ms,
             message=f"Failed to reach webhook URL: {str(e)}",
         )
+
+
+@router.post(
+    "/reset-exports",
+    summary="Reset User Lead Exports Quota",
+    description="Resets the exports_count counter for the authenticated user back to 0.",
+)
+async def reset_user_exports(
+    current_user: UserProfileResponse = Depends(get_current_user),
+    db=Depends(get_db),
+):
+    """Resets exports_count for current user."""
+    async with db.cursor() as cur:
+        await cur.execute(
+            "UPDATE users SET exports_count = 0, updated_at = CURRENT_TIMESTAMP WHERE id = %(user_id)s;",
+            {"user_id": current_user.id},
+        )
+        await db.commit()
+    return {"message": "Exports quota successfully reset to 0", "exports_count": 0}

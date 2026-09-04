@@ -130,6 +130,7 @@ async def export_b2b_leads(
     legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP, LLC")] = None,
     is_vat_active: Annotated[bool | None, Query(description="Active VAT only")] = None,
     search: Annotated[str | None, Query(description="Search keyword")] = None,
+    limit: Annotated[int | None, Query(description="Maximum records to export", ge=1, le=50000)] = None,
     current_key: ApiKeyRecord = Depends(verify_api_key),
     db: AsyncConnection = Depends(get_db),
 ):
@@ -148,7 +149,7 @@ async def export_b2b_leads(
 
     filename = f"damdata_leads_{date.today().strftime('%Y%m%d')}.csv"
     return StreamingResponse(
-        export_companies_csv(db, filters),
+        export_companies_csv(db, filters, max_records=limit or 50),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

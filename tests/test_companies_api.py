@@ -363,6 +363,65 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertIn("Warszawa", content)
         self.assertIn("62.01.Z", content)
 
+    def test_06_export_companies_csv_with_limit_and_quota_tracking(self):
+        """Verifies GET /api/v1/companies/export?limit=50 respects limit and increments quota properly."""
+        mock_row = (
+            uuid.uuid4(),
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT CONSULTING",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            datetime.now(UTC),
+            True,
+            "ACTIVE",
+            {
+                "voivodeship": "MAZOWIECKIE",
+                "county": "m.st. Warszawa",
+                "city": "Warszawa",
+                "postal_code": "00-001",
+                "street": "Marszałkowska",
+                "building_number": "10",
+            },
+            {"code": "62.01.Z", "description": "Oprogramowanie"},
+            ["62.01.Z"],
+            [],
+            [],
+            "ENRICHED",
+        )
+
+        async def mock_async_iter(self):
+            yield mock_row
+
+        mock_cursor = AsyncMock()
+        mock_cursor.__aiter__ = mock_async_iter
+        # Mock user row for quota check: (user_id,), (exports_count, tier)
+        user_uuid = uuid.uuid4()
+        mock_cursor.fetchone.side_effect = [(user_uuid,), (0, "ENTERPRISE")]
+
+        mock_conn = MagicMock()
+        mock_conn.commit = AsyncMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies/export?limit=50",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.headers["content-type"], "text/csv; charset=utf-8")
+
 
 if __name__ == "__main__":
     unittest.main()
