@@ -437,18 +437,25 @@ async def test_user_webhook(
 
 @router.post(
     "/reset-exports",
-    summary="Reset User Lead Exports Quota",
-    description="Resets the exports_count counter for the authenticated user back to 0.",
+    summary="Reset User Lead Exports Quota (Admin Only)",
+    description="Resets the exports_count counter for a specified user (or current user if omitted). Requires administrator privileges.",
 )
 async def reset_user_exports(
+    target_user_id: UUID | None = None,
     current_user: UserProfileResponse = Depends(get_current_user),
     db=Depends(get_db),
 ):
-    """Resets exports_count for current user."""
+    """Resets exports_count (admin only)."""
+    if not current_user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tylko administrator może resetować liczniki zużycia pakietów.",
+        )
+    user_to_reset = target_user_id or current_user.id
     async with db.cursor() as cur:
         await cur.execute(
             "UPDATE users SET exports_count = 0, updated_at = CURRENT_TIMESTAMP WHERE id = %(user_id)s;",
-            {"user_id": current_user.id},
+            {"user_id": user_to_reset},
         )
         await db.commit()
-    return {"message": "Exports quota successfully reset to 0", "exports_count": 0}
+    return {"message": f"Pomyślnie zresetowano licznik eksportów dla użytkownika {user_to_reset}", "exports_count": 0}
