@@ -32,13 +32,13 @@ api_v1_router.include_router(webhooks_router)
 api_v1_router.include_router(alerts_router)
 
 # ------------------------------------------------------------------------------
-# 2. Internal Web SaaS Portal Routes (Hidden from Developer Swagger docs)
+# 2. SaaS Portal & Platform Internal Endpoints (Exposed in Admin Docs)
 # ------------------------------------------------------------------------------
-api_v1_router.include_router(auth_router, include_in_schema=False)
-api_v1_router.include_router(billing_router, include_in_schema=False)
-api_v1_router.include_router(user_router, include_in_schema=False)
-api_v1_router.include_router(support_router, include_in_schema=False)
-api_v1_router.include_router(newsletter_router, include_in_schema=False)
+api_v1_router.include_router(auth_router)
+api_v1_router.include_router(billing_router)
+api_v1_router.include_router(user_router)
+api_v1_router.include_router(support_router)
+api_v1_router.include_router(newsletter_router)
 
 
 @api_v1_router.get(

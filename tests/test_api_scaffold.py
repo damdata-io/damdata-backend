@@ -105,6 +105,46 @@ class TestApiScaffold(unittest.TestCase):
         self.assertEqual(res2.status_code, 200)
         self.assertIn("Expires:", res2.text)
 
+    def test_09_internal_and_admin_openapi_and_docs(self):
+        """Verifies internal/admin OpenAPI schema and Swagger UI endpoints are fully functional."""
+        # 1. Internal OpenAPI schema contains all internal endpoints
+        res_internal = self.client.get("/internal/openapi.json")
+        self.assertEqual(res_internal.status_code, 200)
+        internal_data = res_internal.json()
+        self.assertIn("openapi", internal_data)
+        self.assertIn("/api/v1/auth/login", internal_data["paths"])
+        self.assertIn("/api/v1/billing/checkout", internal_data["paths"])
+        self.assertIn("/api/v1/user/reset-exports", internal_data["paths"])
+        self.assertIn("/api/v1/companies", internal_data["paths"])
+        self.assertGreater(len(internal_data["paths"]), 30)
+
+        # 2. Admin alias returns identical schema
+        res_admin = self.client.get("/admin/openapi.json")
+        self.assertEqual(res_admin.status_code, 200)
+        self.assertEqual(len(res_admin.json()["paths"]), len(internal_data["paths"]))
+
+        # 3. Public schema does NOT expose internal SaaS auth/admin endpoints
+        res_pub = self.client.get("/openapi.json")
+        pub_data = res_pub.json()
+        self.assertNotIn("/api/v1/auth/login", pub_data["paths"])
+        self.assertNotIn("/api/v1/billing/checkout", pub_data["paths"])
+        self.assertNotIn("/api/v1/user/reset-exports", pub_data["paths"])
+        self.assertIn("/api/v1/companies", pub_data["paths"])
+        self.assertIn("/api/v1/leads", pub_data["paths"])
+
+        # 4. Interactive HTML documentation pages respond 200 OK
+        res_internal_docs = self.client.get("/internal/docs")
+        self.assertEqual(res_internal_docs.status_code, 200)
+        self.assertIn("swagger-ui", res_internal_docs.text)
+
+        res_admin_docs = self.client.get("/admin/docs")
+        self.assertEqual(res_admin_docs.status_code, 200)
+        self.assertIn("swagger-ui", res_admin_docs.text)
+
+        res_internal_redoc = self.client.get("/internal/redoc")
+        self.assertEqual(res_internal_redoc.status_code, 200)
+        self.assertIn("redoc", res_internal_redoc.text)
+
 
 if __name__ == "__main__":
     unittest.main()
