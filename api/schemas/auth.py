@@ -126,6 +126,7 @@ class UserProfileResponse(BaseModel):
     is_admin: bool = False
     marketing_opt_in: bool = True
     preferred_language: str = "pl"
+    has_stripe_customer: bool = False
     created_at: datetime
 
 

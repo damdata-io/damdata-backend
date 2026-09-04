@@ -179,7 +179,7 @@ async def login_user(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT id, email, password_hash, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl')
+            SELECT id, email, password_hash, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl'), (stripe_customer_id IS NOT NULL AND stripe_customer_id != '')
             FROM users
             WHERE email = %(email)s;
             """,
@@ -207,6 +207,7 @@ async def login_user(
             is_admin,
             marketing_opt_in,
             preferred_language,
+            has_stripe_customer,
         ) = user_row
 
         if not is_active:
@@ -250,6 +251,7 @@ async def login_user(
         is_admin=bool(is_admin),
         marketing_opt_in=bool(marketing_opt_in),
         preferred_language=str(preferred_language),
+        has_stripe_customer=bool(has_stripe_customer),
         created_at=created_at,
     )
 
@@ -280,7 +282,7 @@ async def refresh_access_token(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT r.id, r.user_id, r.expires_at, u.email, u.full_name, u.company_name, u.tier, u.trial_ends_at, u.exports_count, u.created_at, u.is_active, COALESCE(u.is_admin, FALSE), COALESCE(u.marketing_opt_in, TRUE), COALESCE(u.preferred_language, 'pl')
+            SELECT r.id, r.user_id, r.expires_at, u.email, u.full_name, u.company_name, u.tier, u.trial_ends_at, u.exports_count, u.created_at, u.is_active, COALESCE(u.is_admin, FALSE), COALESCE(u.marketing_opt_in, TRUE), COALESCE(u.preferred_language, 'pl'), (u.stripe_customer_id IS NOT NULL AND u.stripe_customer_id != '')
             FROM refresh_tokens r
             JOIN users u ON u.id = r.user_id
             WHERE r.token_hash = %(token_hash)s;
@@ -310,6 +312,7 @@ async def refresh_access_token(
             is_admin,
             marketing_opt_in,
             preferred_language,
+            has_stripe_customer,
         ) = row
 
         if not is_active:
@@ -358,6 +361,7 @@ async def refresh_access_token(
         is_admin=bool(is_admin),
         marketing_opt_in=bool(marketing_opt_in),
         preferred_language=str(preferred_language),
+        has_stripe_customer=bool(has_stripe_customer),
         created_at=created_at,
     )
 
@@ -445,7 +449,7 @@ async def update_user_profile(
 
         await cur.execute(
             """
-            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl')
+            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl'), (stripe_customer_id IS NOT NULL AND stripe_customer_id != '')
             FROM users WHERE id = %(id)s;
             """,
             {"id": current_user.id},
@@ -464,6 +468,7 @@ async def update_user_profile(
         is_admin=bool(row[8]),
         marketing_opt_in=bool(row[9]),
         preferred_language=str(row[10]),
+        has_stripe_customer=bool(row[11]),
     )
 
 

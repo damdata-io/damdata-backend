@@ -266,7 +266,7 @@ async def get_current_user(
     async with get_db_context() as db, db.cursor() as cur:
         await cur.execute(
             """
-            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl')
+            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl'), (stripe_customer_id IS NOT NULL AND stripe_customer_id != '')
             FROM users
             WHERE id = %(id)s;
             """,
@@ -291,6 +291,7 @@ async def get_current_user(
         is_admin=bool(row[9]),
         marketing_opt_in=bool(row[10]),
         preferred_language=str(row[11]),
+        has_stripe_customer=bool(row[12]),
         created_at=row[7],
     )
 
