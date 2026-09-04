@@ -47,6 +47,13 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
+    # Internal & Admin Swagger Docs HTTP Basic Auth Credentials
+    DOCS_ADMIN_USER: str = Field(default="admin", description="Username for /internal/docs and /admin/docs")
+    DOCS_ADMIN_PASSWORD: str = Field(
+        default="damdata_admin_docs_secret_change_me",
+        description="Password for /internal/docs and /admin/docs",
+    )
+
     # CORS Settings
     CORS_ORIGINS: list[str] = ["*"]
 

@@ -2,13 +2,15 @@
 FastAPI Security and Authentication Dependencies.
 """
 
+import secrets
 from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, Response, Security, status
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBasic, HTTPBasicCredentials, HTTPBearer
 from fastapi.security.api_key import APIKeyHeader
 
+from api.config import get_settings
 from api.database import get_db_context
 from api.limiter import rate_limiter
 from api.schemas.auth import TIER_CONFIG, ApiKeyRecord, PlanTier, UserProfileResponse
@@ -16,6 +18,7 @@ from api.security import decode_access_token, hash_api_key
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 bearer_scheme = HTTPBearer(auto_error=False)
+basic_auth_scheme = HTTPBasic(auto_error=False)
 
 
 # ------------------------------------------------------------------------------
@@ -318,3 +321,32 @@ async def require_admin(
             detail="Access restricted. Administrator privileges required.",
         )
     return current_user
+
+
+async def verify_docs_basic_auth(
+    credentials: HTTPBasicCredentials | None = Security(basic_auth_scheme),
+) -> str:
+    """
+    HTTP Basic Authentication dependency to protect internal/admin API documentation
+    (/internal/docs, /admin/docs, /internal/openapi.json, /admin/openapi.json).
+    Uses constant-time comparison to prevent timing attack vulnerabilities.
+    """
+    settings = get_settings()
+    if not credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Admin authentication required to access internal API documentation.",
+            headers={"WWW-Authenticate": 'Basic realm="DamData Internal API Documentation"'},
+        )
+
+    is_correct_username = secrets.compare_digest(credentials.username, settings.DOCS_ADMIN_USER)
+    is_correct_password = secrets.compare_digest(credentials.password, settings.DOCS_ADMIN_PASSWORD)
+
+    if not (is_correct_username and is_correct_password):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid administrator credentials.",
+            headers={"WWW-Authenticate": 'Basic realm="DamData Internal API Documentation"'},
+        )
+
+    return credentials.username

@@ -5,7 +5,7 @@ FastAPI Application Entrypoint for DamData CEE Company Intelligence.
 import copy
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.docs import get_redoc_html, get_swagger_ui_html
 from fastapi.openapi.utils import get_openapi
@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 
 from api.config import get_settings
 from api.database import apply_migrations, close_db_pool, init_db_pool
+from api.dependencies import verify_docs_basic_auth
 from api.routes.health import router as health_router
 from api.routes.v1 import api_v1_router
 from clients.monitoring import init_sentry
@@ -195,8 +196,16 @@ def create_app() -> FastAPI:
     # --------------------------------------------------------------------------
     app.state.internal_openapi_schema = None
 
-    @app.get("/internal/openapi.json", include_in_schema=False)
-    @app.get("/admin/openapi.json", include_in_schema=False)
+    @app.get(
+        "/internal/openapi.json",
+        include_in_schema=False,
+        dependencies=[Depends(verify_docs_basic_auth)],
+    )
+    @app.get(
+        "/admin/openapi.json",
+        include_in_schema=False,
+        dependencies=[Depends(verify_docs_basic_auth)],
+    )
     async def internal_openapi_json():
         """Returns full OpenAPI specification including SaaS, auth, billing, and admin endpoints."""
         if getattr(app.state, "internal_openapi_schema", None) is None:
@@ -215,8 +224,16 @@ def create_app() -> FastAPI:
             )
         return JSONResponse(content=app.state.internal_openapi_schema)
 
-    @app.get("/internal/docs", include_in_schema=False)
-    @app.get("/admin/docs", include_in_schema=False)
+    @app.get(
+        "/internal/docs",
+        include_in_schema=False,
+        dependencies=[Depends(verify_docs_basic_auth)],
+    )
+    @app.get(
+        "/admin/docs",
+        include_in_schema=False,
+        dependencies=[Depends(verify_docs_basic_auth)],
+    )
     async def internal_swagger_ui_html():
         """Interactive Swagger UI displaying all platform endpoints for internal/admin use."""
         return get_swagger_ui_html(
@@ -226,8 +243,16 @@ def create_app() -> FastAPI:
             swagger_css_url="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css",
         )
 
-    @app.get("/internal/redoc", include_in_schema=False)
-    @app.get("/admin/redoc", include_in_schema=False)
+    @app.get(
+        "/internal/redoc",
+        include_in_schema=False,
+        dependencies=[Depends(verify_docs_basic_auth)],
+    )
+    @app.get(
+        "/admin/redoc",
+        include_in_schema=False,
+        dependencies=[Depends(verify_docs_basic_auth)],
+    )
     async def internal_redoc_html():
         """ReDoc documentation displaying all platform endpoints for internal/admin use."""
         return get_redoc_html(
