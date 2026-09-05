@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    FEATUREBASE_JWT_SECRET: str | None = Field(
+        default=None,
+        description="Secret key for Featurebase SSO JWT signing (Settings -> Access & Security -> Security)",
+    )
 
     # Internal & Admin Swagger Docs HTTP Basic Auth Credentials
     DOCS_ADMIN_USER: str = Field(default="admin", description="Username for /internal/docs and /admin/docs")

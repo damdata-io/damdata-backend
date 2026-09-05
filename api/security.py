@@ -136,6 +136,43 @@ def decode_access_token(token: str) -> dict | None:
         return None
 
 
+def create_featurebase_jwt(
+    user_id: str | int,
+    email: str,
+    name: str | None = None,
+    custom_fields: dict | None = None,
+) -> str | None:
+    """
+    Creates a cryptographically signed HS256 JWT for Featurebase Single Sign-On.
+    Follows https://help.featurebase.app/articles/5257986-creating-and-signing-a-jwt.
+    Returns None if FEATUREBASE_JWT_SECRET is not configured.
+    """
+    settings = get_settings()
+    secret = getattr(settings, "FEATUREBASE_JWT_SECRET", None)
+    if not secret or not secret.strip():
+        return None
+
+    header = {"alg": "HS256", "typ": "JWT"}
+    header_b64 = _b64encode(json.dumps(header, separators=(",", ":")).encode("utf-8"))
+
+    payload = {
+        "id": str(user_id),
+        "email": email.strip().lower(),
+        "name": name.strip() if name else email.split("@")[0],
+    }
+    if custom_fields:
+        for k, v in custom_fields.items():
+            if v is not None:
+                payload[k] = v
+
+    payload_b64 = _b64encode(json.dumps(payload, separators=(",", ":")).encode("utf-8"))
+    message = f"{header_b64}.{payload_b64}".encode()
+    signature = hmac.new(secret.strip().encode("utf-8"), message, hashlib.sha256).digest()
+    sig_b64 = _b64encode(signature)
+
+    return f"{header_b64}.{payload_b64}.{sig_b64}"
+
+
 # ------------------------------------------------------------------------------
 # 4. Long-Lived Refresh Tokens
 # ------------------------------------------------------------------------------

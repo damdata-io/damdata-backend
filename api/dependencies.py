@@ -14,7 +14,7 @@ from api.config import get_settings
 from api.database import get_db_context
 from api.limiter import rate_limiter
 from api.schemas.auth import TIER_CONFIG, ApiKeyRecord, PlanTier, UserProfileResponse
-from api.security import decode_access_token, hash_api_key
+from api.security import create_featurebase_jwt, decode_access_token, hash_api_key
 
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -283,6 +283,13 @@ async def get_current_user(
             detail="User account does not exist or has been deactivated.",
         )
 
+    fb_jwt = create_featurebase_jwt(
+        user_id=row[0],
+        email=row[1],
+        name=row[2],
+        custom_fields={"tier": row[4], "company": row[3]},
+    )
+
     return UserProfileResponse(
         id=str(row[0]),
         email=row[1],
@@ -295,6 +302,7 @@ async def get_current_user(
         marketing_opt_in=bool(row[10]),
         preferred_language=str(row[11]),
         has_stripe_customer=bool(row[12]),
+        featurebase_jwt=fb_jwt,
         created_at=row[7],
     )
 

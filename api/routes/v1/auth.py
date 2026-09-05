@@ -24,6 +24,7 @@ from api.schemas.auth import (
 )
 from api.security import (
     create_access_token,
+    create_featurebase_jwt,
     decode_access_token,
     generate_api_key,
     generate_refresh_token,
@@ -130,6 +131,13 @@ async def register_user(
         )
         await db.commit()
 
+    fb_jwt = create_featurebase_jwt(
+        user_id=user_row[0],
+        email=user_row[1],
+        name=user_row[2],
+        custom_fields={"tier": user_row[4], "company": user_row[3]},
+    )
+
     user_profile = UserProfileResponse(
         id=str(user_row[0]),
         email=user_row[1],
@@ -139,6 +147,7 @@ async def register_user(
         trial_ends_at=user_row[5],
         exports_count=user_row[6],
         preferred_language=str(user_row[8]),
+        featurebase_jwt=fb_jwt,
         created_at=user_row[7],
     )
 
@@ -238,7 +247,12 @@ async def login_user(
                 "expires_at": refresh_expiry,
             },
         )
-        await db.commit()
+    fb_jwt = create_featurebase_jwt(
+        user_id=user_id,
+        email=email,
+        name=full_name,
+        custom_fields={"tier": tier, "company": company_name},
+    )
 
     user_profile = UserProfileResponse(
         id=str(user_id),
@@ -252,6 +266,7 @@ async def login_user(
         marketing_opt_in=bool(marketing_opt_in),
         preferred_language=str(preferred_language),
         has_stripe_customer=bool(has_stripe_customer),
+        featurebase_jwt=fb_jwt,
         created_at=created_at,
     )
 
@@ -348,7 +363,12 @@ async def refresh_access_token(
                 "expires_at": new_refresh_expiry,
             },
         )
-        await db.commit()
+    fb_jwt = create_featurebase_jwt(
+        user_id=user_id,
+        email=email,
+        name=full_name,
+        custom_fields={"tier": tier, "company": company_name},
+    )
 
     user_profile = UserProfileResponse(
         id=str(user_id),
@@ -362,6 +382,7 @@ async def refresh_access_token(
         marketing_opt_in=bool(marketing_opt_in),
         preferred_language=str(preferred_language),
         has_stripe_customer=bool(has_stripe_customer),
+        featurebase_jwt=fb_jwt,
         created_at=created_at,
     )
 
@@ -456,6 +477,13 @@ async def update_user_profile(
         )
         row = await cur.fetchone()
 
+    fb_jwt = create_featurebase_jwt(
+        user_id=row[0],
+        email=row[1],
+        name=row[2],
+        custom_fields={"tier": row[4], "company": row[3]},
+    )
+
     return UserProfileResponse(
         id=str(row[0]),
         email=row[1],
@@ -469,6 +497,7 @@ async def update_user_profile(
         marketing_opt_in=bool(row[9]),
         preferred_language=str(row[10]),
         has_stripe_customer=bool(row[11]),
+        featurebase_jwt=fb_jwt,
     )
 
 

@@ -127,6 +127,7 @@ class UserProfileResponse(BaseModel):
     marketing_opt_in: bool = True
     preferred_language: str = "pl"
     has_stripe_customer: bool = False
+    featurebase_jwt: str | None = None
     created_at: datetime
 
 
