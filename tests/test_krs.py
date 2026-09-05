@@ -214,7 +214,8 @@ class TestKrsPipeline(unittest.TestCase):
     def test_upsert_company_executes_queries(self):
         pipeline = KrsPipeline()
         mock_cur = MagicMock()
-        mock_cur.fetchone.return_value = ["33333333-3333-3333-3333-333333333333"]
+        # 1st fetchone: Day-0 temp check (None), 2nd fetchone: upsert returning id
+        mock_cur.fetchone.side_effect = [None, ["33333333-3333-3333-3333-333333333333"]]
 
         raw_odpis = KrsRawOdpis(**SAMPLE_SP_Z_OO_JSON)
         payload = raw_odpis.to_normalized_payload(SAMPLE_SP_Z_OO_JSON)
@@ -222,8 +223,8 @@ class TestKrsPipeline(unittest.TestCase):
         comp_id = pipeline.upsert_company(mock_cur, payload)
 
         self.assertEqual(comp_id, "33333333-3333-3333-3333-333333333333")
-        # 1 call for company, 1 for address, 3 for industry codes = 5 calls
-        self.assertEqual(mock_cur.execute.call_count, 5)
+        # 1 check for temp duplicate + 1 for company + 1 for address + 3 for industries = 6 calls
+        self.assertEqual(mock_cur.execute.call_count, 6)
 
 
 if __name__ == "__main__":

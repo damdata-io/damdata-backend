@@ -98,6 +98,61 @@ class CeidgPipeline:
         """
         c = payload.company
 
+        # In-flight Day-0 entity resolution: prevent temporary CEIDG_<uuid> duplicates
+        if not c.tax_id.startswith("CEIDG_"):
+            cur.execute(
+                """
+                SELECT id FROM companies
+                WHERE country_code = %(country_code)s
+                  AND tax_id LIKE 'CEIDG_%'
+                  AND (
+                      (%(source_id)s IS NOT NULL AND (source_id = %(source_id)s OR tax_id = 'CEIDG_' || %(source_id)s))
+                      OR (%(reg_id)s IS NOT NULL AND reg_id = %(reg_id)s)
+                  )
+                LIMIT 1;
+                """,
+                {"country_code": c.country_code, "source_id": c.source_id, "reg_id": c.reg_id},
+            )
+            temp_row = cur.fetchone()
+            if temp_row:
+                temp_id = str(temp_row[0])
+                cur.execute(
+                    "SELECT id FROM companies WHERE country_code = %(country_code)s AND tax_id = %(tax_id)s;",
+                    {"country_code": c.country_code, "tax_id": c.tax_id},
+                )
+                real_row = cur.fetchone()
+                if real_row:
+                    real_id = str(real_row[0])
+                    if real_id != temp_id:
+                        from db.deduplicate import DataIntegrityManager
+
+                        DataIntegrityManager().merge_companies(cur, master_id=real_id, duplicate_id=temp_id)
+                else:
+                    cur.execute(
+                        """
+                        UPDATE companies
+                        SET tax_id = %(tax_id)s, vat_id = %(vat_id)s, updated_at = CURRENT_TIMESTAMP
+                        WHERE id = %(temp_id)s;
+                        """,
+                        {"tax_id": c.tax_id, "vat_id": c.vat_id, "temp_id": temp_id},
+                    )
+        elif c.source_id:
+            # If incoming is a temporary Day-0 ID, but a real record already exists for this entry
+            cur.execute(
+                """
+                SELECT tax_id, vat_id FROM companies
+                WHERE country_code = %(country_code)s
+                  AND (source_id = %(source_id)s OR (%(reg_id)s IS NOT NULL AND reg_id = %(reg_id)s))
+                  AND tax_id NOT LIKE 'CEIDG_%'
+                LIMIT 1;
+                """,
+                {"country_code": c.country_code, "source_id": c.source_id, "reg_id": c.reg_id},
+            )
+            existing_real = cur.fetchone()
+            if existing_real:
+                c.tax_id = existing_real[0]
+                c.vat_id = existing_real[1]
+
         # 1. Upsert Company
         company_sql = """
             INSERT INTO companies (

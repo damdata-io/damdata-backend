@@ -64,16 +64,32 @@ class DataIntegrityManager:
     def find_temporary_tax_id_duplicates(self, conn: psycopg.Connection) -> list[dict[str, Any]]:
         """
         Finds records with fallback temporary IDs (e.g. 'CEIDG_%' or 'KRS_%') that share
-        the same REGON, court_id, or clean tax_id with an existing real record.
+        the same source_id, REGON, court_id, or shared contact details with an existing real record.
         """
         query = """
-            SELECT c1.id AS temp_id, c1.tax_id AS temp_tax_id, c1.name AS temp_name,
+            SELECT DISTINCT c1.id AS temp_id, c1.tax_id AS temp_tax_id, c1.name AS temp_name,
                    c2.id AS real_id, c2.tax_id AS real_tax_id, c2.name AS real_name
             FROM companies c1
             JOIN companies c2 ON (
                 c1.id != c2.id AND c1.country_code = c2.country_code AND (
-                    (c1.court_id IS NOT NULL AND c1.court_id = c2.court_id) OR
-                    (c1.reg_id IS NOT NULL AND c1.reg_id = c2.reg_id)
+                    -- 1. Source ID match (e.g. CEIDG entry UUID or KRS number)
+                    (c1.source_id IS NOT NULL AND c1.source_id != '' AND c1.source_id = c2.source_id) OR
+                    -- 2. Fallback prefix directly containing the real record's source_id or court_id
+                    (c2.source_id IS NOT NULL AND c2.source_id != '' AND c1.tax_id IN ('CEIDG_' || c2.source_id, 'KRS_' || c2.source_id)) OR
+                    (c2.court_id IS NOT NULL AND c2.court_id != '' AND c1.tax_id = 'KRS_' || c2.court_id) OR
+                    -- 3. Court ID match (KRS)
+                    (c1.court_id IS NOT NULL AND c1.court_id != '' AND c1.court_id = c2.court_id) OR
+                    -- 4. REGON match (reg_id)
+                    (c1.reg_id IS NOT NULL AND c1.reg_id != '' AND c1.reg_id = c2.reg_id) OR
+                    -- 5. Raw data JSON id match (CEIDG ID in raw_data)
+                    ((c1.raw_data->>'id') IS NOT NULL AND (c1.raw_data->>'id') != '' AND (c1.raw_data->>'id') = (c2.raw_data->>'id')) OR
+                    -- 6. Shared verified contact match (phone or email)
+                    EXISTS (
+                        SELECT 1 FROM company_contacts cc1
+                        JOIN company_contacts cc2 ON cc1.value = cc2.value AND cc1.contact_type = cc2.contact_type
+                        WHERE cc1.company_id = c1.id AND cc2.company_id = c2.id
+                          AND cc1.contact_type IN ('PHONE', 'MOBILE', 'EMAIL')
+                    )
                 )
             )
             WHERE (c1.tax_id LIKE 'CEIDG_%' OR c1.tax_id LIKE 'KRS_%')
@@ -84,10 +100,10 @@ class DataIntegrityManager:
             rows = cur.fetchall()
             return [
                 {
-                    "temp_id": row[0],
+                    "temp_id": str(row[0]),
                     "temp_tax_id": row[1],
                     "temp_name": row[2],
-                    "real_id": row[3],
+                    "real_id": str(row[3]),
                     "real_tax_id": row[4],
                     "real_name": row[5],
                 }
@@ -100,6 +116,10 @@ class DataIntegrityManager:
         - Re-associates addresses without conflict.
         - Re-associates industries without conflict.
         - Re-associates VAT enrichment.
+        - Re-associates contacts without conflict (merging verification & confidence).
+        - Re-associates socials without conflict.
+        - Re-associates enrichment state.
+        - Preserves missing core fields (source_id, reg_id, court_id) on master.
         - Deletes duplicate_id record.
         """
         # 1. Merge Addresses
@@ -109,7 +129,14 @@ class DataIntegrityManager:
             SELECT %s, address_type, street, building_no, apartment_no, postal_code, city, county, voivodeship, country_code
             FROM addresses
             WHERE company_id = %s
-            ON CONFLICT (company_id, address_type) DO NOTHING;
+            ON CONFLICT (company_id, address_type) DO UPDATE SET
+                street = COALESCE(addresses.street, EXCLUDED.street),
+                building_no = COALESCE(addresses.building_no, EXCLUDED.building_no),
+                apartment_no = COALESCE(addresses.apartment_no, EXCLUDED.apartment_no),
+                postal_code = COALESCE(addresses.postal_code, EXCLUDED.postal_code),
+                city = COALESCE(addresses.city, EXCLUDED.city),
+                county = COALESCE(addresses.county, EXCLUDED.county),
+                voivodeship = COALESCE(addresses.voivodeship, EXCLUDED.voivodeship);
         """,
             (master_id, duplicate_id),
         )
@@ -121,7 +148,8 @@ class DataIntegrityManager:
             SELECT %s, code, code_type, is_main
             FROM company_industries
             WHERE company_id = %s
-            ON CONFLICT (company_id, code) DO NOTHING;
+            ON CONFLICT (company_id, code) DO UPDATE SET
+                is_main = company_industries.is_main OR EXCLUDED.is_main;
         """,
             (master_id, duplicate_id),
         )
@@ -137,7 +165,62 @@ class DataIntegrityManager:
             (master_id, duplicate_id, master_id),
         )
 
-        # 4. Delete the duplicate company (cascades any remaining orphan records)
+        # 4. Merge Company Contacts
+        cur.execute(
+            """
+            INSERT INTO company_contacts (
+                company_id, contact_type, value, label, source,
+                is_verified, is_primary, is_custom_domain, confidence_score
+            )
+            SELECT
+                %s, contact_type, value, label, source,
+                is_verified, is_primary, is_custom_domain, confidence_score
+            FROM company_contacts
+            WHERE company_id = %s
+            ON CONFLICT (company_id, contact_type, value) DO UPDATE SET
+                is_verified = company_contacts.is_verified OR EXCLUDED.is_verified,
+                confidence_score = GREATEST(company_contacts.confidence_score, EXCLUDED.confidence_score);
+        """,
+            (master_id, duplicate_id),
+        )
+
+        # 5. Merge Company Socials
+        cur.execute(
+            """
+            INSERT INTO company_socials (company_id, platform, profile_url, handle)
+            SELECT %s, platform, profile_url, handle
+            FROM company_socials
+            WHERE company_id = %s
+            ON CONFLICT (company_id, platform, profile_url) DO NOTHING;
+        """,
+            (master_id, duplicate_id),
+        )
+
+        # 6. Merge Enrichment State
+        cur.execute(
+            """
+            UPDATE company_enrichment_state
+            SET company_id = %s
+            WHERE company_id = %s
+              AND NOT EXISTS (SELECT 1 FROM company_enrichment_state WHERE company_id = %s);
+        """,
+            (master_id, duplicate_id, master_id),
+        )
+
+        # 7. Preserve missing core identifiers on master if duplicate had them
+        cur.execute(
+            """
+            UPDATE companies m
+            SET source_id = COALESCE(m.source_id, d.source_id),
+                reg_id = COALESCE(m.reg_id, d.reg_id),
+                court_id = COALESCE(m.court_id, d.court_id)
+            FROM companies d
+            WHERE m.id = %s AND d.id = %s;
+        """,
+            (master_id, duplicate_id),
+        )
+
+        # 8. Delete the duplicate company (cascades any remaining orphan records)
         cur.execute("DELETE FROM companies WHERE id = %s;", (duplicate_id,))
 
     def scan_and_report(self) -> dict[str, Any]:

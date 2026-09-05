@@ -289,6 +289,7 @@ def run_full_sync_cycle(
                 "CEIDG Incremental Sync",
                 lambda: ceidg_pipeline.run_sync(page_size=CEIDG_PAGE_SIZE, max_pages=CEIDG_MAX_PAGES),
             )
+            safe_run("Deduplication Auto-Fix", lambda: integrity_mgr.auto_fix())
             safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT))
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
@@ -302,6 +303,7 @@ def run_full_sync_cycle(
                 "CEIDG Incremental Sync",
                 lambda: ceidg_pipeline.run_sync(page_size=CEIDG_PAGE_SIZE, max_pages=CEIDG_MAX_PAGES),
             )
+            safe_run("Deduplication Auto-Fix", lambda: integrity_mgr.auto_fix())
             safe_run(
                 "VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT, batch_size=30)
             )
