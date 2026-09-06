@@ -122,10 +122,8 @@ class TestInflightDeduplicationPipelines(unittest.TestCase):
         res_id = self.ceidg_pipeline.upsert_company(mock_cur, payload)
         self.assertEqual(res_id, "temp-uuid-1")
 
-        executed_sqls = [call[0][0] for call in mock_cur.execute.call_args_list]
-        self.assertTrue(
-            any("UPDATE companies\n                        SET tax_id = %(tax_id)s" in sql for sql in executed_sqls)
-        )
+        executed_sqls = [str(call[0][0]) for call in mock_cur.execute.call_args_list]
+        self.assertTrue(any("UPDATE companies" in sql and "SET tax_id = %(tax_id)s" in sql for sql in executed_sqls))
 
     @patch("db.deduplicate.DataIntegrityManager.merge_companies")
     def test_ceidg_inflight_merge_when_both_exist(self, mock_merge):
@@ -205,10 +203,8 @@ class TestInflightDeduplicationPipelines(unittest.TestCase):
         res_id = self.krs_pipeline.upsert_company(mock_cur, payload)
         self.assertEqual(res_id, "temp-krs-uuid")
 
-        executed_sqls = [call[0][0] for call in mock_cur.execute.call_args_list]
-        self.assertTrue(
-            any("UPDATE companies\n                        SET tax_id = %(tax_id)s" in sql for sql in executed_sqls)
-        )
+        executed_sqls = [str(call[0][0]) for call in mock_cur.execute.call_args_list]
+        self.assertTrue(any("UPDATE companies" in sql and "SET tax_id = %(tax_id)s" in sql for sql in executed_sqls))
 
 
 if __name__ == "__main__":

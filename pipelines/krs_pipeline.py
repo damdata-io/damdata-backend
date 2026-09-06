@@ -1,9 +1,11 @@
 import json
 import os
 from datetime import date
+from typing import Any
 
 import psycopg
 from dotenv import load_dotenv
+from psycopg import sql
 
 from clients.krs_client import KrsClient
 from models.common import ParsedCompanyPayload
@@ -95,73 +97,76 @@ class KrsPipeline:
 
         # In-flight Day-0 entity resolution: prevent temporary KRS_<krs_number> duplicates
         if not c.tax_id.startswith("KRS_"):
-            cur.execute(
-                """
-                SELECT id FROM companies
-                WHERE country_code = %(country_code)s
-                  AND starts_with(tax_id, 'KRS_')
-                  AND (
-                      (%(court_id)s IS NOT NULL AND (court_id = %(court_id)s OR tax_id = 'KRS_' || %(court_id)s))
-                      OR (%(source_id)s IS NOT NULL AND (source_id = %(source_id)s OR tax_id = 'KRS_' || %(source_id)s))
-                      OR (%(reg_id)s IS NOT NULL AND reg_id = %(reg_id)s)
-                  )
-                LIMIT 1;
-                """,
-                {
-                    "country_code": c.country_code,
-                    "court_id": c.court_id,
-                    "source_id": c.source_id,
-                    "reg_id": c.reg_id,
-                },
-            )
-            temp_row = cur.fetchone()
-            if temp_row:
-                temp_id = str(temp_row[0])
-                cur.execute(
-                    "SELECT id FROM companies WHERE country_code = %(country_code)s AND tax_id = %(tax_id)s;",
-                    {"country_code": c.country_code, "tax_id": c.tax_id},
-                )
-                real_row = cur.fetchone()
-                if real_row:
-                    real_id = str(real_row[0])
-                    if real_id != temp_id:
-                        from db.deduplicate import DataIntegrityManager
+            or_clauses = []
+            lookup_params: dict[str, Any] = {"country_code": c.country_code}
+            if c.court_id:
+                or_clauses.append(sql.SQL("(court_id = %(court_id)s OR tax_id = 'KRS_' || %(court_id)s)"))
+                lookup_params["court_id"] = c.court_id
+            if c.source_id and c.source_id != c.court_id:
+                or_clauses.append(sql.SQL("(source_id = %(source_id)s OR tax_id = 'KRS_' || %(source_id)s)"))
+                lookup_params["source_id"] = c.source_id
+            if c.reg_id:
+                or_clauses.append(sql.SQL("reg_id = %(reg_id)s"))
+                lookup_params["reg_id"] = c.reg_id
 
-                        DataIntegrityManager().merge_companies(cur, master_id=real_id, duplicate_id=temp_id)
-                else:
+            if or_clauses:
+                lookup_query = sql.SQL("""
+                    SELECT id FROM companies
+                    WHERE country_code = %(country_code)s
+                      AND starts_with(tax_id, 'KRS_')
+                      AND ({or_condition})
+                    LIMIT 1;
+                """).format(or_condition=sql.SQL(" OR ").join(or_clauses))
+                cur.execute(lookup_query, lookup_params)
+                temp_row = cur.fetchone()
+                if temp_row:
+                    temp_id = str(temp_row[0])
                     cur.execute(
-                        """
-                        UPDATE companies
-                        SET tax_id = %(tax_id)s, vat_id = %(vat_id)s, updated_at = CURRENT_TIMESTAMP
-                        WHERE id = %(temp_id)s;
-                        """,
-                        {"tax_id": c.tax_id, "vat_id": c.vat_id, "temp_id": temp_id},
+                        "SELECT id FROM companies WHERE country_code = %(country_code)s AND tax_id = %(tax_id)s;",
+                        {"country_code": c.country_code, "tax_id": c.tax_id},
                     )
-        elif c.court_id or c.source_id:
-            # If incoming is a temporary Day-0 ID, but a real record already exists for this entry
-            cur.execute(
-                """
-                SELECT tax_id, vat_id FROM companies
-                WHERE country_code = %(country_code)s
-                  AND (
-                      (%(court_id)s IS NOT NULL AND court_id = %(court_id)s)
-                      OR (%(source_id)s IS NOT NULL AND source_id = %(source_id)s)
-                      OR (%(reg_id)s IS NOT NULL AND reg_id = %(reg_id)s)
-                  )
-                  AND NOT starts_with(tax_id, 'KRS_')
-                LIMIT 1;
-                """,
-                {
-                    "country_code": c.country_code,
-                    "court_id": c.court_id,
-                    "source_id": c.source_id,
-                    "reg_id": c.reg_id,
-                },
-            )
-            existing_real = cur.fetchone()
-            if existing_real:
-                c.tax_id = existing_real[0]
-                c.vat_id = existing_real[1]
+                    real_row = cur.fetchone()
+                    if real_row:
+                        real_id = str(real_row[0])
+                        if real_id != temp_id:
+                            from db.deduplicate import DataIntegrityManager
+
+                            DataIntegrityManager().merge_companies(cur, master_id=real_id, duplicate_id=temp_id)
+                    else:
+                        cur.execute(
+                            """
+                            UPDATE companies
+                            SET tax_id = %(tax_id)s, vat_id = %(vat_id)s, updated_at = CURRENT_TIMESTAMP
+                            WHERE id = %(temp_id)s;
+                            """,
+                            {"tax_id": c.tax_id, "vat_id": c.vat_id, "temp_id": temp_id},
+                        )
+        elif c.court_id or c.source_id or c.reg_id:
+            or_clauses = []
+            real_params: dict[str, Any] = {"country_code": c.country_code}
+            if c.court_id:
+                or_clauses.append(sql.SQL("court_id = %(court_id)s"))
+                real_params["court_id"] = c.court_id
+            if c.source_id and c.source_id != c.court_id:
+                or_clauses.append(sql.SQL("source_id = %(source_id)s"))
+                real_params["source_id"] = c.source_id
+            if c.reg_id:
+                or_clauses.append(sql.SQL("reg_id = %(reg_id)s"))
+                real_params["reg_id"] = c.reg_id
+
+            if or_clauses:
+                real_query = sql.SQL("""
+                    SELECT tax_id, vat_id FROM companies
+                    WHERE country_code = %(country_code)s
+                      AND ({or_condition})
+                      AND NOT starts_with(tax_id, 'KRS_')
+                    LIMIT 1;
+                """).format(or_condition=sql.SQL(" OR ").join(or_clauses))
+                cur.execute(real_query, real_params)
+                existing_real = cur.fetchone()
+                if existing_real:
+                    c.tax_id = existing_real[0]
+                    c.vat_id = existing_real[1]
 
         # 1. Upsert Company
         company_sql = """
