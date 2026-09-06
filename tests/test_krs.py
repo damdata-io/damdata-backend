@@ -23,6 +23,7 @@ SAMPLE_SP_Z_OO_JSON = {
         "stanZDnia": "20.08.2026",
         "stanPozycji": 1,
         "numerOstatniegoWpisu": 52,
+        "dataOstatniegoWpisu": "20.08.2026",
     },
     "dane": {
         "dzial1": {
@@ -90,6 +91,8 @@ class TestKrsModelNormalization(unittest.TestCase):
         self.assertEqual(c.name, "GALINDIA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ")
         self.assertEqual(c.status, "ACTIVE")
         self.assertEqual(c.registration_date, date(2001, 3, 1))
+        self.assertEqual(c.raw_data.get("registry_update_date"), "2026-08-20")
+        self.assertEqual(c.raw_data.get("registry_entry_number"), 52)
 
         # Address details
         self.assertEqual(len(payload.addresses), 1)

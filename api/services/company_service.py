@@ -4,6 +4,7 @@ Companies and Leads Data Service for Search, Filtering, Lookup, CDC Feeds, and C
 
 import csv
 import io
+import json
 from collections.abc import AsyncGenerator
 from datetime import date, datetime
 from typing import Any
@@ -465,11 +466,11 @@ async def get_company_by_tax_id(
         await cur.execute(
             """
             SELECT id, country_code, tax_id, reg_id AS register_id, court_id AS krs_number, name,
-                   legal_form, status, registration_date,
+                   legal_form, status, registration_date, start_date,
                    raw_data->>'email' AS email,
                    raw_data->>'phone' AS phone,
                    raw_data->>'website' AS website,
-                   created_at, updated_at
+                   created_at, updated_at, raw_data
             FROM companies
             WHERE tax_id = %(raw_id)s
                OR tax_id = %(clean_id)s
@@ -633,11 +634,44 @@ async def get_company_by_tax_id(
             else None
         )
 
-    email = mask_contact_info(comp_row[9], is_email=True) if is_guest else comp_row[9]
-    phone = mask_contact_info(comp_row[10], is_email=False) if is_guest else comp_row[10]
+    raw_payload = comp_row[15] or {} if len(comp_row) > 15 else {}
+    if isinstance(raw_payload, str):
+        try:
+            raw_payload = json.loads(raw_payload)
+        except Exception:
+            raw_payload = {}
+
+    # Extract registry update date & entry number if available
+    registry_update_date = None
+    update_str = (
+        raw_payload.get("registry_update_date")
+        or raw_payload.get("dataWpisuDoRejestru")
+        or raw_payload.get("dataOstatniejZmiany")
+        or (raw_payload.get("naglowekA") or {}).get("dataOstatniegoWpisu")
+    )
+    if update_str:
+        try:
+            clean_up_str = str(update_str).strip()[:10]
+            if "." in clean_up_str:
+                parsed_up = datetime.strptime(clean_up_str, "%d.%m.%Y").date()
+            else:
+                parsed_up = datetime.strptime(clean_up_str, "%Y-%m-%d").date()
+            if comp_row[8] and parsed_up > comp_row[8]:
+                registry_update_date = parsed_up
+        except Exception:
+            pass
+
+    registry_entry_number = (
+        raw_payload.get("registry_entry_number")
+        or raw_payload.get("numerOstatniegoWpisu")
+        or (raw_payload.get("naglowekA") or {}).get("numerOstatniegoWpisu")
+    )
+
+    email = mask_contact_info(comp_row[10], is_email=True) if is_guest else comp_row[10]
+    phone = mask_contact_info(comp_row[11], is_email=False) if is_guest else comp_row[11]
     primary_email = next((c.value for c in contacts if c.type == "EMAIL" and c.is_primary), None) or email
     primary_phone = next((c.value for c in contacts if c.type in ("PHONE", "MOBILE") and c.is_primary), None) or phone
-    website = next((c.value for c in contacts if c.type == "WEBSITE"), None) or comp_row[11]
+    website = next((c.value for c in contacts if c.type == "WEBSITE"), None) or comp_row[12]
 
     return CompanyDetailResponse(
         id=str(comp_row[0]),
@@ -649,6 +683,9 @@ async def get_company_by_tax_id(
         legal_form=comp_row[6],
         status=comp_row[7],
         registration_date=comp_row[8],
+        start_date=comp_row[9],
+        registry_update_date=registry_update_date,
+        registry_entry_number=int(registry_entry_number) if registry_entry_number else None,
         email=email,
         phone=phone,
         primary_email=primary_email,
@@ -660,8 +697,8 @@ async def get_company_by_tax_id(
         industries=industries,
         vat_enrichment=vat_enrichment,
         enrichment=enrichment,
-        created_at=comp_row[12],
-        updated_at=comp_row[13],
+        created_at=comp_row[13],
+        updated_at=comp_row[14],
     )
 
 

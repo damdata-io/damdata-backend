@@ -170,11 +170,13 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
             "SOLE_PROPRIETORSHIP",
             "ACTIVE",
             date(2026, 8, 20),
+            date(2026, 8, 20),
             "kontakt@kowalski.pl",
             "+48123456789",
             "https://kowalski.pl",
             now,
             now,
+            {"dataWpisuDoRejestru": "2026-08-25", "numerOstatniegoWpisu": 2},
         )
 
         addr_row = (
@@ -224,6 +226,10 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
 
         self.assertEqual(data["tax_id"], "5260250995")
         self.assertEqual(data["name"], "KOWALSKI IT CONSULTING")
+        self.assertEqual(data["registration_date"], "2026-08-20")
+        self.assertEqual(data["start_date"], "2026-08-20")
+        self.assertEqual(data["registry_update_date"], "2026-08-25")
+        self.assertEqual(data["registry_entry_number"], 2)
         self.assertEqual(len(data["addresses"]), 1)
         self.assertEqual(data["addresses"][0]["city"], "Warszawa")
         self.assertEqual(len(data["industries"]), 1)
@@ -247,11 +253,13 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
             "SOLE_PROPRIETORSHIP",
             "ACTIVE",
             date(2026, 8, 30),
+            date(2026, 8, 30),
             "biuro@ceidg.pl",
             "+48601234567",
             None,
             now,
             now,
+            {},
         )
 
         mock_cursor = AsyncMock()

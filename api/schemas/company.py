@@ -87,6 +87,8 @@ class CompanyListItem(BaseModel):
     legal_form: str
     status: str
     registration_date: date | None = None
+    start_date: date | None = None
+    registry_update_date: date | None = None
     email: str | None = None
     phone: str | None = None
     primary_email: str | None = None
@@ -133,6 +135,9 @@ class CompanyDetailResponse(BaseModel):
     legal_form: str
     status: str
     registration_date: date | None = None
+    start_date: date | None = None
+    registry_update_date: date | None = None
+    registry_entry_number: int | None = None
     email: str | None = None
     phone: str | None = None
     primary_email: str | None = None

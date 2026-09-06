@@ -79,6 +79,26 @@ class TestCeidgNormalization(unittest.TestCase):
         self.assertEqual(payload.industries[2].code, "63.11.Z")
         self.assertFalse(payload.industries[2].is_main)
 
+    def test_company_with_old_registration_and_recent_update(self):
+        """DAM-9: Verifies that a company created 5 years ago and updated 2 weeks ago retains its 5yo registration date."""
+        payload_json = {
+            "id": "22222222-3333-4444-5555-666666666666",
+            "nazwa": "STARA FIRMA XYZ JANUSZ BIZNESU",
+            "status": "AKTYWNY",
+            "wlasciciel": {"imie": "JANUSZ", "nazwisko": "BIZNESU", "nip": "9876543210"},
+            "dataZalozenia": "2021-03-01",
+            "dataRozpoczecia": "2021-03-15",
+            "dataWpisuDoRejestru": "2026-08-20",  # Administrative update 2 weeks ago
+        }
+        raw = CeidgRawCompany(**payload_json)
+        payload = raw.to_normalized_payload(payload_json)
+
+        c = payload.company
+        # Must retain original 2021 registration date, NOT 2026 update date!
+        self.assertEqual(c.registration_date, date(2021, 3, 1))
+        self.assertEqual(c.start_date, date(2021, 3, 15))
+        self.assertEqual(c.raw_data.get("registry_update_date"), "2026-08-20")
+
 
 if __name__ == "__main__":
     unittest.main()

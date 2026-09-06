@@ -258,13 +258,59 @@ class DataIntegrityManager:
                 "total_issues": total_issues,
             }
 
+    def repair_registration_dates(self, conn, commit: bool = True) -> int:
+        """Repairs historical registration dates by checking true creation dates in raw_data."""
+        query = """
+        WITH candidates AS (
+            SELECT
+                id,
+                registration_date,
+                COALESCE(
+                    -- CEIDG
+                    NULLIF(raw_data->>'dataZalozenia', '')::date,
+                    NULLIF(raw_data->>'dataRozpoczecia', '')::date,
+                    -- KRS
+                    CASE
+                        WHEN raw_data->'naglowekA'->>'dataRejestracjiWKRS' ~ '^[0-9]{2}\\.[0-9]{2}\\.[0-9]{4}$'
+                        THEN to_date(raw_data->'naglowekA'->>'dataRejestracjiWKRS', 'DD.MM.YYYY')
+                        WHEN raw_data->'naglowekA'->>'dataRejestracjiWKRS' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+                        THEN (raw_data->'naglowekA'->>'dataRejestracjiWKRS')::date
+                        ELSE NULL
+                    END
+                ) AS true_date
+            FROM companies
+            WHERE raw_data IS NOT NULL
+        )
+        UPDATE companies c
+        SET registration_date = cand.true_date,
+            updated_at = CURRENT_TIMESTAMP
+        FROM candidates cand
+        WHERE c.id = cand.id
+          AND cand.true_date IS NOT NULL
+          AND (c.registration_date IS NULL OR cand.true_date < c.registration_date);
+        """
+        with conn.cursor() as cur:
+            cur.execute(query)
+            repaired = cur.rowcount if isinstance(cur.rowcount, int) else 0
+            if commit:
+                conn.commit()
+            if repaired > 0:
+                print(f"🔧 Repaired {repaired} company records with restored historical registration dates.")
+            return repaired
+
     def auto_fix(self) -> int:
-        """Resolves temporary ID duplicates by merging into real records."""
+        """Resolves temporary ID duplicates and repairs corrupted historical dates."""
         with psycopg.connect(self.conn_str) as conn:
+            repaired_dates = self.repair_registration_dates(conn, commit=False)
+            repaired_int = repaired_dates if isinstance(repaired_dates, int) else 0
+
             dup_temp = self.find_temporary_tax_id_duplicates(conn)
             if not dup_temp:
-                print("✅ No temporary duplicates to fix.")
-                return 0
+                if repaired_int > 0:
+                    conn.commit()
+                else:
+                    print("✅ No temporary duplicates or date repairs needed.")
+                return repaired_int
 
             fixed_count = 0
             with conn.cursor() as cur:
@@ -272,10 +318,10 @@ class DataIntegrityManager:
                     print(f"🔧 Merging temporary record {item['temp_id']} into real record {item['real_id']}...")
                     self.merge_companies(cur, master_id=item["real_id"], duplicate_id=item["temp_id"])
                     fixed_count += 1
-                conn.commit()
+            conn.commit()
 
             print(f"🎉 Successfully merged and deduplicated {fixed_count} records.")
-            return fixed_count
+            return fixed_count + repaired_dates
 
 
 def main():

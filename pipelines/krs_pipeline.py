@@ -186,8 +186,16 @@ class KrsPipeline:
                 court_id = COALESCE(EXCLUDED.court_id, companies.court_id),
                 reg_id = COALESCE(EXCLUDED.reg_id, companies.reg_id),
                 vat_id = COALESCE(EXCLUDED.vat_id, companies.vat_id),
-                registration_date = COALESCE(EXCLUDED.registration_date, companies.registration_date),
-                start_date = COALESCE(EXCLUDED.start_date, companies.start_date),
+                registration_date = COALESCE(
+                    LEAST(companies.registration_date, EXCLUDED.registration_date),
+                    companies.registration_date,
+                    EXCLUDED.registration_date
+                ),
+                start_date = COALESCE(
+                    LEAST(companies.start_date, EXCLUDED.start_date),
+                    companies.start_date,
+                    EXCLUDED.start_date
+                ),
                 raw_data = EXCLUDED.raw_data,
                 updated_at = CURRENT_TIMESTAMP
             RETURNING id;

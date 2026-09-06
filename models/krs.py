@@ -228,8 +228,34 @@ class KrsRawOdpis(BaseModel):
             except (ValueError, TypeError):
                 return None
 
-        reg_date = parse_date(naglowek.dataRejestracjiWKRS) or parse_date(naglowek.stanZDnia) or date.today()
+        # Prioritize true court registration date
+        reg_krs_str = naglowek.dataRejestracjiWKRS or (raw_dict.get("naglowekA") or {}).get("dataRejestracjiWKRS")
+        reg_date = parse_date(reg_krs_str)
+
+        # Fallback to notarial deed / statute date if court registration is missing
+        if not reg_date and dzial1.umowaStatut:
+            import re
+
+            m = re.search(r"\b(\d{2}\.\d{2}\.\d{4})\b", str(dzial1.umowaStatut))
+            if m:
+                reg_date = parse_date(m.group(1))
+
+        # Final fallback if no registration date is available
+        if not reg_date:
+            reg_date = parse_date(naglowek.stanZDnia) or date.today()
+
         start_date = reg_date
+
+        # Identify latest entry date and entry number in KRS
+        last_entry_date_str = naglowek.dataOstatniegoWpisu or (raw_dict.get("naglowekA") or {}).get(
+            "dataOstatniegoWpisu"
+        )
+        last_entry_num = naglowek.numerOstatniegoWpisu or (raw_dict.get("naglowekA") or {}).get("numerOstatniegoWpisu")
+        last_entry_date = parse_date(last_entry_date_str)
+        if last_entry_date and last_entry_date > reg_date:
+            raw_dict["registry_update_date"] = last_entry_date.isoformat()
+        if last_entry_num:
+            raw_dict["registry_entry_number"] = last_entry_num
 
         company = CompanyCreate(
             country_code="PL",

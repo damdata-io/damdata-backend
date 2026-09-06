@@ -1,5 +1,5 @@
 """
-Stripe Client for Subscriptions, Dynamic Checkouts (BLIK, Cards, P24), Customer Portal, and Webhooks.
+Stripe Client for Subscriptions, Checkouts (Cards, Apple Pay, Google Pay), Customer Portal, and Webhooks.
 """
 
 import logging
@@ -104,7 +104,7 @@ class StripeClient:
         locale: str = "pl",
     ) -> str:
         """
-        Creates a Stripe Checkout session with BLIK, Card, Przelewy24, and Apple/Google Pay.
+        Creates a Stripe Checkout session with Cards, Apple Pay, and Google Pay.
         """
         redirect_url = f"{self.settings.FRONTEND_URL}/dashboard/billing?success=true&plan={plan.lower()}"
 

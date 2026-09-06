@@ -110,8 +110,25 @@ class CeidgRawCompany(BaseModel):
             except (ValueError, TypeError):
                 return None
 
-        reg_date = parse_date(self.dataWpisuDoRejestru or self.dataZalozenia or self.dataRozpoczecia) or date.today()
-        start_date = parse_date(self.dataRozpoczecia) or reg_date
+        # Collect all valid registration / founding / start dates
+        creation_date_candidates = [
+            parse_date(self.dataZalozenia or raw_dict.get("dataZalozenia")),
+            parse_date(self.dataRozpoczecia or raw_dict.get("dataRozpoczecia")),
+            parse_date(self.dataWpisuDoRejestru or raw_dict.get("dataWpisuDoRejestru") or raw_dict.get("dataWpisu")),
+        ]
+        valid_creation_dates = [d for d in creation_date_candidates if d is not None]
+        reg_date = min(valid_creation_dates) if valid_creation_dates else date.today()
+        start_date = parse_date(self.dataRozpoczecia or raw_dict.get("dataRozpoczecia")) or reg_date
+
+        # Identify latest registry modification/update date if later than registration
+        update_candidates = [
+            parse_date(self.dataWpisuDoRejestru or raw_dict.get("dataWpisuDoRejestru")),
+            parse_date(raw_dict.get("dataWpisu")),
+            parse_date(raw_dict.get("dataOstatniejZmiany")),
+        ]
+        valid_updates = [d for d in update_candidates if d is not None and d > reg_date]
+        if valid_updates:
+            raw_dict["registry_update_date"] = max(valid_updates).isoformat()
 
         company = CompanyCreate(
             country_code="PL",

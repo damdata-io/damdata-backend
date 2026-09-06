@@ -28,7 +28,7 @@ router = APIRouter(prefix="/billing", tags=["Billing & Subscriptions"])
 @router.post(
     "/checkout",
     response_model=CheckoutResponse,
-    summary="Create Stripe hosted checkout session (BLIK, Cards, P24)",
+    summary="Create Stripe hosted checkout session (Cards, Apple Pay, Google Pay)",
 )
 async def create_checkout_session(
     payload: CheckoutRequest,
@@ -37,7 +37,7 @@ async def create_checkout_session(
 ) -> CheckoutResponse:
     """
     Generates a secure, hosted Stripe Checkout URL for Pro or Enterprise subscription.
-    Supports BLIK, Visa/Mastercard, Przelewy24, Apple Pay, and Google Pay.
+    Supports Visa/Mastercard, Apple Pay, Google Pay, and Stripe Link.
     """
     async with db.cursor() as cur:
         await cur.execute(

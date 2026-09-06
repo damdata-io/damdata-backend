@@ -93,11 +93,13 @@ class TestEnrichmentPipeline(unittest.TestCase):
                 "LLC",
                 "ACTIVE",
                 "2026-01-15",
+                "2026-01-15",
                 "biuro@novatech.pl",
                 "+48225001234",
                 "https://novatech.pl",
                 "2026-01-15T10:00:00Z",
                 "2026-01-15T10:00:00Z",
+                {},
             ),
             # addresses
             None,
