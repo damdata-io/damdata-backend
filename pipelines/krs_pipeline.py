@@ -99,7 +99,7 @@ class KrsPipeline:
                 """
                 SELECT id FROM companies
                 WHERE country_code = %(country_code)s
-                  AND tax_id LIKE 'KRS_%'
+                  AND starts_with(tax_id, 'KRS_')
                   AND (
                       (%(court_id)s IS NOT NULL AND (court_id = %(court_id)s OR tax_id = 'KRS_' || %(court_id)s))
                       OR (%(source_id)s IS NOT NULL AND (source_id = %(source_id)s OR tax_id = 'KRS_' || %(source_id)s))
@@ -148,7 +148,7 @@ class KrsPipeline:
                       OR (%(source_id)s IS NOT NULL AND source_id = %(source_id)s)
                       OR (%(reg_id)s IS NOT NULL AND reg_id = %(reg_id)s)
                   )
-                  AND tax_id NOT LIKE 'KRS_%'
+                  AND NOT starts_with(tax_id, 'KRS_')
                 LIMIT 1;
                 """,
                 {

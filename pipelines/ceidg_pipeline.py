@@ -104,7 +104,7 @@ class CeidgPipeline:
                 """
                 SELECT id FROM companies
                 WHERE country_code = %(country_code)s
-                  AND tax_id LIKE 'CEIDG_%'
+                  AND starts_with(tax_id, 'CEIDG_')
                   AND (
                       (%(source_id)s IS NOT NULL AND (source_id = %(source_id)s OR tax_id = 'CEIDG_' || %(source_id)s))
                       OR (%(reg_id)s IS NOT NULL AND reg_id = %(reg_id)s)
@@ -143,7 +143,7 @@ class CeidgPipeline:
                 SELECT tax_id, vat_id FROM companies
                 WHERE country_code = %(country_code)s
                   AND (source_id = %(source_id)s OR (%(reg_id)s IS NOT NULL AND reg_id = %(reg_id)s))
-                  AND tax_id NOT LIKE 'CEIDG_%'
+                  AND NOT starts_with(tax_id, 'CEIDG_')
                 LIMIT 1;
                 """,
                 {"country_code": c.country_code, "source_id": c.source_id, "reg_id": c.reg_id},

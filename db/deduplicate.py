@@ -92,8 +92,8 @@ class DataIntegrityManager:
                     )
                 )
             )
-            WHERE (c1.tax_id LIKE 'CEIDG_%' OR c1.tax_id LIKE 'KRS_%')
-              AND c2.tax_id NOT LIKE 'CEIDG_%' AND c2.tax_id NOT LIKE 'KRS_%';
+            WHERE (starts_with(c1.tax_id, 'CEIDG_') OR starts_with(c1.tax_id, 'KRS_'))
+              AND NOT starts_with(c2.tax_id, 'CEIDG_') AND NOT starts_with(c2.tax_id, 'KRS_');
         """
         with conn.cursor() as cur:
             cur.execute(query)
