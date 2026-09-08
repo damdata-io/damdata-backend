@@ -257,6 +257,14 @@ async def get_company(
     is_guest = current_key.prefix == "guest_preview"
     company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest)
     if not company:
+        # Trigger on-demand live lookup across official public registers (CEIDG / KRS / MF White List)
+        from api.services.on_demand_service import lookup_and_persist_company_on_demand
+
+        discovered = await lookup_and_persist_company_on_demand(tax_id, db)
+        if discovered:
+            company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest)
+
+    if not company:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
             detail=f"Company with identifier '{tax_id}' was not found in register.",

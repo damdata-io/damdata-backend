@@ -107,6 +107,16 @@ class KrsClient:
                 return None
             return KrsRawOdpis(**data["odpis"])
 
+    def get_company_by_krs(self, krs: str) -> KrsRawOdpis | None:
+        """
+        Fetches current registration entry for a given KRS number, checking register P first, then S.
+        """
+        clean_krs = str(krs).strip().zfill(10)
+        odpis = self.get_odpis_aktualny(clean_krs, register="P")
+        if odpis:
+            return odpis
+        return self.get_odpis_aktualny(clean_krs, register="S")
+
     def get_bulletin_changed_krs(self, date_val: date, hour_from: int = 0, hour_to: int = 23) -> list[str]:
         """
         Queries the official Hourly Bulletin (BiuletynGodzinowy) for a specific date and hour range.

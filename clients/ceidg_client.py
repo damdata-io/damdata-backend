@@ -83,7 +83,30 @@ class CeidgClient:
                 return data
         except Exception:
             pass
-        return None
+
+    def get_company_by_nip(self, nip: str) -> CeidgRawCompany | None:
+        """
+        Fetches a single company directly by NIP from CEIDG API v3.
+        Returns validated CeidgRawCompany with full details (including PKD) or None.
+        """
+        clean_nip = nip.replace("-", "").strip()
+        if not clean_nip:
+            return None
+        with httpx.Client(timeout=self.timeout) as client:
+            try:
+                data = self._fetch_page(client, {"nip": clean_nip})
+                raw_items = data.get("firmy", [])
+                if not raw_items:
+                    return None
+                item = raw_items[0]
+                if item.get("id"):
+                    detail = self.get_company_detail(client, item.get("id"))
+                    if detail:
+                        item = detail
+                return CeidgRawCompany(**item)
+            except Exception as e:
+                print(f"⚠️ [CEIDG Live Lookup Error] for NIP {clean_nip}: {e}")
+                return None
 
     def get_new_companies(
         self,

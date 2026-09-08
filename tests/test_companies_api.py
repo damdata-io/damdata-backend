@@ -5,7 +5,7 @@ Unit and Integration Tests for Companies & Leads Search, Filtering, Lookup, and 
 import unittest
 import uuid
 from datetime import UTC, date, datetime
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import status
 from fastapi.testclient import TestClient
@@ -284,8 +284,10 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertEqual(data["tax_id"], ceidg_tax_id)
         self.assertEqual(data["name"], "NOWA FIRMA CEIDG")
 
-    def test_04_get_company_by_tax_id_not_found(self):
+    @patch("api.services.on_demand_service.lookup_and_persist_company_on_demand", new_callable=AsyncMock)
+    def test_04_get_company_by_tax_id_not_found(self, mock_lookup):
         """Verifies GET /api/v1/companies/{tax_id} returns 404 for non-existent company."""
+        mock_lookup.return_value = False
         mock_cursor = AsyncMock()
         mock_cursor.fetchone.return_value = None
 
@@ -304,6 +306,58 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
         self.assertIn("not found", response.json()["detail"].lower())
+        mock_lookup.assert_awaited_once()
+
+    @patch("api.services.on_demand_service.lookup_and_persist_company_on_demand", new_callable=AsyncMock)
+    def test_04b_get_company_on_demand_lookup_success(self, mock_lookup):
+        """Verifies GET /api/v1/companies/{tax_id} successfully triggers live on-demand fetch if missing locally."""
+        mock_lookup.return_value = True
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "7740001454",
+            "012345678",
+            "0000028860",
+            "ORLEN SPÓŁKA AKCYJNA",
+            "JOINT_STOCK",
+            "ACTIVE",
+            date(2001, 6, 29),
+            date(2001, 6, 29),
+            "kontakt@orlen.pl",
+            "+48242560000",
+            "https://orlen.pl",
+            now,
+            now,
+            {},
+        )
+
+        mock_cursor = AsyncMock()
+        # First call is initial get_company_by_tax_id -> None
+        # Second call is post-discovery get_company_by_tax_id -> comp_row
+        mock_cursor.fetchone.side_effect = [None, comp_row, None, None]
+        mock_cursor.fetchall.side_effect = [[], [], [], []]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies/7740001454",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["tax_id"], "7740001454")
+        self.assertEqual(data["name"], "ORLEN SPÓŁKA AKCYJNA")
+        mock_lookup.assert_awaited_once()
 
     def test_05_export_companies_csv_stream(self):
         """Verifies GET /api/v1/companies/export streams UTF-8 BOM CSV with correct headers."""
