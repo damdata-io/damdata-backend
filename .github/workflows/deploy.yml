@@ -79,6 +79,9 @@ jobs:
     needs: [test]
 
     steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
       - name: Execute Deployment Commands via SSH
         uses: appleboy/ssh-action@v1.0.3
         with:
