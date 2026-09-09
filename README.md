@@ -204,7 +204,7 @@ Before every commit or deployment, the entire automated suite must pass with 0 e
 
 - **Sentry Error Tracking & Performance:** Intelligent sampling with `/health` and documentation exclusion (`traces_sampler = 0.0`) to protect Free Tier quotas.
 - **Sentry Crons:** Real-time heartbeat check-ins for the 24/7 ingestion scheduler (`damdata-scheduler`).
-- **Slack & Discord Deployment Notifications:** Automated zero-touch CI/CD deployment notifications to Slack channels (`#deploys-prod`, `#deploys-dev`) and Discord.
+- **Slack Deployment Notifications:** Automated zero-touch CI/CD deployment notifications to Slack channels (`#deploys-prod`, `#deploys-dev`).
 - **PostgreSQL Latency Monitoring:** Continuous connection pool latency probing via `/health`.
 
 ---

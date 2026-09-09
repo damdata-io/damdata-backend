@@ -112,15 +112,13 @@ jobs:
             echo "✅ [Deploy] Production deployment & smoke tests PASSED!"
 
       # ------------------------------------------------------------------------
-      # 3. Slack & Discord Deployment Status Notification
+      # 3. Slack Deployment Status Notification
       # ------------------------------------------------------------------------
-      - name: Send Slack & Discord Deployment Notification
+      - name: Send Slack Deployment Notification
         if: always()
         env:
           SLACK_WEBHOOK_PROD: ${{ secrets.SLACK_WEBHOOK_PROD || secrets.SLACK_WEBHOOK }}
           SLACK_WEBHOOK_DEV: ${{ secrets.SLACK_WEBHOOK_DEV || secrets.SLACK_WEBHOOK }}
-          DISCORD_WEBHOOK_PROD: ${{ secrets.DISCORD_WEBHOOK_PROD || secrets.DISCORD_WEBHOOK }}
-          DISCORD_WEBHOOK_DEV: ${{ secrets.DISCORD_WEBHOOK_DEV || secrets.DISCORD_WEBHOOK }}
           JOB_STATUS: ${{ job.status }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.event.head_commit.url }}
