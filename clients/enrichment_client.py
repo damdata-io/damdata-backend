@@ -68,6 +68,18 @@ IGNORE_EMAIL_SUBSTRINGS = {
     "themeforest",
     "noreply",
     "no-reply",
+    "cookieconsent",
+    "jsdelivr",
+    "unpkg",
+    "cdnjs",
+    "webpack",
+    "node_modules",
+    "github.com",
+    "gitlab.com",
+    "wordpress",
+    "wp-content",
+    "wp-includes",
+    "swiper",
 }
 
 # Polish mobile prefixes (2-digit leading numbers)
@@ -237,12 +249,12 @@ class EnrichmentExtractor:
         clean = re.sub(r"\[dot\]|\(dot\)|_dot_", ".", clean)
         clean = re.sub(r"[<>\s'\"]", "", clean)
 
-        # Basic email regex
-        email_pattern = r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$"
+        # Standard RFC-compliant email regex requiring valid alphabetic TLD of 2-24 chars
+        email_pattern = r"^[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,24}$"
         if not re.match(email_pattern, clean):
             return None
 
-        # Filter out junk and asset filenames mistaken for emails
+        # Filter out junk, scripts, package versions, and asset filenames mistaken for emails
         for ignore_part in IGNORE_EMAIL_SUBSTRINGS:
             if ignore_part in clean:
                 return None
@@ -255,6 +267,14 @@ class EnrichmentExtractor:
         if len(user) == 0 or len(domain) < 3 or "." not in domain:
             return None
 
+        # Disallow version numbers or numbers-only labels in domain (e.g. v2.8.8, 1.0.0)
+        domain_labels = domain.split(".")
+        if any(lbl.isdigit() or re.match(r"^v\d+", lbl) for lbl in domain_labels):
+            return None
+        tld = domain_labels[-1]
+        if not tld.isalpha() or len(tld) < 2:
+            return None
+
         is_custom_domain = domain not in CONSUMER_EMAIL_DOMAINS
         return clean, is_custom_domain
 
@@ -262,20 +282,21 @@ class EnrichmentExtractor:
     def extract_social_links(html_text: str) -> list[tuple[str, str, str | None]]:
         """
         Extracts verified social profile URLs from HTML content.
+        Supports regional subdomains (e.g. pl.linkedin.com) and special legal handle characters.
         Returns list of (platform, profile_url, handle).
         """
         results: list[tuple[str, str, str | None]] = []
         seen_urls: set[str] = set()
 
-        # Regular expressions for social platforms
+        # Regular expressions for social platforms with localized/regional subdomains and handles
         patterns = [
-            ("LINKEDIN", r"https?://(?:www\.)?linkedin\.com/(?:company|in)/([a-zA-Z0-9_-]+)/?"),
-            ("FACEBOOK", r"https?://(?:www\.)?(?:facebook\.com|fb\.com)/([a-zA-Z0-9_.-]+)/?"),
-            ("INSTAGRAM", r"https?://(?:www\.)?instagram\.com/([a-zA-Z0-9_.-]+)/?"),
-            ("TWITTER", r"https?://(?:www\.)?(?:twitter\.com|x\.com)/([a-zA-Z0-9_]+)/?"),
-            ("YOUTUBE", r"https?://(?:www\.)?youtube\.com/(?:@|c/|channel/)([a-zA-Z0-9_.-]+)/?"),
-            ("TIKTOK", r"https?://(?:www\.)?tiktok\.com/@([a-zA-Z0-9_.-]+)/?"),
-            ("GITHUB", r"https?://(?:www\.)?github\.com/([a-zA-Z0-9_-]+)/?"),
+            ("LINKEDIN", r"https?://(?:[a-zA-Z0-9-]+\.)?linkedin\.com/(?:company|in|school)/([a-zA-Z0-9_.-]+)/?"),
+            ("FACEBOOK", r"https?://(?:[a-zA-Z0-9-]+\.)?(?:facebook\.com|fb\.com)/([a-zA-Z0-9_.-]+)/?"),
+            ("INSTAGRAM", r"https?://(?:[a-zA-Z0-9-]+\.)?instagram\.com/([a-zA-Z0-9_.-]+)/?"),
+            ("TWITTER", r"https?://(?:[a-zA-Z0-9-]+\.)?(?:twitter\.com|x\.com)/([a-zA-Z0-9_]+)/?"),
+            ("YOUTUBE", r"https?://(?:[a-zA-Z0-9-]+\.)?youtube\.com/(?:@|c/|channel/|user/)([a-zA-Z0-9_.-]+)/?"),
+            ("TIKTOK", r"https?://(?:[a-zA-Z0-9-]+\.)?tiktok\.com/@([a-zA-Z0-9_.-]+)/?"),
+            ("GITHUB", r"https?://(?:[a-zA-Z0-9-]+\.)?github\.com/([a-zA-Z0-9_.-]+)/?"),
         ]
 
         # Ignore common non-profile share paths
@@ -292,13 +313,22 @@ class EnrichmentExtractor:
             "about",
             "home",
             "login",
+            "signup",
+            "feed",
+            "hashtag",
+            "search",
+            "groups",
+            "events",
+            "terms",
+            "help",
+            "legal",
         }
 
         for platform, pattern in patterns:
             matches = re.finditer(pattern, html_text, re.IGNORECASE)
             for match in matches:
                 full_url = match.group(0).rstrip("/")
-                handle = match.group(1).lower()
+                handle = match.group(1).lower().rstrip("/")
 
                 if handle in ignore_handles or len(handle) < 2:
                     continue
@@ -615,18 +645,22 @@ class EnrichmentExtractor:
                                     "confidence_score": 0.95 if is_cust else 0.80,
                                 }
 
-                    # Strip script, style, svg, and comment tags for clean text extraction
+                    # Strip script, style, svg, and comment tags
                     clean_text_html = re.sub(
                         r"<(script|style|svg|noscript)[^>]*>.*?</\1>", " ", html_text, flags=re.DOTALL | re.IGNORECASE
                     )
                     clean_text_html = re.sub(r"<!--.*?-->", " ", clean_text_html, flags=re.DOTALL)
 
-                    # 1. Extract Emails from clean HTML
+                    # Text-only representation for clean email extraction (strips all tags to avoid reading href/src attributes as emails)
+                    text_for_emails = re.sub(r"<[^>]+>", " ", clean_text_html)
+
+                    # 1. Extract Emails from readable text & data attributes
                     email_matches = re.findall(
-                        r"[\w.+-]+@[\w-]+\.[\w.-]+",
-                        clean_text_html,
+                        r"[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,24}",
+                        text_for_emails,
                     )
-                    for raw_em in email_matches:
+                    attr_emails = re.findall(r'data-(?:email|contact)=["\']([^"\'\s>]+)', html_text, re.IGNORECASE)
+                    for raw_em in email_matches + attr_emails:
                         res = cls.clean_and_classify_email(raw_em)
                         if res:
                             em, is_cust = res
@@ -687,6 +721,12 @@ class EnrichmentExtractor:
                                 (prefix2 in PL_MOBILE_PREFIXES or prefix2 in PL_LANDLINE_AREA_CODES)
                                 and len(set(digits)) > 3
                                 and not digits.startswith(("2024", "2025", "2026"))
+                                and not re.search(
+                                    r"(?:regon|nip|krs|bdo|tax\s*id|vat\s*id)\s*[:.-]?\s*(?:PL)?\s*"
+                                    + re.escape(digits),
+                                    clean_text_html,
+                                    re.IGNORECASE,
+                                )
                             ):
                                 res = cls.normalize_phone(digits, country_code=country_code)
                                 if res:

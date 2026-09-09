@@ -424,6 +424,24 @@ class EnrichmentPipeline:
 
         if is_async:
             async with conn.cursor() as cur:
+                # Clean up previous crawler contacts and socials before storing fresh crawl data
+                await cur.execute(
+                    """
+                    DELETE FROM company_contacts
+                    WHERE company_id = %(company_id)s
+                      AND source = 'WEBSITE_CRAWLER'
+                      AND contact_type != 'WEBSITE';
+                    """,
+                    {"company_id": company_id},
+                )
+                await cur.execute(
+                    """
+                    DELETE FROM company_socials
+                    WHERE company_id = %(company_id)s;
+                    """,
+                    {"company_id": company_id},
+                )
+
                 # Save discovered emails
                 for em in emails:
                     await self.upsert_contact_async(
@@ -486,6 +504,24 @@ class EnrichmentPipeline:
                 await conn.commit()
         else:
             with conn.cursor() as cur:
+                # Clean up previous crawler contacts and socials before storing fresh crawl data
+                cur.execute(
+                    """
+                    DELETE FROM company_contacts
+                    WHERE company_id = %(company_id)s
+                      AND source = 'WEBSITE_CRAWLER'
+                      AND contact_type != 'WEBSITE';
+                    """,
+                    {"company_id": company_id},
+                )
+                cur.execute(
+                    """
+                    DELETE FROM company_socials
+                    WHERE company_id = %(company_id)s;
+                    """,
+                    {"company_id": company_id},
+                )
+
                 # Save discovered emails
                 for em in emails:
                     self.upsert_contact(

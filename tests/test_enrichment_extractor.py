@@ -60,12 +60,15 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         res_seznam = EnrichmentExtractor.clean_and_classify_email("petr.novak@seznam.cz")
         self.assertEqual(res_seznam, ("petr.novak@seznam.cz", False))
 
-        # Junk / Assets / Placeholders filtering
+        # Junk / Assets / Placeholders / Package versions filtering
         self.assertIsNone(EnrichmentExtractor.clean_and_classify_email("image@2x.png"))
         self.assertIsNone(EnrichmentExtractor.clean_and_classify_email("test@example.com"))
         self.assertIsNone(EnrichmentExtractor.clean_and_classify_email("user@domain"))
         self.assertIsNone(EnrichmentExtractor.clean_and_classify_email("not-an-email"))
         self.assertIsNone(EnrichmentExtractor.clean_and_classify_email(""))
+        self.assertIsNone(EnrichmentExtractor.clean_and_classify_email("cookieconsent@v2.8.8"))
+        self.assertIsNone(EnrichmentExtractor.clean_and_classify_email("bootstrap@5.1.3"))
+        self.assertIsNone(EnrichmentExtractor.clean_and_classify_email("package@1.0.0"))
 
     def test_04_extract_social_links(self):
         """Verifies social profile extraction from HTML content."""
@@ -73,6 +76,7 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         <html>
             <body>
                 <a href="https://www.linkedin.com/company/novatech-solutions">LinkedIn Company</a>
+                <a href="https://pl.linkedin.com/company/9bits-sp.-z-o.o.">Regional LinkedIn with dots</a>
                 <a href="https://facebook.com/novatech.polska">Facebook Page</a>
                 <a href="https://instagram.com/novatech_tech">Instagram</a>
                 <a href="https://twitter.com/novatech_hq">Twitter/X</a>
@@ -86,7 +90,6 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         platforms = {s[0]: s[1] for s in socials}
 
         self.assertIn("LINKEDIN", platforms)
-        self.assertEqual(platforms["LINKEDIN"], "https://www.linkedin.com/company/novatech-solutions")
         self.assertIn("FACEBOOK", platforms)
         self.assertEqual(platforms["FACEBOOK"], "https://facebook.com/novatech.polska")
         self.assertIn("INSTAGRAM", platforms)
@@ -94,17 +97,27 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         self.assertIn("GITHUB", platforms)
         self.assertNotIn("https://facebook.com/sharer", [s[1] for s in socials])
 
+        # Verify localized regional LinkedIn with dots in handle is supported
+        linkedin_urls = [s[1] for s in socials if s[0] == "LINKEDIN"]
+        self.assertIn("https://pl.linkedin.com/company/9bits-sp.-z-o.o.", linkedin_urls)
+        linkedin_handles = [s[2] for s in socials if s[0] == "LINKEDIN"]
+        self.assertIn("9bits-sp.-z-o.o.", linkedin_handles)
+
     async def test_05_crawl_website_for_contacts_mocked(self):
         """Verifies asynchronous website crawl and contact aggregation."""
         mock_html = """
         <html>
-            <head><title>NovaTech Sp. z o.o.</title></head>
+            <head>
+                <title>NovaTech Sp. z o.o.</title>
+                <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orestbida/cookieconsent@v2.8.8/dist/cookieconsent.css">
+            </head>
             <body>
                 <h1>Kontakt do biura</h1>
                 <p>Napisz do nas: <a href="mailto:biuro@novatech.pl">biuro@novatech.pl</a></p>
                 <p>Rekrutacja: praca@novatech.pl</p>
                 <p>Zadzwoń: +48 22 500 12 34 lub komórka +48 601 234 567</p>
-                <a href="https://linkedin.com/company/novatech">LinkedIn</a>
+                <p>REGON: 141733294</p>
+                <a href="https://pl.linkedin.com/company/9bits-sp.-z-o.o.">LinkedIn</a>
             </body>
         </html>
         """
@@ -125,13 +138,19 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         email_values = [e["value"] for e in result["emails"]]
         self.assertIn("biuro@novatech.pl", email_values)
         self.assertIn("praca@novatech.pl", email_values)
+        self.assertNotIn("cookieconsent@v2.8.8", email_values)
 
         phone_values = [p["value"] for p in result["phones"]]
         self.assertIn("+48225001234", phone_values)
         self.assertIn("+48601234567", phone_values)
+        # Verify REGON was not captured as phone
+        self.assertNotIn("+48141733294", phone_values)
+        self.assertNotIn("141733294", phone_values)
 
         social_plats = [s["platform"] for s in result["socials"]]
         self.assertIn("LINKEDIN", social_plats)
+        social_urls = [s["profile_url"] for s in result["socials"]]
+        self.assertIn("https://pl.linkedin.com/company/9bits-sp.-z-o.o.", social_urls)
 
     def test_06_brand_cleaning_and_domain_candidates(self):
         """Verifies company legal suffix stripping and domain candidate generation."""

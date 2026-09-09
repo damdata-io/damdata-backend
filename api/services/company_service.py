@@ -576,6 +576,8 @@ async def get_company_by_tax_id(
             {"company_id": company_id},
         )
         contact_rows = await cur.fetchall()
+        from clients.enrichment_client import EnrichmentExtractor
+
         contacts = [
             CompanyContactSummary(
                 type=cr[0],
@@ -588,6 +590,7 @@ async def get_company_by_tax_id(
                 confidence_score=float(cr[7]),
             )
             for cr in contact_rows
+            if not (cr[0] == "EMAIL" and not EnrichmentExtractor.clean_and_classify_email(cr[1]))
         ]
 
         # 6. Socials
