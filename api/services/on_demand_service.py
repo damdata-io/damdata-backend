@@ -273,12 +273,134 @@ async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnect
 
     found_payload: ParsedCompanyPayload | None = None
     vat_enrichment: VatEnrichmentCreate | None = None
-    tax_id_for_vat: str | None = None
 
-    # Scenario A: 10-digit Polish NIP
-    if len(clean_id) == 10 and clean_id.isdigit():
-        tax_id_for_vat = clean_id
+    # 1. KRS Detection:
+    # Any number starting with '0000' or '000' or short register number (digits, length <= 8)
+    is_explicit_krs = clean_id.isdigit() and (
+        clean_id.startswith("0000") or clean_id.startswith("000") or len(clean_id) <= 8
+    )
 
+    # 2. REGON Detection:
+    # Exactly 9 or 14 digits (and not starting with '0000')
+    is_regon = clean_id.isdigit() and len(clean_id) in (9, 14) and not clean_id.startswith("0000")
+
+    # 3. NIP Detection:
+    # Exactly 10 digits and not starting with '0000' (Polish NIPs never start with 0000)
+    is_nip = clean_id.isdigit() and len(clean_id) == 10 and not clean_id.startswith("0000")
+
+    # --- ROUTE A: Explicit KRS Number ---
+    if is_explicit_krs:
+        clean_krs = clean_id.zfill(10)
+        try:
+            krs_raw = await asyncio.to_thread(krs_client.get_company_by_krs, clean_krs)
+            if krs_raw:
+                found_payload = krs_raw.to_normalized_payload(krs_raw.model_dump())
+                tax_id_for_vat = found_payload.company.tax_id
+                if tax_id_for_vat and not tax_id_for_vat.startswith("KRS_"):
+                    try:
+                        mf_subject, req_id = await asyncio.to_thread(vat_client.check_single_nip, tax_id_for_vat)
+                        if mf_subject and mf_subject.nip:
+                            vat_enrichment = mf_subject.to_normalized_vat(company_id="", request_id=req_id)
+                    except Exception as e:
+                        print(f"⚠️ [On-Demand VAT enrichment for KRS Error]: {e}")
+        except Exception as e:
+            print(f"⚠️ [On-Demand KRS Direct Error]: {e}")
+
+    # --- ROUTE B: REGON Number (9 or 14 digits) ---
+    elif is_regon:
+        # 1. Check MF White List by REGON (discovers NIP, KRS, VAT status, and official name)
+        try:
+            mf_subject, req_id = await asyncio.to_thread(vat_client.check_single_regon, clean_id)
+            if mf_subject:
+                if mf_subject.nip:
+                    vat_enrichment = mf_subject.to_normalized_vat(company_id="", request_id=req_id)
+                # If entity has a KRS number on White List, fetch full KRS Odpis
+                if mf_subject.krs:
+                    clean_krs = str(mf_subject.krs).strip().zfill(10)
+                    try:
+                        krs_raw = await asyncio.to_thread(krs_client.get_company_by_krs, clean_krs)
+                        if krs_raw:
+                            found_payload = krs_raw.to_normalized_payload(krs_raw.model_dump())
+                    except Exception as e:
+                        print(f"⚠️ [On-Demand KRS from REGON Error]: {e}")
+                # If entity has NIP on White List, probe CEIDG
+                elif mf_subject.nip and ceidg_client:
+                    try:
+                        ceidg_raw = await asyncio.to_thread(ceidg_client.get_company_by_nip, mf_subject.nip)
+                        if ceidg_raw:
+                            found_payload = ceidg_raw.to_normalized_payload(ceidg_raw.model_dump())
+                    except Exception as e:
+                        print(f"⚠️ [On-Demand CEIDG from REGON-NIP Error]: {e}")
+
+                # If found on White List but not in KRS or CEIDG (e.g. Civil Partnership / Spółka Cywilna)
+                if not found_payload and mf_subject.name and mf_subject.nip:
+                    addr = mf_subject.workingAddress or mf_subject.residenceAddress or "Polska"
+                    detected_form = _detect_legal_form_from_name(mf_subject.name)
+                    found_payload = ParsedCompanyPayload(
+                        company=CompanyCreate(
+                            country_code="PL",
+                            source="MF_VAT",
+                            source_id=clean_id,
+                            legal_form=detected_form,
+                            tax_id=mf_subject.nip,
+                            vat_id=f"PL{mf_subject.nip}",
+                            reg_id=mf_subject.regon or clean_id,
+                            court_id=mf_subject.krs,
+                            name=mf_subject.name,
+                            short_name=None,
+                            status="ACTIVE" if mf_subject.statusVat == "Czynny" else "UNKNOWN",
+                            registration_date=vat_enrichment.registration_legal_date if vat_enrichment else None,
+                            start_date=vat_enrichment.registration_legal_date if vat_enrichment else None,
+                            raw_data=mf_subject.model_dump(),
+                        ),
+                        addresses=[
+                            AddressCreate(
+                                address_type="MAIN",
+                                street=None,
+                                building_no=None,
+                                apartment_no=None,
+                                postal_code=None,
+                                city=addr,
+                                county=None,
+                                voivodeship=None,
+                                country_code="PL",
+                            )
+                        ],
+                        industries=[],
+                    )
+        except Exception as e:
+            print(f"⚠️ [On-Demand REGON MF Error]: {e}")
+
+        # 2. Probe CEIDG directly by REGON if not found yet
+        if not found_payload and ceidg_client:
+            try:
+                ceidg_raw = await asyncio.to_thread(ceidg_client.get_company_by_regon, clean_id)
+                if ceidg_raw:
+                    found_payload = ceidg_raw.to_normalized_payload(ceidg_raw.model_dump())
+                    if found_payload.company.tax_id and not vat_enrichment:
+                        try:
+                            mf_subject, req_id = await asyncio.to_thread(
+                                vat_client.check_single_nip, found_payload.company.tax_id
+                            )
+                            if mf_subject and mf_subject.nip:
+                                vat_enrichment = mf_subject.to_normalized_vat(company_id="", request_id=req_id)
+                        except Exception:
+                            pass
+            except Exception as e:
+                print(f"⚠️ [On-Demand CEIDG by REGON Error]: {e}")
+
+        # 3. Fallback for 9-digit: could be a KRS number without leading zero
+        if not found_payload and len(clean_id) == 9:
+            clean_krs = clean_id.zfill(10)
+            try:
+                krs_raw = await asyncio.to_thread(krs_client.get_company_by_krs, clean_krs)
+                if krs_raw:
+                    found_payload = krs_raw.to_normalized_payload(krs_raw.model_dump())
+            except Exception:
+                pass
+
+    # --- ROUTE C: 10-digit Polish NIP ---
+    elif is_nip:
         # 1. Probe CEIDG
         if ceidg_client:
             try:
@@ -288,7 +410,7 @@ async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnect
             except Exception as e:
                 print(f"⚠️ [On-Demand CEIDG Error]: {e}")
 
-        # 2. Probe MF VAT White List (gives KRS & status if company is a legal entity)
+        # 2. Probe MF VAT White List
         mf_subject = None
         req_id = None
         try:
@@ -299,7 +421,7 @@ async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnect
         if mf_subject and mf_subject.nip:
             vat_enrichment = mf_subject.to_normalized_vat(company_id="", request_id=req_id)
 
-        # 3. If not found in CEIDG, check if KRS is present from MF White List or probe KRS
+        # 3. If not found in CEIDG, check if KRS is present from MF White List
         if not found_payload and mf_subject and mf_subject.krs:
             clean_krs = str(mf_subject.krs).strip().zfill(10)
             try:
@@ -346,20 +468,15 @@ async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnect
                 industries=[],
             )
 
-    # Scenario B: KRS Number (starts with 0000 or up to 10 digits without NIP prefix)
-    elif (clean_id.startswith("0000") or len(clean_id) in (9, 10)) and clean_id.isdigit():
-        clean_krs = clean_id.zfill(10)
-        try:
-            krs_raw = await asyncio.to_thread(krs_client.get_company_by_krs, clean_krs)
-            if krs_raw:
-                found_payload = krs_raw.to_normalized_payload(krs_raw.model_dump())
-                tax_id_for_vat = found_payload.company.tax_id
-                if tax_id_for_vat and not tax_id_for_vat.startswith("KRS_"):
-                    mf_subject, req_id = await asyncio.to_thread(vat_client.check_single_nip, tax_id_for_vat)
-                    if mf_subject and mf_subject.nip:
-                        vat_enrichment = mf_subject.to_normalized_vat(company_id="", request_id=req_id)
-        except Exception as e:
-            print(f"⚠️ [On-Demand KRS Direct Error]: {e}")
+        # 5. Last resort for 10-digit number: probe KRS directly
+        if not found_payload:
+            clean_krs = clean_id.zfill(10)
+            try:
+                krs_raw = await asyncio.to_thread(krs_client.get_company_by_krs, clean_krs)
+                if krs_raw:
+                    found_payload = krs_raw.to_normalized_payload(krs_raw.model_dump())
+            except Exception:
+                pass
 
     # If an entity was discovered in public registers, persist it in the database
     if found_payload:

@@ -96,3 +96,27 @@ class VatWhitelistClient:
             if subject_data:
                 return MfVatSubjectRaw(**subject_data), request_id
             return None, request_id
+
+    def check_single_regon(
+        self, regon: str, check_date: date | None = None
+    ) -> tuple[MfVatSubjectRaw | None, str | None]:
+        """Queries single entity by 9-digit or 14-digit REGON."""
+        clean_regon = regon.replace("-", "").strip()
+        d_str = (check_date or date.today()).strftime("%Y-%m-%d")
+        url = f"{MF_API_URL}/regon/{clean_regon}"
+        params = {"date": d_str}
+
+        with httpx.Client(timeout=self.timeout) as client:
+            response = client.get(url, headers=self.headers, params=params)
+            if response.status_code == 429:
+                raise MfRateLimitException("MF White List Rate Limit exceeded.")
+            if response.status_code != 200:
+                return None, None
+
+            data = response.json()
+            result = data.get("result", {})
+            request_id = result.get("requestId")
+            subject_data = result.get("subject")
+            if subject_data:
+                return MfVatSubjectRaw(**subject_data), request_id
+            return None, request_id

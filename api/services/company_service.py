@@ -460,6 +460,8 @@ async def get_company_by_tax_id(
     """Retrieves full company profile including all addresses, industries, contacts, socials, and VAT history."""
     raw_id = tax_id.strip()
     clean_id = raw_id.replace("-", "")
+    krs_padded = clean_id.zfill(10) if clean_id.isdigit() else clean_id
+    krs_unpadded = clean_id.lstrip("0") if clean_id.isdigit() else clean_id
 
     async with db.cursor() as cur:
         # 1. Base company details
@@ -478,10 +480,17 @@ async def get_company_by_tax_id(
                OR reg_id = %(clean_id)s
                OR court_id = %(raw_id)s
                OR court_id = %(clean_id)s
+               OR court_id = %(krs_padded)s
+               OR court_id = %(krs_unpadded)s
                OR id::text = %(raw_id)s
             LIMIT 1;
             """,
-            {"raw_id": raw_id, "clean_id": clean_id},
+            {
+                "raw_id": raw_id,
+                "clean_id": clean_id,
+                "krs_padded": krs_padded,
+                "krs_unpadded": krs_unpadded,
+            },
         )
         comp_row = await cur.fetchone()
 

@@ -137,53 +137,65 @@ async def verify_api_key(
     if credentials and credentials.credentials:
         token = credentials.credentials
         payload = decode_access_token(token)
-        if payload and payload.get("sub"):
-            user_id = payload["sub"]
-            async with get_db_context() as db, db.cursor() as cur:
-                await cur.execute(
-                    """
-                    SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active
-                    FROM users
-                    WHERE id = %(id)s;
-                    """,
-                    {"id": user_id},
-                )
-                row = await cur.fetchone()
+        if not payload or not payload.get("sub"):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid or expired session token. Please log in again.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
-            if row and row[8]:  # is_active
-                tier = PlanTier(row[4])
-                tier_info = TIER_CONFIG.get(tier, {})
-                rate_limit = tier_info.get("rate_limit_per_minute", 60)
-                monthly_quota = tier_info.get("monthly_quota", 1000)
+        user_id = payload["sub"]
+        async with get_db_context() as db, db.cursor() as cur:
+            await cur.execute(
+                """
+                SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active
+                FROM users
+                WHERE id = %(id)s;
+                """,
+                {"id": user_id},
+            )
+            row = await cur.fetchone()
 
-                is_allowed, limit, remaining, reset_epoch, retry_after = await rate_limiter.check_rate_limit(
-                    key_id=f"user_{user_id}",
-                    limit_per_minute=rate_limit,
-                )
-                response.headers["X-RateLimit-Limit"] = str(limit)
-                response.headers["X-RateLimit-Remaining"] = str(remaining)
-                response.headers["X-RateLimit-Reset"] = str(reset_epoch)
+        if not row or not row[8]:  # is_active
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User account associated with this session token was not found or has been deactivated.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
 
-                if not is_allowed:
-                    raise HTTPException(
-                        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                        detail=f"Rate limit exceeded. Your {tier.value} plan allows {limit} requests per minute.",
-                        headers={"Retry-After": str(retry_after)},
-                    )
+        tier = PlanTier(row[4])
+        tier_info = TIER_CONFIG.get(tier, {})
+        rate_limit = tier_info.get("rate_limit_per_minute", 60)
+        monthly_quota = tier_info.get("monthly_quota", 1000)
 
-                return ApiKeyRecord(
-                    id=row[0],
-                    name=f"Web Session ({row[1]})",
-                    prefix="dam_jwt_session",
-                    key_hash="",
-                    tier=tier,
-                    rate_limit_per_minute=rate_limit,
-                    monthly_quota=monthly_quota,
-                    is_active=True,
-                    expires_at=None,
-                    last_used_at=datetime.now(UTC),
-                    created_at=row[7],
-                )
+        is_allowed, limit, remaining, reset_epoch, retry_after = await rate_limiter.check_rate_limit(
+            key_id=f"user_{user_id}",
+            limit_per_minute=rate_limit,
+        )
+        response.headers["X-RateLimit-Limit"] = str(limit)
+        response.headers["X-RateLimit-Remaining"] = str(remaining)
+        response.headers["X-RateLimit-Reset"] = str(reset_epoch)
+
+        if not is_allowed:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail=f"Rate limit exceeded. Your {tier.value} plan allows {limit} requests per minute.",
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        return ApiKeyRecord(
+            id=row[0],
+            name=f"Web Session ({row[1]})",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=tier,
+            rate_limit_per_minute=rate_limit,
+            monthly_quota=monthly_quota,
+            is_active=True,
+            expires_at=None,
+            last_used_at=datetime.now(UTC),
+            created_at=row[7],
+        )
 
     # 3. Neither header provided
     raise HTTPException(
@@ -207,7 +219,11 @@ async def get_optional_auth_or_guest(
     so visitors and trial users can explore all 49,500+ live companies in PostgreSQL.
     """
     if raw_key or (credentials and credentials.credentials):
-        return await verify_api_key(request, response, raw_key, credentials)
+        try:
+            return await verify_api_key(request, response, raw_key, credentials)
+        except HTTPException:
+            # Fall back to guest preview if provided token or API key is invalid/expired
+            pass
 
     # Guest access with client IP rate limiting
     client_ip = request.client.host if request.client else "anonymous_guest"

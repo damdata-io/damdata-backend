@@ -561,6 +561,118 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.headers["content-type"], "text/csv; charset=utf-8")
 
+    def test_07_get_company_by_krs_and_regon(self):
+        """Verifies GET /api/v1/companies/{tax_id} resolves company by KRS (padded & unpadded) and REGON."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "7740001454",
+            "012345678",
+            "0000028860",
+            "ORLEN SPÓŁKA AKCYJNA",
+            "JOINT_STOCK",
+            "ACTIVE",
+            date(2001, 6, 29),
+            date(2001, 6, 29),
+            "kontakt@orlen.pl",
+            "+48242560000",
+            "https://orlen.pl",
+            now,
+            now,
+            {},
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [
+            comp_row,
+            None,
+            None,  # For query 1 (padded KRS)
+            comp_row,
+            None,
+            None,  # For query 2 (unpadded KRS)
+            comp_row,
+            None,
+            None,  # For query 3 (REGON)
+        ]
+        mock_cursor.fetchall.return_value = []
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        # 1. Query by 10-digit padded KRS
+        res_padded = self.client.get(
+            "/api/v1/companies/0000028860",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+        self.assertEqual(res_padded.status_code, status.HTTP_200_OK)
+        self.assertEqual(res_padded.json()["krs_number"], "0000028860")
+
+        # 2. Query by unpadded KRS (28860)
+        res_unpadded = self.client.get(
+            "/api/v1/companies/28860",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+        self.assertEqual(res_unpadded.status_code, status.HTTP_200_OK)
+
+        # 3. Query by 9-digit REGON
+        res_regon = self.client.get(
+            "/api/v1/companies/012345678",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+        self.assertEqual(res_regon.status_code, status.HTTP_200_OK)
+
+    def test_08_get_company_optional_auth_invalid_token_falls_back_to_guest(self):
+        """Verifies that an expired or invalid Bearer token gracefully falls back to Guest preview."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT CONSULTING",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            now,
+            now,
+            {},
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, None, None]
+        mock_cursor.fetchall.return_value = []
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        # Send invalid Bearer token (should NOT crash with 401, but return company profile as guest)
+        response = self.client.get(
+            "/api/v1/companies/5260250995",
+            headers={"Authorization": "Bearer invalid_expired_garbage_token"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["tax_id"], "5260250995")
+
 
 if __name__ == "__main__":
     unittest.main()

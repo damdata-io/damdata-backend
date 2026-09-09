@@ -108,6 +108,30 @@ class CeidgClient:
                 print(f"⚠️ [CEIDG Live Lookup Error] for NIP {clean_nip}: {e}")
                 return None
 
+    def get_company_by_regon(self, regon: str) -> CeidgRawCompany | None:
+        """
+        Fetches a single company directly by REGON (9 or 14 digits) from CEIDG API v3.
+        Returns validated CeidgRawCompany with full details or None.
+        """
+        clean_regon = regon.replace("-", "").strip()
+        if not clean_regon:
+            return None
+        with httpx.Client(timeout=self.timeout) as client:
+            try:
+                data = self._fetch_page(client, {"regon": clean_regon})
+                raw_items = data.get("firmy", [])
+                if not raw_items:
+                    return None
+                item = raw_items[0]
+                if item.get("id"):
+                    detail = self.get_company_detail(client, item.get("id"))
+                    if detail:
+                        item = detail
+                return CeidgRawCompany(**item)
+            except Exception as e:
+                print(f"⚠️ [CEIDG Live Lookup Error] for REGON {clean_regon}: {e}")
+                return None
+
     def get_new_companies(
         self,
         date_from: date | None = None,
