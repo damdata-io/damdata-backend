@@ -460,8 +460,10 @@ class EnrichmentPipeline:
                     """
                     DELETE FROM company_contacts
                     WHERE company_id = %(company_id)s
-                      AND source = 'WEBSITE_CRAWLER'
-                      AND (contact_type != 'WEBSITE' OR value != %(target_website)s);
+                      AND (
+                          (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
+                          OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
+                      );
                     """,
                     {"company_id": company_id, "target_website": target_website},
                 )
@@ -540,8 +542,10 @@ class EnrichmentPipeline:
                     """
                     DELETE FROM company_contacts
                     WHERE company_id = %(company_id)s
-                      AND source = 'WEBSITE_CRAWLER'
-                      AND (contact_type != 'WEBSITE' OR value != %(target_website)s);
+                      AND (
+                          (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
+                          OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
+                      );
                     """,
                     {"company_id": company_id, "target_website": target_website},
                 )

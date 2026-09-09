@@ -255,6 +255,97 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(website, "https://pretius.com")
 
+    def test_12_is_phone_in_identifier_context(self):
+        """Verifies that DUNS, VATIN, REGON, KRS, and corporate numbers are recognized as non-phone identifiers."""
+        test_cases = [
+            ("DUNS: 230483254", True),
+            ("DUNS 230483254", True),
+            ("DUNS: 230 483 254", True),
+            ("D-U-N-S: 230-483-254", True),
+            ("D.U.N.S. No. 230483254", True),
+            ("VAT ID: 464360883", True),
+            ("VATIN: 464360883", True),
+            ("VAT NO. 464360883", True),
+            ("VAT: 464360883", True),
+            ("REGON: 142980511", True),
+            ("BDO: 000123456", True),
+            ("230483254 (DUNS)", True),
+            ("464360883 (VAT ID)", True),
+            ("Fax: +48 22 123 45 67", True),
+            # Genuine phone numbers must NOT be identified as corporate/tax identifiers
+            ("Telefon: +48 22 500 12 34", False),
+            ("Zadzwoń: +48 666 038 971", False),
+            ("Komórka: 501 234 567", False),
+            ("Kontakt: +48 601 234 567", False),
+        ]
+        import re
+
+        cand_pattern = r"(?:\+48\s*|\(48\)\s*)?(?:\b\d{3}[\s.-]\d{3}[\s.-]\d{3}\b|\b\d{2}[\s.-]\d{3}[\s.-]\d{2}[\s.-]\d{2}\b|\b\d{9}\b)"
+        for text, expected in test_cases:
+            m = re.search(cand_pattern, text)
+            self.assertIsNotNone(m, f"Failed to match candidate in {text}")
+            actual = EnrichmentExtractor.is_phone_in_identifier_context(m.start(), m.end(), text)
+            self.assertEqual(actual, expected, f"Failed for {text}: expected {expected}, got {actual}")
+
+    async def test_13_crawl_website_filters_duns_and_vatin(self):
+        """Verifies that crawler ignores DUNS and UK VAT numbers in footer and extracts only real phones."""
+        mock_html = """
+        <html>
+            <body>
+                <div class="bde-text">
+                    Pretius Ltd.<br>
+                    Ealing Cross, 1st Floor<br>
+                    85 Uxbridge Road<br>
+                    London W5 5TH<br>
+                    United Kingdom
+                </div>
+                <div class="bde-text">
+                    VAT ID: 464360883<br>
+                    COMPANY NO.: 14755766<br>
+                    DUNS: 230483254
+                </div>
+                <div class="contact-section">
+                    <h2>Skontaktuj się z nami</h2>
+                    <p>Zadzwoń do działu sprzedaży: +48 666 038 971</p>
+                    <a href="mailto:hello@pretius.com">hello@pretius.com</a>
+                </div>
+            </body>
+        </html>
+        """
+        mock_client = AsyncMock()
+        mock_resp = AsyncMock()
+        mock_resp.status_code = 200
+        mock_resp.text = mock_html
+        mock_client.get.return_value = mock_resp
+
+        result = await EnrichmentExtractor.crawl_website_for_contacts(
+            "https://pretius.com",
+            country_code="PL",
+            client=mock_client,
+        )
+
+        phone_values = [p["value"] for p in result["phones"]]
+        self.assertIn("+48666038971", phone_values)
+        self.assertNotIn("+48230483254", phone_values)
+        self.assertNotIn("+48464360883", phone_values)
+        self.assertNotIn("+4814755766", phone_values)
+
+    def test_14_is_valid_phone_contact(self):
+        """Verifies that is_valid_phone_contact rejects known identifiers and accepts genuine phone numbers."""
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("+48230483254"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("230483254"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("+48464360883"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("464360883"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("DUNS: 230483254"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("111111111"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("202501010"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact(None))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact(""))
+
+        self.assertTrue(EnrichmentExtractor.is_valid_phone_contact("+48666038971"))
+        self.assertTrue(EnrichmentExtractor.is_valid_phone_contact("+48225001234"))
+        self.assertTrue(EnrichmentExtractor.is_valid_phone_contact("601234567"))
+
 
 if __name__ == "__main__":
     unittest.main()

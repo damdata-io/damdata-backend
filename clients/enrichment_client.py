@@ -360,9 +360,16 @@ class EnrichmentExtractor:
         if not raw_phone:
             return None
 
+        clean_raw = str(raw_phone).strip()
+        # Immediately reject if labeled as tax, registry, or corporate identifier
+        if re.search(
+            r"(?i)\b(?:d[.\s-]*u[.\s-]*n[.\s-]*s|vatin|vat\s*id|vat\s*no|vat\s*number|nip|regon|krs|bdo|eori|company\s*no|registration\s*no|crn|iban|konto|rachun(?:ek|ku))\b",
+            clean_raw,
+        ):
+            return None
+
         # Clean non-digit characters except leading plus
-        clean = str(raw_phone).strip()
-        clean = re.sub(r"[^\d+]", "", clean)
+        clean = re.sub(r"[^\d+]", "", clean_raw)
         if not clean:
             return None
 
@@ -381,12 +388,20 @@ class EnrichmentExtractor:
             # Standard Polish number has 9 digits
             if len(digits) == 9:
                 prefix = digits[:2]
+                if prefix not in PL_MOBILE_PREFIXES and prefix not in PL_LANDLINE_AREA_CODES:
+                    return None
+                if len(set(digits)) <= 3 or digits.startswith(("2024", "2025", "2026")):
+                    return None
                 phone_type = "MOBILE" if prefix in PL_MOBILE_PREFIXES else "PHONE"
                 return f"+48{digits}", phone_type
 
             # If 11 digits starting with 48
             if len(digits) == 11 and digits.startswith("48"):
                 prefix = digits[2:4]
+                if prefix not in PL_MOBILE_PREFIXES and prefix not in PL_LANDLINE_AREA_CODES:
+                    return None
+                if len(set(digits[2:])) <= 3 or digits[2:].startswith(("2024", "2025", "2026")):
+                    return None
                 phone_type = "MOBILE" if prefix in PL_MOBILE_PREFIXES else "PHONE"
                 return f"+{digits}", phone_type
 
@@ -427,6 +442,91 @@ class EnrichmentExtractor:
             return f"+48{digits}" if len(digits) == 9 else f"+{digits}", "PHONE"
 
         return None
+
+    @staticmethod
+    def is_valid_phone_contact(phone_value: str | None) -> bool:
+        """
+        Validates whether a phone contact value is a genuine telephone number and not
+        a corporate registration, tax ID, bank account, or other business identifier.
+        """
+        if not phone_value:
+            return False
+
+        val_str = str(phone_value).strip()
+        if re.search(
+            r"(?i)\b(?:d[.\s-]*u[.\s-]*n[.\s-]*s|vatin|vat\s*id|vat\s*no|vat\s*number|nip|regon|krs|bdo|eori|company\s*no|iban|konto)\b",
+            val_str,
+        ):
+            return False
+
+        digits = re.sub(r"\D", "", val_str)
+        if digits.startswith("48") and len(digits) == 11:
+            digits = digits[2:]
+
+        # Check against known 9-digit corporate/tax identifiers
+        if digits in ("230483254", "464360883"):
+            return False
+
+        if len(digits) == 9:
+            prefix2 = digits[:2]
+            if prefix2 not in PL_MOBILE_PREFIXES and prefix2 not in PL_LANDLINE_AREA_CODES:
+                return False
+            if len(set(digits)) <= 3:
+                return False
+            if digits.startswith(("2024", "2025", "2026")):
+                return False
+
+        return True
+
+    @staticmethod
+    def is_phone_in_identifier_context(match_start: int, match_end: int, text: str) -> bool:
+        """
+        Detects whether a candidate phone number appears in the context of
+        a tax ID, registry number, corporate code, bank account, postal code, capital amount, or invoice.
+        """
+        preceding = text[max(0, match_start - 80) : match_start]
+        following = text[match_end : min(len(text), match_end + 50)]
+
+        # Check preceding text for identifier or non-phone labels
+        prec_pattern = (
+            r"(?i)(?:"
+            r"\bd[.\s-]*u[.\s-]*n[.\s-]*s(?:\s*(?:no|number|nr|code))?"
+            r"|\bvat(?:in|\s*(?:id|in|no|number|code|ue|pl|nr))?"
+            r"|\bnip(?:\s*(?:ue|pl))?"
+            r"|\btax(?:\s*(?:id|no|number|code))?"
+            r"|\bregon\b"
+            r"|\bkrs\b"
+            r"|\bbdo\b"
+            r"|\beori\b"
+            r"|\b(?:company|reg(?:istration)?)\s*(?:no|number|nr|code)?"
+            r"|\b(?:crn|ico|dic|cui|cif|siren|siret|ncage)\b"
+            r"|\b(?:iban|nrb|konto|rachun(?:ek|ku)|account)\b"
+            r"|\b(?:kapita[łl](?:\s*zak[łl]adowy)?|share\s*capital)\b"
+            r"|\b(?:kod\s*pocztowy|postal\s*code|zip(?:\s*code)?)\b"
+            r"|\b(?:faktur[ay]|invoice|order|zam[óo]wieni[ae])\b"
+            r"|\b(?:fax|faks|telefax)\b"
+            r")[\s:.-]*(?:PL|GB|DE|CZ|SK|EU)?\s*[:.-]?\s*$"
+        )
+        if re.search(prec_pattern, preceding):
+            return True
+
+        # Check the line containing the match
+        line_start = text.rfind("\n", 0, match_start)
+        line_start = 0 if line_start == -1 else line_start + 1
+        line_before_match = text[line_start:match_start]
+        if re.search(
+            r"(?i)\b(?:d[.\s-]*u[.\s-]*n[.\s-]*s|vatin|vat\s*id|vat\s*no|vat\s*number|nip|regon|krs|bdo|company\s*no|eori|iban|konto)\b",
+            line_before_match,
+        ):
+            return True
+
+        # Check trailing keywords (e.g. "230483254 (DUNS)" or "50000 PLN") on the same line
+        foll_pattern = (
+            r"(?i)^[ \t]*[:.-]?[ \t]*(?:\([ \t]*)?(?:"
+            r"duns|vatin|vat|nip|tax|regon|krs|bdo|pln|eur|usd|gbp|zł|zl"
+            r")\b"
+        )
+        return bool(re.search(foll_pattern, following))
 
     @staticmethod
     def clean_and_classify_email(raw_email: str | None) -> tuple[str, bool] | None:
@@ -861,13 +961,21 @@ class EnrichmentExtractor:
                     )
                     clean_text_html = re.sub(r"<!--.*?-->", " ", clean_text_html, flags=re.DOTALL)
 
-                    # Text-only representation for clean email extraction (strips all tags to avoid reading href/src attributes as emails)
-                    text_for_emails = re.sub(r"<[^>]+>", " ", clean_text_html)
+                    # Convert HTML block boundaries into line breaks and strip tags for clean text analysis
+                    plain_text = re.sub(
+                        r"<(?:br\s*/?|/p|/div|/tr|/li|/h\d|/section|/article)>",
+                        "\n",
+                        clean_text_html,
+                        flags=re.IGNORECASE,
+                    )
+                    plain_text = re.sub(r"<[^>]+>", " ", plain_text)
+                    plain_text = html.unescape(plain_text)
+                    plain_text = re.sub(r"[ \t]+", " ", plain_text)
 
                     # 1. Extract Emails from readable text & data attributes
                     email_matches = re.findall(
                         r"[a-zA-Z0-9_.+-]+@(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,24}",
-                        text_for_emails,
+                        plain_text,
                     )
                     attr_emails = re.findall(r'data-(?:email|contact)=["\']([^"\'\s>]+)', html_text, re.IGNORECASE)
                     for raw_em in email_matches + attr_emails:
@@ -916,12 +1024,16 @@ class EnrichmentExtractor:
                                     "confidence_score": 0.95,
                                 }
 
-                    # 3. Extract Phone Numbers from text
-                    phone_candidates = re.findall(
+                    # 3. Extract Phone Numbers from readable text
+                    phone_matches = re.finditer(
                         r"(?:\+48\s*|\(48\)\s*)?(?:\b\d{3}[\s.-]\d{3}[\s.-]\d{3}\b|\b\d{2}[\s.-]\d{3}[\s.-]\d{2}[\s.-]\d{2}\b|\b\d{9}\b)",
-                        clean_text_html,
+                        plain_text,
                     )
-                    for raw_ph in phone_candidates:
+                    for m in phone_matches:
+                        if cls.is_phone_in_identifier_context(m.start(), m.end(), plain_text):
+                            continue
+
+                        raw_ph = m.group()
                         digits = re.sub(r"\D", "", raw_ph)
                         if digits.startswith("48") and len(digits) == 11:
                             digits = digits[2:]
@@ -931,12 +1043,6 @@ class EnrichmentExtractor:
                                 (prefix2 in PL_MOBILE_PREFIXES or prefix2 in PL_LANDLINE_AREA_CODES)
                                 and len(set(digits)) > 3
                                 and not digits.startswith(("2024", "2025", "2026"))
-                                and not re.search(
-                                    r"(?:regon|nip|krs|bdo|tax\s*id|vat\s*id)\s*[:.-]?\s*(?:PL)?\s*"
-                                    + re.escape(digits),
-                                    clean_text_html,
-                                    re.IGNORECASE,
-                                )
                             ):
                                 res = cls.normalize_phone(digits, country_code=country_code)
                                 if res:

@@ -595,6 +595,7 @@ async def get_company_by_tax_id(
             for cr in contact_rows
             if not (cr[0] == "EMAIL" and not EnrichmentExtractor.clean_and_classify_email(cr[1]))
             and not (cr[0] == "WEBSITE" and is_aggregator_or_directory_domain(cr[1]))
+            and not (cr[0] in ("PHONE", "MOBILE") and not EnrichmentExtractor.is_valid_phone_contact(cr[1]))
         ]
 
         # 6. Socials
@@ -679,7 +680,8 @@ async def get_company_by_tax_id(
     )
 
     email = mask_contact_info(comp_row[10], is_email=True) if is_guest else comp_row[10]
-    phone = mask_contact_info(comp_row[11], is_email=False) if is_guest else comp_row[11]
+    raw_phone = comp_row[11] if (comp_row[11] and EnrichmentExtractor.is_valid_phone_contact(comp_row[11])) else None
+    phone = mask_contact_info(raw_phone, is_email=False) if is_guest else raw_phone
     primary_email = next((c.value for c in contacts if c.type == "EMAIL" and c.is_primary), None) or email
     primary_phone = next((c.value for c in contacts if c.type in ("PHONE", "MOBILE") and c.is_primary), None) or phone
     raw_website = comp_row[12] if (comp_row[12] and not is_aggregator_or_directory_domain(comp_row[12])) else None
