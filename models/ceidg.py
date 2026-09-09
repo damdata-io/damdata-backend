@@ -58,8 +58,9 @@ class CeidgRawCompany(BaseModel):
     class Config:
         extra = "allow"
 
-    def to_normalized_payload(self, raw_dict: dict) -> ParsedCompanyPayload:
+    def to_normalized_payload(self, raw_dict: dict | None = None) -> ParsedCompanyPayload:
         """Transforms validated CEIDG payload into normalized database models."""
+        raw_dict = raw_dict or self.model_dump()
 
         # Helper to extract dict from object or dict
         def to_dict(val: Any) -> dict:

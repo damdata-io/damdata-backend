@@ -115,6 +115,15 @@ class TestKrsModelNormalization(unittest.TestCase):
         self.assertEqual(payload.industries[2].code, "70.22")
         self.assertFalse(payload.industries[2].is_main)
 
+    def test_parse_sample_sp_z_oo_without_raw_dict(self):
+        """Verifies to_normalized_payload defaults raw_dict to model_dump() when omitted."""
+        odpis = KrsRawOdpis(**SAMPLE_SP_Z_OO_JSON)
+        payload = odpis.to_normalized_payload()
+        self.assertEqual(payload.company.legal_form, "LLC")
+        self.assertEqual(payload.company.tax_id, "7393215125")
+        self.assertEqual(payload.company.court_id, "0000001721")
+        self.assertEqual(len(payload.industries), 3)
+
     def test_pkd_code_formatting(self):
         item1 = KrsRawPrzedmiotDzialalnosciItem(kodDzial="62", kodKlasa="01", kodPodklasa="Z")
         self.assertEqual(item1.to_pkd_code(), "62.01.Z")

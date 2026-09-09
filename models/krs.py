@@ -173,8 +173,9 @@ class KrsRawOdpis(BaseModel):
     class Config:
         extra = "allow"
 
-    def to_normalized_payload(self, raw_dict: dict) -> ParsedCompanyPayload:
+    def to_normalized_payload(self, raw_dict: dict | None = None) -> ParsedCompanyPayload:
         """Transforms validated KRS payload into normalized database models."""
+        raw_dict = raw_dict or self.model_dump()
         naglowek = self.naglowekA or KrsRawNaglowekA()
         dane = self.dane or KrsRawDane()
         dzial1 = dane.dzial1 or KrsRawDzial1()

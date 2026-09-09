@@ -39,9 +39,18 @@ async def _upsert_company_payload_async(
             %(name)s, %(short_name)s, %(status)s, %(registration_date)s, %(start_date)s, %(raw_data)s, CURRENT_TIMESTAMP
         )
         ON CONFLICT (country_code, tax_id) DO UPDATE SET
+            legal_form = CASE
+                WHEN EXCLUDED.legal_form IS NOT NULL AND EXCLUDED.legal_form != 'OTHER' THEN EXCLUDED.legal_form
+                WHEN companies.legal_form = 'OTHER' AND EXCLUDED.legal_form != 'OTHER' THEN EXCLUDED.legal_form
+                ELSE companies.legal_form
+            END,
             name = EXCLUDED.name,
             short_name = COALESCE(EXCLUDED.short_name, companies.short_name),
             status = EXCLUDED.status,
+            source = CASE
+                WHEN companies.source = 'MF_VAT' AND EXCLUDED.source IN ('CEIDG', 'KRS') THEN EXCLUDED.source
+                ELSE companies.source
+            END,
             reg_id = COALESCE(EXCLUDED.reg_id, companies.reg_id),
             court_id = COALESCE(EXCLUDED.court_id, companies.court_id),
             vat_id = COALESCE(EXCLUDED.vat_id, companies.vat_id),
@@ -218,6 +227,31 @@ async def _upsert_company_payload_async(
     return company_id
 
 
+def _detect_legal_form_from_name(name: str | None) -> str:
+    if not name:
+        return "OTHER"
+    upper = name.upper()
+    if any(x in upper for x in ["SPÓŁKA Z O.O.", "SP. Z O.O.", "SP Z O.O", "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ"]):
+        return "LLC"
+    if (
+        any(x in upper for x in ["SPÓŁKA AKCYJNA", " S.A.", " S.A "])
+        or upper.endswith(" S.A.")
+        or upper.endswith(" SA")
+    ):
+        return "JOINT_STOCK"
+    if any(
+        x in upper for x in ["SPÓŁKA KOMANDYTOWA", "SP. K.", "SPÓŁKA JAWNA", "SP. J.", "SPÓŁKA PARTNERSKA", "SP. P."]
+    ):
+        return "PARTNERSHIP"
+    if (
+        any(x in upper for x in ["SPÓŁKA CYWILNA", " S.C.", " S.C "])
+        or upper.endswith(" S.C.")
+        or upper.endswith(" SC")
+    ):
+        return "CIVIL_PARTNERSHIP"
+    return "OTHER"
+
+
 async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnection) -> bool:
     """
     Coordinates live query against CEIDG, KRS, and MF White List for an unrecognized entity.
@@ -248,7 +282,7 @@ async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnect
             try:
                 ceidg_raw = await asyncio.to_thread(ceidg_client.get_company_by_nip, clean_id)
                 if ceidg_raw:
-                    found_payload = ceidg_raw.to_normalized_payload()
+                    found_payload = ceidg_raw.to_normalized_payload(ceidg_raw.model_dump())
             except Exception as e:
                 print(f"⚠️ [On-Demand CEIDG Error]: {e}")
 
@@ -269,19 +303,20 @@ async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnect
             try:
                 krs_raw = await asyncio.to_thread(krs_client.get_company_by_krs, clean_krs)
                 if krs_raw:
-                    found_payload = krs_raw.to_normalized_payload()
+                    found_payload = krs_raw.to_normalized_payload(krs_raw.model_dump())
             except Exception as e:
                 print(f"⚠️ [On-Demand KRS Error]: {e}")
 
         # 4. Fallback: If found on White List but not in CEIDG or KRS (e.g. civil partnership)
         if not found_payload and mf_subject and mf_subject.name:
             addr = mf_subject.workingAddress or mf_subject.residenceAddress or "Polska"
+            detected_form = _detect_legal_form_from_name(mf_subject.name)
             found_payload = ParsedCompanyPayload(
                 company=CompanyCreate(
                     country_code="PL",
                     source="MF_VAT",
                     source_id=clean_id,
-                    legal_form="OTHER",
+                    legal_form=detected_form,
                     tax_id=clean_id,
                     vat_id=f"PL{clean_id}",
                     reg_id=mf_subject.regon,
@@ -315,7 +350,7 @@ async def lookup_and_persist_company_on_demand(identifier: str, db: AsyncConnect
         try:
             krs_raw = await asyncio.to_thread(krs_client.get_company_by_krs, clean_krs)
             if krs_raw:
-                found_payload = krs_raw.to_normalized_payload()
+                found_payload = krs_raw.to_normalized_payload(krs_raw.model_dump())
                 tax_id_for_vat = found_payload.company.tax_id
                 if tax_id_for_vat and not tax_id_for_vat.startswith("KRS_"):
                     mf_subject, req_id = await asyncio.to_thread(vat_client.check_single_nip, tax_id_for_vat)

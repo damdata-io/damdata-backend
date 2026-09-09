@@ -359,6 +359,83 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertEqual(data["name"], "ORLEN SPÓŁKA AKCYJNA")
         mock_lookup.assert_awaited_once()
 
+    @patch("api.services.on_demand_service.lookup_and_persist_company_on_demand", new_callable=AsyncMock)
+    def test_04c_get_company_upgrades_other_legal_form(self, mock_lookup):
+        """Verifies GET /api/v1/companies/{tax_id} triggers live on-demand upgrade if entity is recorded as OTHER."""
+        mock_lookup.return_value = True
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        # First row has legal_form OTHER
+        comp_row_other = (
+            comp_id,
+            "PL",
+            "7010174828",
+            "141733294",
+            "0000323228",
+            "9 BITS SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+            "OTHER",
+            "ACTIVE",
+            date(2009, 2, 9),
+            date(2009, 2, 9),
+            None,
+            None,
+            None,
+            now,
+            now,
+            {},
+        )
+
+        # Second row after discovery has legal_form LLC
+        comp_row_llc = (
+            comp_id,
+            "PL",
+            "7010174828",
+            "141733294",
+            "0000323228",
+            "9 BITS SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+            "LLC",
+            "ACTIVE",
+            date(2009, 2, 9),
+            date(2009, 2, 9),
+            None,
+            None,
+            None,
+            now,
+            now,
+            {},
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [
+            comp_row_other,
+            None,
+            None,
+            comp_row_llc,
+            None,
+            None,
+        ]
+        mock_cursor.fetchall.return_value = []
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies/7010174828",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["tax_id"], "7010174828")
+        self.assertEqual(data["legal_form"], "LLC")
+        mock_lookup.assert_awaited_once()
+
     def test_05_export_companies_csv_stream(self):
         """Verifies GET /api/v1/companies/export streams UTF-8 BOM CSV with correct headers."""
         mock_row = (
