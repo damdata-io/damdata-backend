@@ -571,7 +571,16 @@ async def get_company_by_tax_id(
             SELECT contact_type, value, label, source, is_verified, is_primary, is_custom_domain, confidence_score
             FROM company_contacts
             WHERE company_id = %(company_id)s
-            ORDER BY is_primary DESC, confidence_score DESC;
+            ORDER BY
+                CASE contact_type
+                    WHEN 'WEBSITE' THEN 1
+                    WHEN 'MOBILE' THEN 2
+                    WHEN 'PHONE' THEN 3
+                    WHEN 'EMAIL' THEN 4
+                    ELSE 5
+                END ASC,
+                is_primary DESC,
+                confidence_score DESC;
             """,
             {"company_id": company_id},
         )

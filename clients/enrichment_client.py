@@ -1094,10 +1094,31 @@ class EnrichmentExtractor:
             if close_client:
                 await client.aclose()
 
+        # Sort and cap emails: primary first, custom domain first, max 6 top emails
+        sorted_emails = sorted(
+            emails.values(),
+            key=lambda e: (
+                0 if e.get("is_primary") else 1,
+                0 if e.get("label") in ("Główny / Biuro", "Zarząd / Właściciel", "Sprzedaż") else 1,
+                0 if e.get("is_custom_domain") else 1,
+                -float(e.get("confidence_score", 0.0)),
+            ),
+        )
+
+        # Sort and cap phones: mobile first, primary first, max 4 top phones
+        sorted_phones = sorted(
+            phones.values(),
+            key=lambda p: (
+                0 if p.get("is_primary") else 1,
+                0 if p.get("type") == "MOBILE" else 1,
+                -float(p.get("confidence_score", 0.0)),
+            ),
+        )
+
         return {
             "domain": domain,
             "website": base_url,
-            "emails": list(emails.values()),
-            "phones": list(phones.values()),
+            "emails": sorted_emails[:6],
+            "phones": sorted_phones[:4],
             "socials": socials,
         }
