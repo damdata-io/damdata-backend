@@ -28,26 +28,58 @@ RUN_ON_STARTUP = os.getenv("RUN_ON_STARTUP", "true").lower() in ("true", "1", "y
 SENTRY_CRON_SLUG = os.getenv("SENTRY_CRON_SLUG", "damdata-scheduler")
 
 
-def capture_cron_checkin(monitor_slug: str, status: str, check_in_id: str | None = None) -> str | None:
+def capture_cron_checkin(
+    monitor_slug: str,
+    status: str,
+    check_in_id: str | None = None,
+    duration: float | None = None,
+) -> str | None:
     """Safely records Sentry Crons heartbeat check-in with auto-provisioning config."""
     try:
+        import sentry_sdk
         from sentry_sdk.crons import capture_checkin
 
+        if 60 % SYNC_INTERVAL_MINUTES == 0:
+            schedule = {"type": "crontab", "value": f"*/{SYNC_INTERVAL_MINUTES} * * * *"}
+        else:
+            schedule = {"type": "interval", "value": SYNC_INTERVAL_MINUTES, "unit": "minute"}
+
         monitor_config = {
-            "schedule": {"type": "interval", "value": SYNC_INTERVAL_MINUTES, "unit": "minute"},
+            "schedule": schedule,
             "checkin_margin": 10,
-            "max_runtime": 10,
+            "max_runtime": 15,
             "failure_issue_threshold": 2,
             "recovery_threshold": 1,
         }
-        return capture_checkin(
+        cid = capture_checkin(
             monitor_slug=monitor_slug,
             status=status,
             check_in_id=check_in_id,
+            duration=duration,
             monitor_config=monitor_config if not check_in_id else None,
         )
-    except Exception:
+        sentry_sdk.flush(timeout=3.0)
+        return cid
+    except Exception as e:
+        print(f"⚠️ [Sentry Crons] Error recording check-in ({status}): {e}")
         return None
+
+
+def calculate_next_run(interval_minutes: int, from_time: datetime | None = None) -> datetime:
+    """
+    Calculates the next scheduled execution time with zero drift:
+    - If interval divides 60 evenly (e.g. 5, 10, 15, 20, 30), aligns to wall-clock minute boundaries (:00, :15, :30, :45).
+    - Otherwise, schedules relative to from_time + interval.
+    """
+    now = from_time or datetime.now()
+
+    if 60 % interval_minutes == 0:
+        minute_delta = interval_minutes - (now.minute % interval_minutes)
+        candidate = (now + timedelta(minutes=minute_delta)).replace(second=0, microsecond=0)
+        if (candidate - now).total_seconds() < 15:
+            candidate += timedelta(minutes=interval_minutes)
+        return candidate
+    return now + timedelta(minutes=interval_minutes)
 
 
 def safe_run(task_name: str, task_fn):
@@ -276,6 +308,7 @@ def run_full_sync_cycle(
 ):
     """Executes a full synchronization cycle and reports a single heartbeat check-in to Sentry Crons."""
     print("\n🔄 [Scheduler] Starting pipeline synchronization cycle...")
+    start_time = time.time()
     check_in_id = capture_cron_checkin(SENTRY_CRON_SLUG, status="in_progress")
 
     cycle_success = True
@@ -309,14 +342,20 @@ def run_full_sync_cycle(
             )
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
             safe_run("Daily Lead Alerts", run_daily_lead_alerts)
-    except Exception:
+    except Exception as exc:
+        print(f"❌ [Scheduler] Unexpected error during sync cycle: {exc}")
         cycle_success = False
-
-    if check_in_id:
-        final_status = "ok" if cycle_success else "error"
-        capture_cron_checkin(SENTRY_CRON_SLUG, status=final_status, check_in_id=check_in_id)
-
-    print("🏁 [Scheduler] Pipeline synchronization cycle finished.")
+    finally:
+        duration_s = round(time.time() - start_time, 2)
+        if check_in_id:
+            final_status = "ok" if cycle_success else "error"
+            capture_cron_checkin(
+                SENTRY_CRON_SLUG,
+                status=final_status,
+                check_in_id=check_in_id,
+                duration=duration_s,
+            )
+        print(f"🏁 [Scheduler] Pipeline synchronization cycle finished in {duration_s}s (success={cycle_success}).")
 
 
 def main():
@@ -333,31 +372,31 @@ def main():
     vat_enricher = VatEnricher()
     integrity_mgr = DataIntegrityManager()
 
-    last_cycle_run = datetime.min
-    last_audit_run = datetime.min
+    last_audit_run = datetime.now()
 
     if RUN_ON_STARTUP:
         run_full_sync_cycle(krs_pipeline, ceidg_pipeline, vat_enricher, integrity_mgr, is_initial=True)
-        now = datetime.now()
-        last_cycle_run = now
-        last_audit_run = now
 
-    print(f"\n⏳ Entering scheduled polling loop (syncing every {SYNC_INTERVAL_MINUTES} minutes)...")
+    next_cycle_run = calculate_next_run(SYNC_INTERVAL_MINUTES)
+    print(f"\n⏳ Entering zero-drift scheduled loop. Next cycle at: {next_cycle_run.strftime('%Y-%m-%d %H:%M:%S')}")
 
     while True:
         now = datetime.now()
 
-        # 1. Main Sync Cycle Check (Every SYNC_INTERVAL_MINUTES)
-        if now - last_cycle_run >= timedelta(minutes=SYNC_INTERVAL_MINUTES):
+        # 1. Main Sync Cycle Check
+        if now >= next_cycle_run:
             run_full_sync_cycle(krs_pipeline, ceidg_pipeline, vat_enricher, integrity_mgr, is_initial=False)
-            last_cycle_run = datetime.now()
+            next_cycle_run = calculate_next_run(SYNC_INTERVAL_MINUTES)
+            print(f"⏳ Next scheduled cycle at: {next_cycle_run.strftime('%Y-%m-%d %H:%M:%S')}")
 
         # 2. Weekly Audit Check
         if now - last_audit_run >= timedelta(days=7):
             safe_run("Weekly Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             last_audit_run = datetime.now()
 
-        time.sleep(60)
+        remaining_seconds = (next_cycle_run - datetime.now()).total_seconds()
+        sleep_duration = max(1.0, min(5.0, remaining_seconds))
+        time.sleep(sleep_duration)
 
 
 if __name__ == "__main__":

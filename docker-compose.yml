@@ -73,6 +73,7 @@ services:
       - DB_NAME=${DB_NAME:-damdata}
       - DB_USER=${DB_USER:-postgres}
       - DB_PASS=${DB_PASS:-postgres}
+      - PYTHONUNBUFFERED=1
     command: ["python", "scheduler.py"]
     networks:
       - damdata_net
