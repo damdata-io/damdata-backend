@@ -576,7 +576,10 @@ async def get_company_by_tax_id(
             {"company_id": company_id},
         )
         contact_rows = await cur.fetchall()
-        from clients.enrichment_client import EnrichmentExtractor
+        from clients.enrichment_client import (
+            EnrichmentExtractor,
+            is_aggregator_or_directory_domain,
+        )
 
         contacts = [
             CompanyContactSummary(
@@ -591,6 +594,7 @@ async def get_company_by_tax_id(
             )
             for cr in contact_rows
             if not (cr[0] == "EMAIL" and not EnrichmentExtractor.clean_and_classify_email(cr[1]))
+            and not (cr[0] == "WEBSITE" and is_aggregator_or_directory_domain(cr[1]))
         ]
 
         # 6. Socials
@@ -623,19 +627,23 @@ async def get_company_by_tax_id(
             {"company_id": company_id},
         )
         enrich_row = await cur.fetchone()
-        enrichment = (
-            CompanyEnrichmentSummary(
+        if enrich_row:
+            enrich_domain = enrich_row[1]
+            enrich_website = enrich_row[2]
+            if enrich_website and is_aggregator_or_directory_domain(enrich_website):
+                enrich_website = None
+                enrich_domain = None
+            enrichment = CompanyEnrichmentSummary(
                 status=enrich_row[0],
-                discovered_domain=enrich_row[1],
-                discovered_website=enrich_row[2],
+                discovered_domain=enrich_domain,
+                discovered_website=enrich_website,
                 emails_count=enrich_row[3],
                 phones_count=enrich_row[4],
                 socials_count=enrich_row[5],
                 last_enriched_at=enrich_row[6],
             )
-            if enrich_row
-            else None
-        )
+        else:
+            enrichment = None
 
     raw_payload = comp_row[15] or {} if len(comp_row) > 15 else {}
     if isinstance(raw_payload, str):
@@ -674,7 +682,8 @@ async def get_company_by_tax_id(
     phone = mask_contact_info(comp_row[11], is_email=False) if is_guest else comp_row[11]
     primary_email = next((c.value for c in contacts if c.type == "EMAIL" and c.is_primary), None) or email
     primary_phone = next((c.value for c in contacts if c.type in ("PHONE", "MOBILE") and c.is_primary), None) or phone
-    website = next((c.value for c in contacts if c.type == "WEBSITE"), None) or comp_row[12]
+    raw_website = comp_row[12] if (comp_row[12] and not is_aggregator_or_directory_domain(comp_row[12])) else None
+    website = next((c.value for c in contacts if c.type == "WEBSITE"), None) or raw_website
 
     return CompanyDetailResponse(
         id=str(comp_row[0]),

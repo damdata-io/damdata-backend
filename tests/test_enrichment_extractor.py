@@ -5,7 +5,10 @@ Unit Tests for EnrichmentExtractor (Phone, Email, Social, and HTML Extraction).
 import unittest
 from unittest.mock import AsyncMock
 
-from clients.enrichment_client import EnrichmentExtractor
+from clients.enrichment_client import (
+    EnrichmentExtractor,
+    is_aggregator_or_directory_domain,
+)
 
 
 class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
@@ -178,13 +181,79 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         mock_client = AsyncMock()
         mock_resp = AsyncMock()
         mock_resp.status_code = 200
+        mock_resp.url = "https://pet.pl"
+        mock_resp.text = "Witamy na oficjalnej stronie firmy"
         mock_client.get.return_value = mock_resp
 
         discovered = await EnrichmentExtractor.discover_website_for_company(
             "PET PROJECT SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
             client=mock_client,
         )
-        self.assertEqual(discovered, "https://petproject.pl")
+        self.assertEqual(discovered, "https://pet.pl")
+
+    def test_09_is_aggregator_or_directory_domain(self):
+        """Verifies that SEO catalogs, registries, and aggregator portals are correctly flagged."""
+        self.assertTrue(is_aggregator_or_directory_domain("https://warsaw.cataloxy.pl/firms/pretius.com.htm"))
+        self.assertTrue(is_aggregator_or_directory_domain("cataloxy.pl"))
+        self.assertTrue(is_aggregator_or_directory_domain("krakow.cataloxy.pl"))
+        self.assertTrue(is_aggregator_or_directory_domain("https://krs-online.com.pl/firma-123"))
+        self.assertTrue(is_aggregator_or_directory_domain("https://panoramafirm.pl/mazowieckie,warszawa"))
+        self.assertTrue(is_aggregator_or_directory_domain("https://pkt.pl/firma/pretius"))
+        self.assertTrue(is_aggregator_or_directory_domain("gowork.pl"))
+        self.assertTrue(is_aggregator_or_directory_domain("rejestr.io"))
+        self.assertTrue(is_aggregator_or_directory_domain("https://aleo.com/pl/firma/novatech"))
+        self.assertTrue(is_aggregator_or_directory_domain("https://ekrs.ms.gov.pl"))
+
+        # Real private company domains must NOT be flagged
+        self.assertFalse(is_aggregator_or_directory_domain("https://pretius.com"))
+        self.assertFalse(is_aggregator_or_directory_domain("pretius.com"))
+        self.assertFalse(is_aggregator_or_directory_domain("https://novatech.pl"))
+        self.assertFalse(is_aggregator_or_directory_domain("https://9bits.com"))
+        self.assertFalse(is_aggregator_or_directory_domain(None))
+        self.assertFalse(is_aggregator_or_directory_domain(""))
+
+    def test_10_generate_domain_candidates_root_brand(self):
+        """Verifies that generic company keywords (SOFTWARE, TECH, GROUP) are stripped to probe distinct root brand."""
+        comp = "PRETIUS SOFTWARE SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ"
+        candidates = EnrichmentExtractor.generate_domain_candidates(comp, country_code="PL")
+
+        # Must include root brand domains pretius.pl and pretius.com
+        self.assertIn("https://pretius.pl", candidates)
+        self.assertIn("https://pretius.com", candidates)
+        # Must also include full brand candidates
+        self.assertIn("https://pretiussoftware.pl", candidates)
+        self.assertIn("https://pretiussoftware.com", candidates)
+        self.assertIn("https://pretius-software.pl", candidates)
+
+        # Priority check: pretius.com must appear before pretiussoftware.com.pl
+        idx_root_com = candidates.index("https://pretius.com")
+        idx_full_compl = candidates.index("https://pretiussoftware.com.pl")
+        self.assertLess(idx_root_com, idx_full_compl)
+
+    async def test_11_search_duckduckgo_skips_aggregators(self):
+        """Verifies that DuckDuckGo search skips aggregator catalogs like cataloxy.pl and picks genuine website."""
+        mock_html = """
+        <html>
+            <body>
+                <a class="result__url" href="https://warsaw.cataloxy.pl/firms/pretius.com.htm">warsaw.cataloxy.pl</a>
+                <a class="result__url" href="https://pretius.com/about-us">pretius.com/about-us</a>
+                <a class="result__url" href="https://gowork.pl/pretius">gowork.pl</a>
+            </body>
+        </html>
+        """
+        mock_client = AsyncMock()
+        mock_resp = AsyncMock()
+        mock_resp.status_code = 200
+        mock_resp.text = mock_html
+        mock_client.get.return_value = mock_resp
+
+        website = await EnrichmentExtractor.search_duckduckgo_for_website(
+            "PRETIUS SOFTWARE SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+            city="Warszawa",
+            client=mock_client,
+        )
+
+        self.assertEqual(website, "https://pretius.com")
 
 
 if __name__ == "__main__":

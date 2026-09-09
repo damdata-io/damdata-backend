@@ -12,6 +12,7 @@ from typing import Any
 from psycopg import AsyncConnection
 
 from clients.ceidg_client import CeidgClient
+from clients.enrichment_client import is_aggregator_or_directory_domain
 from clients.krs_client import KrsClient
 from clients.vat_client import VatWhitelistClient
 from models.common import (
@@ -156,7 +157,8 @@ async def _upsert_company_payload_async(
         contact_candidates.append(("PHONE", ph, "Telefon rejestrowy"))
     if raw.get("website") or raw.get("stronaWww"):
         site = str(raw.get("website") or raw.get("stronaWww")).strip()
-        contact_candidates.append(("WEBSITE", site, "Strona WWW"))
+        if not is_aggregator_or_directory_domain(site):
+            contact_candidates.append(("WEBSITE", site, "Strona WWW"))
 
     contact_sql = """
         INSERT INTO company_contacts (

@@ -9,7 +9,10 @@ from typing import Any
 import psycopg
 from dotenv import load_dotenv
 
-from clients.enrichment_client import EnrichmentExtractor
+from clients.enrichment_client import (
+    EnrichmentExtractor,
+    is_aggregator_or_directory_domain,
+)
 from models.common import (
     CompanyContactCreate,
     CompanyEnrichmentStateCreate,
@@ -284,7 +287,7 @@ class EnrichmentPipeline:
 
         # 3. Website Extraction from raw data
         raw_website = find_in_dict(raw_dict, "stronaWww", "adresStronyInternetowej", "linkWWW", "website")
-        if raw_website:
+        if raw_website and not is_aggregator_or_directory_domain(str(raw_website)):
             clean_web = str(raw_website).strip()
             if not clean_web.startswith("http"):
                 clean_web = f"https://{clean_web}"
@@ -308,7 +311,7 @@ class EnrichmentPipeline:
 
     async def enrich_company_online(
         self,
-        conn: Any,
+        conn: psycopg.AsyncConnection | psycopg.Connection,
         company_id: str,
         name: str,
         tax_id: str | None = None,
@@ -325,6 +328,10 @@ class EnrichmentPipeline:
         is_async = hasattr(conn, "commit") and inspect.iscoroutinefunction(conn.commit)
         target_website = website_hint
 
+        # If website_hint is a known directory/aggregator, discard it immediately
+        if target_website and is_aggregator_or_directory_domain(target_website):
+            target_website = None
+
         if not target_website:
             if is_async:
                 async with conn.cursor() as cur:
@@ -334,7 +341,15 @@ class EnrichmentPipeline:
                     )
                     row = await cur.fetchone()
                     if row:
-                        target_website = row[0]
+                        if is_aggregator_or_directory_domain(row[0]):
+                            # Purge dirty directory/catalog URL from contacts
+                            await cur.execute(
+                                "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND (source = 'WEBSITE_CRAWLER' OR value = %s);",
+                                (company_id, row[0]),
+                            )
+                            await conn.commit()
+                        else:
+                            target_website = row[0]
             else:
                 with conn.cursor() as cur:
                     cur.execute(
@@ -343,7 +358,14 @@ class EnrichmentPipeline:
                     )
                     row = cur.fetchone()
                     if row:
-                        target_website = row[0]
+                        if is_aggregator_or_directory_domain(row[0]):
+                            cur.execute(
+                                "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND (source = 'WEBSITE_CRAWLER' OR value = %s);",
+                                (company_id, row[0]),
+                            )
+                            conn.commit()
+                        else:
+                            target_website = row[0]
 
         if not target_website:
             discovered_site = await self.extractor.discover_website_for_company(
@@ -352,10 +374,15 @@ class EnrichmentPipeline:
                 city=city,
                 country_code=country_code,
             )
-            if discovered_site:
+            if discovered_site and not is_aggregator_or_directory_domain(discovered_site):
                 target_website = discovered_site
                 if is_async:
                     async with conn.cursor() as cur:
+                        # Purge any previous WEBSITE_CRAWLER website entry so the new one replaces it
+                        await cur.execute(
+                            "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND source = 'WEBSITE_CRAWLER';",
+                            (company_id,),
+                        )
                         await self.upsert_contact_async(
                             cur,
                             CompanyContactCreate(
@@ -373,6 +400,10 @@ class EnrichmentPipeline:
                         await conn.commit()
                 else:
                     with conn.cursor() as cur:
+                        cur.execute(
+                            "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND source = 'WEBSITE_CRAWLER';",
+                            (company_id,),
+                        )
                         self.upsert_contact(
                             cur,
                             CompanyContactCreate(
@@ -430,9 +461,9 @@ class EnrichmentPipeline:
                     DELETE FROM company_contacts
                     WHERE company_id = %(company_id)s
                       AND source = 'WEBSITE_CRAWLER'
-                      AND contact_type != 'WEBSITE';
+                      AND (contact_type != 'WEBSITE' OR value != %(target_website)s);
                     """,
-                    {"company_id": company_id},
+                    {"company_id": company_id, "target_website": target_website},
                 )
                 await cur.execute(
                     """
@@ -510,9 +541,9 @@ class EnrichmentPipeline:
                     DELETE FROM company_contacts
                     WHERE company_id = %(company_id)s
                       AND source = 'WEBSITE_CRAWLER'
-                      AND contact_type != 'WEBSITE';
+                      AND (contact_type != 'WEBSITE' OR value != %(target_website)s);
                     """,
-                    {"company_id": company_id},
+                    {"company_id": company_id, "target_website": target_website},
                 )
                 cur.execute(
                     """

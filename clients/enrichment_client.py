@@ -151,6 +151,200 @@ PL_LANDLINE_AREA_CODES = {
     "95",  # Zachodniopomorskie
 }
 
+# Generic business and industry keywords stripped to discover distinct root brand domains
+GENERIC_COMPANY_WORDS = {
+    "SOFTWARE",
+    "TECH",
+    "TECHNOLOGY",
+    "TECHNOLOGIES",
+    "IT",
+    "SOLUTIONS",
+    "SERVICES",
+    "GROUP",
+    "GRUPA",
+    "INVEST",
+    "INVESTMENT",
+    "INVESTMENTS",
+    "HOLDING",
+    "HOLDINGS",
+    "CONSULTING",
+    "DORADZTWO",
+    "FINANCE",
+    "FINANSE",
+    "MEDIA",
+    "STUDIO",
+    "AGENCY",
+    "AGENCJA",
+    "POLAND",
+    "POLSKA",
+    "LOGISTICS",
+    "LOGISTYKA",
+    "TRANSPORT",
+    "SPEDYCJA",
+    "SYSTEMS",
+    "SYSTEMY",
+    "MANAGEMENT",
+    "DEVELOPMENT",
+    "LAB",
+    "LABS",
+    "TRADE",
+    "TRADING",
+    "INTERNATIONAL",
+    "GLOBAL",
+    "PRODUKCJA",
+    "PRODUCTION",
+    "DYSTRYBUCJA",
+    "DISTRIBUTION",
+    "HANDEL",
+    "USLUGI",
+    "USŁUGI",
+    "PROJEKT",
+    "PROJECT",
+    "ENERGIA",
+    "ENERGY",
+    "BUDOWNICTWO",
+    "BUD",
+    "AUTO",
+    "CARS",
+    "MED",
+    "MEDICAL",
+    "PHARMA",
+    "DOM",
+    "HOME",
+    "DESIGN",
+    "PARTNERS",
+    "PARTNERZY",
+    "VENTURES",
+    "CAPITAL",
+    "SECURITY",
+    "NETWORKS",
+    "ENTERPRISE",
+    "DIGITAL",
+    "ONLINE",
+    "CLOUD",
+    "DATA",
+}
+
+# Known SEO catalogs, registries, job boards, aggregators and media portals that must NEVER be identified as official company websites
+AGGREGATOR_AND_DIRECTORY_DOMAINS = {
+    # Polish business directories & SEO spam catalogs
+    "cataloxy.pl",
+    "cylex-polska.pl",
+    "cylex.pl",
+    "panoramafirm.pl",
+    "pkt.pl",
+    "aleo.com",
+    "rejestr.io",
+    "krs-online.com.pl",
+    "krs-pobierz.pl",
+    "rejestrkrs.pl",
+    "wyszukiwarka-krs.pl",
+    "bizraport.pl",
+    "infoveriti.pl",
+    "owg.pl",
+    "baza-firm.com.pl",
+    "baza-firm.pl",
+    "bazafirm.org",
+    "firmy.net",
+    "zumi.pl",
+    "yellowpages.pl",
+    "sprawdz-firme.pl",
+    "znanynip.pl",
+    "nip-info.pl",
+    "nip24.pl",
+    "e-nip.pl",
+    "mojepanstwo.pl",
+    "bizinfor.pl",
+    "firmy-online.pl",
+    "firmyogloszenia.pl",
+    "katalogfirm.pl",
+    "katalog-polskich-firm.pl",
+    "wyszukiwarkafirm.pl",
+    "naszemiasto.pl",
+    "aleponad.pl",
+    "favore.pl",
+    "oferteo.pl",
+    "fixly.pl",
+    # Official government registers
+    "ceidg.gov.pl",
+    "ekrs.ms.gov.pl",
+    "portalrejestrow.ms.gov.pl",
+    "prs.ms.gov.pl",
+    "ems.ms.gov.pl",
+    "krs.gov.pl",
+    "gov.pl",
+    "stat.gov.pl",
+    "wyszukiwarkaregon.stat.gov.pl",
+    "podatki.gov.pl",
+    "finanse.mf.gov.pl",
+    "coi.gov.pl",
+    # Global intelligence & B2B directories
+    "dnb.com",
+    "emis.com",
+    "kompass.com",
+    "zoominfo.com",
+    "rocketreach.co",
+    "crunchbase.com",
+    "pitchbook.com",
+    # Job boards & review platforms
+    "gowork.pl",
+    "pracuj.pl",
+    "praca.pl",
+    "jooble.org",
+    "indeed.com",
+    "glassdoor.com",
+    "stepstone.pl",
+    # Classifieds & marketplaces
+    "allegro.pl",
+    "ceneo.pl",
+    "olx.pl",
+    "gratka.pl",
+    "otodom.pl",
+    "otomoto.pl",
+    "sprzedajemy.pl",
+    # Social media & video platforms
+    "facebook.com",
+    "fb.com",
+    "instagram.com",
+    "linkedin.com",
+    "youtube.com",
+    "twitter.com",
+    "x.com",
+    "tiktok.com",
+    "pinterest.com",
+    "reddit.com",
+    "github.com",
+    # Search engines & knowledge bases
+    "google.com",
+    "google.pl",
+    "wikipedia.org",
+    "bing.com",
+    "yahoo.com",
+    "duckduckgo.com",
+    # Media & news outlets
+    "money.pl",
+    "bankier.pl",
+    "forbes.pl",
+    "businessinsider.com.pl",
+    "wnp.pl",
+    "rp.pl",
+    "wyborcza.pl",
+}
+
+
+def is_aggregator_or_directory_domain(url_or_domain: str | None) -> bool:
+    """Checks whether a URL or domain belongs to a known directory, catalog, aggregator, or search engine."""
+    if not url_or_domain:
+        return False
+    clean = str(url_or_domain).strip().lower()
+    if clean.startswith("http://") or clean.startswith("https://"):
+        parsed = urlparse(clean)
+        netloc = (parsed.netloc or "").split(":")[0]
+    else:
+        netloc = clean.split("/")[0].split(":")[0]
+    netloc = netloc.replace("www.", "")
+    return any(netloc == d or netloc.endswith("." + d) for d in AGGREGATOR_AND_DIRECTORY_DOMAINS)
+
 
 class EnrichmentExtractor:
     """
@@ -374,7 +568,10 @@ class EnrichmentExtractor:
 
     @classmethod
     def generate_domain_candidates(cls, company_name: str, country_code: str = "PL") -> list[str]:
-        """Generates high-probability domain candidates based on company brand."""
+        """
+        Generates high-probability domain candidates based on company brand.
+        Strips legal forms and generic industry words (e.g. SOFTWARE, TECH, GROUP) to probe root brand names.
+        """
         name = cls.clean_company_brand(company_name).upper()
         replacements = {
             "Ą": "A",
@@ -394,20 +591,49 @@ class EnrichmentExtractor:
         if not words:
             return []
 
+        distinctive_words = [w for w in words if w not in GENERIC_COMPANY_WORDS]
+
+        slugs: list[str] = []
+
+        # 1. Distinctive root brand (e.g. "PRETIUS" from "PRETIUS SOFTWARE")
+        if distinctive_words and len(distinctive_words) < len(words) and len("".join(distinctive_words)) >= 3:
+            slugs.append("".join(distinctive_words).lower())
+            if len(distinctive_words) > 1:
+                slugs.append("-".join(distinctive_words).lower())
+
+        # 2. Full company name slugs
         slug_joined = "".join(words).lower()
         slug_hyphen = "-".join(words).lower()
+        slugs.append(slug_joined)
+        if slug_hyphen != slug_joined and len(words) <= 3:
+            slugs.append(slug_hyphen)
 
+        # Country TLD priorities: .pl and .com are dominant for PL businesses
         tlds = (
-            [".pl", ".com.pl", ".eu", ".com"] if country_code == "PL" else [f".{country_code.lower()}", ".eu", ".com"]
+            [".pl", ".com", ".com.pl", ".eu"] if country_code == "PL" else [f".{country_code.lower()}", ".com", ".eu"]
         )
 
-        candidates = []
-        for tld in tlds:
-            candidates.append(f"https://{slug_joined}{tld}")
-            if slug_hyphen != slug_joined and len(words) <= 3:
-                candidates.append(f"https://{slug_hyphen}{tld}")
+        candidates: list[str] = []
+        # Priority 1: Top TLDs (.pl / .com) for all candidate slugs
+        for s in slugs:
+            candidates.append(f"https://{s}{tlds[0]}")
+            if len(tlds) > 1:
+                candidates.append(f"https://{s}{tlds[1]}")
 
-        return candidates
+        # Priority 2: Secondary TLDs (.com.pl, .eu)
+        for s in slugs:
+            for tld in tlds[2:]:
+                candidates.append(f"https://{s}{tld}")
+
+        # Deduplicate while preserving order
+        seen: set[str] = set()
+        unique_candidates: list[str] = []
+        for c in candidates:
+            if c not in seen:
+                seen.add(c)
+                unique_candidates.append(c)
+
+        return unique_candidates
 
     @classmethod
     async def search_duckduckgo_for_website(
@@ -422,34 +648,6 @@ class EnrichmentExtractor:
         url = f"https://html.duckduckgo.com/html/?q={query}"
         headers = {
             "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-        }
-
-        ignore_domains = {
-            "aleo.com",
-            "rejestr.io",
-            "krs-online.com.pl",
-            "panoramafirm.pl",
-            "pkt.pl",
-            "gowork.pl",
-            "bizraport.pl",
-            "infoveriti.pl",
-            "owg.pl",
-            "ceidg.gov.pl",
-            "ekrs.ms.gov.pl",
-            "gov.pl",
-            "stat.gov.pl",
-            "facebook.com",
-            "instagram.com",
-            "linkedin.com",
-            "youtube.com",
-            "google.com",
-            "wikipedia.org",
-            "wyszukiwarkaregon.stat.gov.pl",
-            "money.pl",
-            "bankier.pl",
-            "oferteo.pl",
-            "allegro.pl",
-            "olx.pl",
         }
 
         close_client = False
@@ -474,7 +672,7 @@ class EnrichmentExtractor:
                             target = qs["uddg"][0]
 
                     target_domain = urlparse(target).netloc.replace("www.", "").lower()
-                    if target_domain and not any(ig in target_domain for ig in ignore_domains):
+                    if target_domain and not is_aggregator_or_directory_domain(target_domain):
                         return f"https://{target_domain}"
         except Exception:
             pass
@@ -503,17 +701,29 @@ class EnrichmentExtractor:
         try:
             # 1. Direct domain candidate probing
             candidates = cls.generate_domain_candidates(company_name, country_code=country_code)
-            for cand in candidates[:6]:
+            for cand in candidates[:8]:
                 try:
                     r = await client.get(cand, headers={"User-Agent": "Mozilla/5.0"})
-                    if r.status_code < 400:
-                        return cand
+                    if r.status_code < 400 and not is_aggregator_or_directory_domain(str(r.url)):
+                        body_sample = r.text[:2000].lower()
+                        if not any(
+                            park in body_sample
+                            for park in (
+                                "kup tę domenę",
+                                "domena na sprzedaż",
+                                "domain is for sale",
+                                "sedoparking",
+                                "afternic",
+                                "dan.com",
+                            )
+                        ):
+                            return str(r.url).rstrip("/")
                 except Exception:
                     continue
 
             # 2. Search engine discovery fallback
             ddg = await cls.search_duckduckgo_for_website(company_name, city=city, client=client)
-            if ddg:
+            if ddg and not is_aggregator_or_directory_domain(ddg):
                 return ddg
         finally:
             if close_client:
