@@ -314,6 +314,37 @@ async def apply_migrations() -> None:
                 await conn.commit()
                 print("✅ [Database] Completed automatic industries and addresses backfill.")
 
+            # 6. pkd_codes dictionary table
+            await cur.execute(
+                """
+                CREATE TABLE IF NOT EXISTS pkd_codes (
+                    code VARCHAR(50) PRIMARY KEY,
+                    description TEXT NOT NULL,
+                    section VARCHAR(10),
+                    section_name TEXT,
+                    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS idx_pkd_codes_code ON pkd_codes(code);
+                """
+            )
+            await cur.execute("SELECT COUNT(*) FROM pkd_codes;")
+            pkd_cnt_row = await cur.fetchone()
+            pkd_cnt = pkd_cnt_row[0] if pkd_cnt_row else 0
+            if pkd_cnt < 1700:
+                from models.pkd_dict import PKD_DATA
+
+                insert_pkd = """
+                    INSERT INTO pkd_codes (code, description, section, section_name)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (code) DO UPDATE SET
+                        description = EXCLUDED.description,
+                        section = EXCLUDED.section,
+                        section_name = EXCLUDED.section_name;
+                """
+                await cur.executemany(insert_pkd, PKD_DATA)
+                await conn.commit()
+                print(f"✅ [Database] Seeded {len(PKD_DATA)} official GUS PKD 2007 classification codes.")
+
             await conn.commit()
             print("✅ [Database] Idempotent schema migrations verified and applied successfully.")
     except Exception as e:

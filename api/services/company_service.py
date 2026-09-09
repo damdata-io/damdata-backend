@@ -23,6 +23,7 @@ from api.schemas.company import (
     PaginationMeta,
     VatEnrichmentSummary,
 )
+from models.pkd_dict import resolve_pkd_description
 
 
 def mask_contact_info(value: str | None, is_email: bool = False) -> str | None:
@@ -236,12 +237,14 @@ def build_company_query(
             -- Main Industry JSON
             (SELECT json_build_object(
                 'code', ind.code,
-                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
+                'description', COALESCE(pkd.description, pkd_dot_z.description, pkd_class.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
                 'is_main', ind.is_main
              ) FROM company_industries ind
                LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
-               LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
-               LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
+               LEFT JOIN pkd_codes pkd_dot_z ON pkd_dot_z.code = (ind.code || '.Z')
+               LEFT JOIN pkd_codes pkd_class ON pkd_class.code = SUBSTRING(ind.code, 1, 5)
+               LEFT JOIN pkd_codes pkd_group ON pkd_group.code = SUBSTRING(ind.code, 1, 4)
+               LEFT JOIN pkd_codes pkd_div ON pkd_div.code = SUBSTRING(ind.code, 1, 2)
                WHERE ind.company_id = c.id
                ORDER BY ind.is_main DESC, ind.id ASC LIMIT 1) AS main_pkd,
             -- All PKD Codes array
@@ -292,12 +295,14 @@ def build_company_query(
             -- Main Industry JSON
             (SELECT json_build_object(
                 'code', ind.code,
-                'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
+                'description', COALESCE(pkd.description, pkd_dot_z.description, pkd_class.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
                 'is_main', ind.is_main
               ) FROM company_industries ind
                 LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
-                LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
-                LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
+                LEFT JOIN pkd_codes pkd_dot_z ON pkd_dot_z.code = (ind.code || '.Z')
+                LEFT JOIN pkd_codes pkd_class ON pkd_class.code = SUBSTRING(ind.code, 1, 5)
+                LEFT JOIN pkd_codes pkd_group ON pkd_group.code = SUBSTRING(ind.code, 1, 4)
+                LEFT JOIN pkd_codes pkd_div ON pkd_div.code = SUBSTRING(ind.code, 1, 2)
                 WHERE ind.company_id = p.id
                 ORDER BY ind.is_main DESC, ind.id ASC LIMIT 1) AS main_pkd,
             -- All PKD Codes array
@@ -379,7 +384,14 @@ async def search_companies(
         main_address = AddressSummary(**addr_dict) if addr_dict else None
 
         pkd_dict = r[16]
-        main_pkd = IndustrySummary(**pkd_dict) if pkd_dict else None
+        if pkd_dict:
+            code = pkd_dict.get("code")
+            desc = pkd_dict.get("description")
+            if not desc or desc == "Działalność gospodarcza":
+                pkd_dict["description"] = resolve_pkd_description(code)
+            main_pkd = IndustrySummary(**pkd_dict)
+        else:
+            main_pkd = None
 
         # Mask contact details for unauthenticated guest preview
         email = mask_contact_info(r[9], is_email=True) if is_guest else r[9]
@@ -530,12 +542,14 @@ async def get_company_by_tax_id(
         await cur.execute(
             """
             SELECT ci.code,
-                   COALESCE(pkd.description, pkd_group.description, pkd_div.description) AS description,
+                   COALESCE(pkd.description, pkd_dot_z.description, pkd_class.description, pkd_group.description, pkd_div.description) AS description,
                    ci.is_main
             FROM company_industries ci
             LEFT JOIN pkd_codes pkd ON pkd.code = ci.code
-            LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ci.code, 1, 5) || '.Z')
-            LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ci.code, 1, 2) || '.10.Z')
+            LEFT JOIN pkd_codes pkd_dot_z ON pkd_dot_z.code = (ci.code || '.Z')
+            LEFT JOIN pkd_codes pkd_class ON pkd_class.code = SUBSTRING(ci.code, 1, 5)
+            LEFT JOIN pkd_codes pkd_group ON pkd_group.code = SUBSTRING(ci.code, 1, 4)
+            LEFT JOIN pkd_codes pkd_div ON pkd_div.code = SUBSTRING(ci.code, 1, 2)
             WHERE ci.company_id = %(company_id)s
             ORDER BY ci.is_main DESC, ci.code ASC;
             """,
@@ -545,7 +559,7 @@ async def get_company_by_tax_id(
         industries = [
             IndustrySummary(
                 code=ir[0],
-                description=ir[1],
+                description=ir[1] if (ir[1] and ir[1] != "Działalność gospodarcza") else resolve_pkd_description(ir[0]),
                 is_main=ir[2],
             )
             for ir in ind_rows
@@ -785,6 +799,10 @@ async def export_companies_csv(
         async for r in cur:
             addr = r[15] or {}
             pkd = r[16] or {}
+            pkd_code = pkd.get("code") or ""
+            pkd_desc = pkd.get("description") or ""
+            if not pkd_desc or pkd_desc == "Działalność gospodarcza":
+                pkd_desc = resolve_pkd_description(pkd_code)
             pkd_codes = ",".join(r[17] or [])
 
             row = [
@@ -801,8 +819,8 @@ async def export_companies_csv(
                 addr.get("postal_code") or "",
                 addr.get("street") or "",
                 addr.get("building_number") or "",
-                pkd.get("code") or "",
-                pkd.get("description") or "",
+                pkd_code,
+                pkd_desc,
                 pkd_codes,
                 r[14] or "",  # VAT status
                 "TAK" if r[13] else ("NIE" if r[13] is not None else "NIEZWERYFIKOWANY"),
@@ -881,12 +899,14 @@ async def get_incremental_feed(
         -- Main Industry JSON
         (SELECT json_build_object(
             'code', ind.code,
-            'description', COALESCE(pkd.description, pkd_group.description, pkd_div.description),
+            'description', COALESCE(pkd.description, pkd_dot_z.description, pkd_class.description, pkd_group.description, pkd_div.description),
             'is_main', ind.is_main
          ) FROM company_industries ind
            LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
-           LEFT JOIN pkd_codes pkd_group ON pkd_group.code = (SUBSTRING(ind.code, 1, 5) || '.Z')
-           LEFT JOIN pkd_codes pkd_div ON pkd_div.code = (SUBSTRING(ind.code, 1, 2) || '.10.Z')
+           LEFT JOIN pkd_codes pkd_dot_z ON pkd_dot_z.code = (ind.code || '.Z')
+           LEFT JOIN pkd_codes pkd_class ON pkd_class.code = SUBSTRING(ind.code, 1, 5)
+           LEFT JOIN pkd_codes pkd_group ON pkd_group.code = SUBSTRING(ind.code, 1, 4)
+           LEFT JOIN pkd_codes pkd_div ON pkd_div.code = SUBSTRING(ind.code, 1, 2)
            WHERE ind.company_id = c.id AND ind.is_main = TRUE LIMIT 1) AS main_pkd,
         -- All PKD Codes array
         (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
@@ -913,7 +933,14 @@ async def get_incremental_feed(
         main_address = AddressSummary(**addr_dict) if addr_dict else None
 
         pkd_dict = r[17]
-        main_pkd = IndustrySummary(**pkd_dict) if pkd_dict else None
+        if pkd_dict:
+            code = pkd_dict.get("code")
+            desc = pkd_dict.get("description")
+            if not desc or desc == "Działalność gospodarcza":
+                pkd_dict["description"] = resolve_pkd_description(code)
+            main_pkd = IndustrySummary(**pkd_dict)
+        else:
+            main_pkd = None
 
         record_updated = r[13] or r[12]
         if record_updated:

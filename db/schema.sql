@@ -107,6 +107,20 @@ CREATE INDEX IF NOT EXISTS idx_company_industries_main ON company_industries(com
 
 
 -- ------------------------------------------------------------------------------
+-- 3b. PKD_CODES (Słownik Polskiej Klasyfikacji Działalności GUS PKD 2007 / NACE Rev. 2)
+-- ------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS pkd_codes (
+    code VARCHAR(50) PRIMARY KEY,
+    description TEXT NOT NULL,
+    section VARCHAR(10),
+    section_name TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_pkd_codes_code ON pkd_codes(code);
+
+
+-- ------------------------------------------------------------------------------
 -- 4. COMPANY_VAT_ENRICHMENT (Weryfikacja na Białej Liście VAT - Ministerstwo Finansów)
 -- ------------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS company_vat_enrichment (

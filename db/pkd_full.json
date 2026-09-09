@@ -1,0 +1,7102 @@
+[
+  {
+    "s": "SEKCJA A",
+    "n": "ROLNICTWO, LEŚNICTWO I RYBACTWO"
+  },
+  {
+    "s": "01",
+    "n": "Uprawy rolne, chów i hodowla zwierząt, łowiectwo, włączając działalność usługową"
+  },
+  {
+    "s": "01.1",
+    "n": "Uprawy rolne inne niż wieloletnie"
+  },
+  {
+    "s": "01.11",
+    "n": "Uprawa zbóż innych niż ryż, roślin strączkowych i roślin oleistych na nasiona"
+  },
+  {
+    "s": "01.11.Z",
+    "n": "Uprawa zbóż innych niż ryż, roślin strączkowych i roślin oleistych na nasiona"
+  },
+  {
+    "s": "01.12",
+    "n": "Uprawa ryżu"
+  },
+  {
+    "s": "01.12.Z",
+    "n": "Uprawa ryżu"
+  },
+  {
+    "s": "01.13",
+    "n": "Uprawa warzyw, włączając melony oraz uprawa roślin korzeniowych i roślin bulwiastych"
+  },
+  {
+    "s": "01.13.Z",
+    "n": "Uprawa warzyw, włączając melony oraz uprawa roślin korzeniowych i roślin bulwiastych"
+  },
+  {
+    "s": "01.14",
+    "n": "Uprawa trzciny cukrowej"
+  },
+  {
+    "s": "01.14.Z",
+    "n": "Uprawa trzciny cukrowej"
+  },
+  {
+    "s": "01.15",
+    "n": "Uprawa tytoniu"
+  },
+  {
+    "s": "01.15.Z",
+    "n": "Uprawa tytoniu"
+  },
+  {
+    "s": "01.16",
+    "n": "Uprawa roślin włóknistych"
+  },
+  {
+    "s": "01.16.Z",
+    "n": "Uprawa roślin włóknistych"
+  },
+  {
+    "s": "01.19",
+    "n": "Pozostałe uprawy rolne inne niż wieloletnie"
+  },
+  {
+    "s": "01.19.Z",
+    "n": "Pozostałe uprawy rolne inne niż wieloletnie"
+  },
+  {
+    "s": "01.2",
+    "n": "Uprawa roślin wieloletnich"
+  },
+  {
+    "s": "01.21",
+    "n": "Uprawa winogron"
+  },
+  {
+    "s": "01.21.Z",
+    "n": "Uprawa winogron"
+  },
+  {
+    "s": "01.22",
+    "n": "Uprawa drzew i krzewów owocowych tropikalnych i podzwrotnikowych"
+  },
+  {
+    "s": "01.22.Z",
+    "n": "Uprawa drzew i krzewów owocowych tropikalnych i podzwrotnikowych"
+  },
+  {
+    "s": "01.23",
+    "n": "Uprawa drzew i krzewów owocowych cytrusowych"
+  },
+  {
+    "s": "01.23.Z",
+    "n": "Uprawa drzew i krzewów owocowych cytrusowych"
+  },
+  {
+    "s": "01.24",
+    "n": "Uprawa drzew i krzewów owocowych ziarnkowych i pestkowych"
+  },
+  {
+    "s": "01.24.Z",
+    "n": "Uprawa drzew i krzewów owocowych ziarnkowych i pestkowych"
+  },
+  {
+    "s": "01.25",
+    "n": "Uprawa pozostałych drzew i krzewów owocowych oraz orzechowych"
+  },
+  {
+    "s": "01.25.Z",
+    "n": "Uprawa pozostałych drzew i krzewów owocowych oraz orzechowych"
+  },
+  {
+    "s": "01.26",
+    "n": "Uprawa drzew oleistych"
+  },
+  {
+    "s": "01.26.Z",
+    "n": "Uprawa drzew oleistych"
+  },
+  {
+    "s": "01.27",
+    "n": "Uprawa roślin wykorzystywanych do produkcji napojów"
+  },
+  {
+    "s": "01.27.Z",
+    "n": "Uprawa roślin wykorzystywanych do produkcji napojów"
+  },
+  {
+    "s": "01.28",
+    "n": "Uprawa roślin przyprawowych i aromatycznych oraz roślin wykorzystywanych do produkcji leków i wyrobów farmaceutycznych"
+  },
+  {
+    "s": "01.28.Z",
+    "n": "Uprawa roślin przyprawowych i aromatycznych oraz roślin wykorzystywanych do produkcji leków i wyrobów farmaceutycznych"
+  },
+  {
+    "s": "01.29",
+    "n": "Uprawa pozostałych roślin wieloletnich"
+  },
+  {
+    "s": "01.29.Z",
+    "n": "Uprawa pozostałych roślin wieloletnich"
+  },
+  {
+    "s": "01.3",
+    "n": "Rozmnażanie roślin"
+  },
+  {
+    "s": "01.30",
+    "n": "Rozmnażanie roślin"
+  },
+  {
+    "s": "01.30.Z",
+    "n": "Rozmnażanie roślin"
+  },
+  {
+    "s": "01.4",
+    "n": "Chów i hodowla zwierząt"
+  },
+  {
+    "s": "01.41",
+    "n": "Chów i hodowla bydła mlecznego"
+  },
+  {
+    "s": "01.41.Z",
+    "n": "Chów i hodowla bydła mlecznego"
+  },
+  {
+    "s": "01.42",
+    "n": "Chów i hodowla pozostałego bydła i bawołów"
+  },
+  {
+    "s": "01.42.Z",
+    "n": "Chów i hodowla pozostałego bydła i bawołów"
+  },
+  {
+    "s": "01.43",
+    "n": "Chów i hodowla koni i pozostałych zwierząt koniowatych"
+  },
+  {
+    "s": "01.43.Z",
+    "n": "Chów i hodowla koni i pozostałych zwierząt koniowatych"
+  },
+  {
+    "s": "01.44",
+    "n": "Chów i hodowla wielbłądów i zwierząt wielbłądowatych"
+  },
+  {
+    "s": "01.44.Z",
+    "n": "Chów i hodowla wielbłądów i zwierząt wielbłądowatych"
+  },
+  {
+    "s": "01.45",
+    "n": "Chów i hodowla owiec i kóz"
+  },
+  {
+    "s": "01.45.Z",
+    "n": "Chów i hodowla owiec i kóz"
+  },
+  {
+    "s": "01.46",
+    "n": "Chów i hodowla świń"
+  },
+  {
+    "s": "01.46.Z",
+    "n": "Chów i hodowla świń"
+  },
+  {
+    "s": "01.47",
+    "n": "Chów i hodowla drobiu"
+  },
+  {
+    "s": "01.47.Z",
+    "n": "Chów i hodowla drobiu"
+  },
+  {
+    "s": "01.48",
+    "n": "Chów i hodowla pozostałych zwierząt"
+  },
+  {
+    "s": "01.48.Z",
+    "n": "Chów i hodowla pozostałych zwierząt"
+  },
+  {
+    "s": "01.5",
+    "n": "Uprawy rolne połączone z chowem i hodowlą zwierząt (działalność mieszana)"
+  },
+  {
+    "s": "01.50",
+    "n": "Uprawy rolne połączone z chowem i hodowlą zwierząt (działalność mieszana)"
+  },
+  {
+    "s": "01.50.Z",
+    "n": "Uprawy rolne połączone z chowem i hodowlą zwierząt (działalność mieszana)"
+  },
+  {
+    "s": "01.6",
+    "n": "Działalność usługowa wspomagająca rolnictwo i następująca po zbiorach"
+  },
+  {
+    "s": "01.61",
+    "n": "Działalność usługowa wspomagająca produkcję roślinną"
+  },
+  {
+    "s": "01.61.Z",
+    "n": "Działalność usługowa wspomagająca produkcję roślinną"
+  },
+  {
+    "s": "01.62",
+    "n": "Działalność usługowa wspomagająca chów i hodowlę zwierząt gospodarskich"
+  },
+  {
+    "s": "01.62.Z",
+    "n": "Działalność usługowa wspomagająca chów i hodowlę zwierząt gospodarskich"
+  },
+  {
+    "s": "01.63",
+    "n": "Działalność usługowa następująca po zbiorach oraz obróbka nasion dla celów rozmnażania roślin"
+  },
+  {
+    "s": "01.63.Z",
+    "n": "Działalność usługowa następująca po zbiorach oraz obróbka nasion dla celów rozmnażania roślin"
+  },
+  {
+    "s": "01.7",
+    "n": "Łowiectwo i pozyskiwanie zwierząt łownych, włączając działalność usługową"
+  },
+  {
+    "s": "01.70",
+    "n": "Łowiectwo i pozyskiwanie zwierząt łownych, włączając działalność usługową"
+  },
+  {
+    "s": "01.70.Z",
+    "n": "Łowiectwo i pozyskiwanie zwierząt łownych, włączając działalność usługową"
+  },
+  {
+    "s": "02",
+    "n": "Leśnictwo i pozyskiwanie drewna"
+  },
+  {
+    "s": "02.1",
+    "n": "Gospodarka leśna i pozostała działalność leśna, z wyłączeniem pozyskiwania produktów leśnych"
+  },
+  {
+    "s": "02.10",
+    "n": "Gospodarka leśna i pozostała działalność leśna, z wyłączeniem pozyskiwania produktów leśnych"
+  },
+  {
+    "s": "02.10.Z",
+    "n": "Gospodarka leśna i pozostała działalność leśna, z wyłączeniem pozyskiwania produktów leśnych"
+  },
+  {
+    "s": "02.2",
+    "n": "Pozyskiwanie drewna"
+  },
+  {
+    "s": "02.20",
+    "n": "Pozyskiwanie drewna"
+  },
+  {
+    "s": "02.20.Z",
+    "n": "Pozyskiwanie drewna"
+  },
+  {
+    "s": "02.3",
+    "n": "Pozyskiwanie dziko rosnących produktów leśnych, z wyłączeniem drewna"
+  },
+  {
+    "s": "02.30",
+    "n": "Pozyskiwanie dziko rosnących produktów leśnych, z wyłączeniem drewna"
+  },
+  {
+    "s": "02.30.Z",
+    "n": "Pozyskiwanie dziko rosnących produktów leśnych, z wyłączeniem drewna"
+  },
+  {
+    "s": "02.4",
+    "n": "Działalność usługowa związana z leśnictwem"
+  },
+  {
+    "s": "02.40",
+    "n": "Działalność usługowa związana z leśnictwem"
+  },
+  {
+    "s": "02.40.Z",
+    "n": "Działalność usługowa związana z leśnictwem"
+  },
+  {
+    "s": "03",
+    "n": "Rybactwo"
+  },
+  {
+    "s": "03.1",
+    "n": "Rybołówstwo"
+  },
+  {
+    "s": "03.11",
+    "n": "Rybołówstwo w wodach morskich"
+  },
+  {
+    "s": "03.11.Z",
+    "n": "Rybołówstwo w wodach morskich"
+  },
+  {
+    "s": "03.12",
+    "n": "Rybołówstwo w wodach śródlądowych"
+  },
+  {
+    "s": "03.12.Z",
+    "n": "Rybołówstwo w wodach śródlądowych"
+  },
+  {
+    "s": "03.2",
+    "n": "Akwakultura"
+  },
+  {
+    "s": "03.21",
+    "n": "Akwakultura w wodach morskich"
+  },
+  {
+    "s": "03.21.Z",
+    "n": "Akwakultura w wodach morskich"
+  },
+  {
+    "s": "03.22",
+    "n": "Akwakultura w wodach śródlądowych"
+  },
+  {
+    "s": "03.22.Z",
+    "n": "Akwakultura w wodach śródlądowych"
+  },
+  {
+    "s": "03.3",
+    "n": "Działalność usługowa wspomagająca rybołówstwo i akwakulturę"
+  },
+  {
+    "s": "03.30",
+    "n": "Działalność usługowa wspomagająca rybołówstwo i akwakulturę"
+  },
+  {
+    "s": "03.30.Z",
+    "n": "Działalność usługowa wspomagająca rybołówstwo i akwakulturę"
+  },
+  {
+    "s": "SEKCJA B",
+    "n": "GÓRNICTWO I WYDOBYWANIE"
+  },
+  {
+    "s": "05",
+    "n": "Wydobywanie węgla kamiennego i węgla brunatnego (lignitu)"
+  },
+  {
+    "s": "05.1",
+    "n": "Wydobywanie węgla kamiennego"
+  },
+  {
+    "s": "05.10",
+    "n": "Wydobywanie węgla kamiennego"
+  },
+  {
+    "s": "05.10.Z",
+    "n": "Wydobywanie węgla kamiennego"
+  },
+  {
+    "s": "05.2",
+    "n": "Wydobywanie węgla brunatnego (lignitu)"
+  },
+  {
+    "s": "05.20",
+    "n": "Wydobywanie węgla brunatnego (lignitu)"
+  },
+  {
+    "s": "05.20.Z",
+    "n": "Wydobywanie węgla brunatnego (lignitu)"
+  },
+  {
+    "s": "06",
+    "n": "Górnictwo ropy naftowej i gazu ziemnego"
+  },
+  {
+    "s": "06.1",
+    "n": "Górnictwo ropy naftowej"
+  },
+  {
+    "s": "06.10",
+    "n": "Górnictwo ropy naftowej"
+  },
+  {
+    "s": "06.10.Z",
+    "n": "Górnictwo ropy naftowej"
+  },
+  {
+    "s": "06.2",
+    "n": "Górnictwo gazu ziemnego"
+  },
+  {
+    "s": "06.20",
+    "n": "Górnictwo gazu ziemnego"
+  },
+  {
+    "s": "06.20.Z",
+    "n": "Górnictwo gazu ziemnego"
+  },
+  {
+    "s": "07",
+    "n": "Górnictwo rud metali"
+  },
+  {
+    "s": "07.1",
+    "n": "Górnictwo rud żelaza"
+  },
+  {
+    "s": "07.10",
+    "n": "Górnictwo rud żelaza"
+  },
+  {
+    "s": "07.10.Z",
+    "n": "Górnictwo rud żelaza"
+  },
+  {
+    "s": "07.2",
+    "n": "Górnictwo rud metali nieżelaznych"
+  },
+  {
+    "s": "07.21",
+    "n": "Górnictwo rud uranu i toru"
+  },
+  {
+    "s": "07.21.Z",
+    "n": "Górnictwo rud uranu i toru"
+  },
+  {
+    "s": "07.29",
+    "n": "Górnictwo pozostałych rud metali nieżelaznych"
+  },
+  {
+    "s": "07.29.Z",
+    "n": "Górnictwo pozostałych rud metali nieżelaznych"
+  },
+  {
+    "s": "08",
+    "n": "Pozostałe górnictwo i wydobywanie"
+  },
+  {
+    "s": "08.1",
+    "n": "Wydobywanie kamienia, piasku i gliny"
+  },
+  {
+    "s": "08.11",
+    "n": "Wydobywanie kamieni ozdobnych, wapienia, gipsu, łupków oraz pozostałych kamieni i skał"
+  },
+  {
+    "s": "08.11.Z",
+    "n": "Wydobywanie kamieni ozdobnych, wapienia, gipsu, łupków oraz pozostałych kamieni i skał"
+  },
+  {
+    "s": "08.12",
+    "n": "Wydobywanie żwiru, piasku, gliny i kaolinu"
+  },
+  {
+    "s": "08.12.Z",
+    "n": "Wydobywanie żwiru, piasku, gliny i kaolinu"
+  },
+  {
+    "s": "08.9",
+    "n": "Górnictwo i wydobywanie gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "08.91",
+    "n": "Wydobywanie minerałów dla przemysłu chemicznego oraz do produkcji nawozów"
+  },
+  {
+    "s": "08.91.Z",
+    "n": "Wydobywanie minerałów dla przemysłu chemicznego oraz do produkcji nawozów"
+  },
+  {
+    "s": "08.92",
+    "n": "Wydobywanie torfu"
+  },
+  {
+    "s": "08.92.Z",
+    "n": "Wydobywanie torfu"
+  },
+  {
+    "s": "08.93",
+    "n": "Wydobywanie soli"
+  },
+  {
+    "s": "08.93.Z",
+    "n": "Wydobywanie soli"
+  },
+  {
+    "s": "08.99",
+    "n": "Pozostałe górnictwo i wydobywanie, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "08.99.Z",
+    "n": "Pozostałe górnictwo i wydobywanie, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "09",
+    "n": "Działalność usługowa wspomagająca górnictwo i wydobywanie"
+  },
+  {
+    "s": "09.1",
+    "n": "Działalność usługowa wspomagająca eksploatację złóż ropy naftowej i gazu ziemnego"
+  },
+  {
+    "s": "09.10",
+    "n": "Działalność usługowa wspomagająca eksploatację złóż ropy naftowej i gazu ziemnego"
+  },
+  {
+    "s": "09.10.Z",
+    "n": "Działalność usługowa wspomagająca eksploatację złóż ropy naftowej i gazu ziemnego"
+  },
+  {
+    "s": "09.9",
+    "n": "Działalność usługowa wspomagająca pozostałe górnictwo i wydobywanie"
+  },
+  {
+    "s": "09.90",
+    "n": "Działalność usługowa wspomagająca pozostałe górnictwo i wydobywanie"
+  },
+  {
+    "s": "09.90.Z",
+    "n": "Działalność usługowa wspomagająca pozostałe górnictwo i wydobywanie"
+  },
+  {
+    "s": "SEKCJA C",
+    "n": "PRZETWÓRSTWO PRZEMYSŁOWE"
+  },
+  {
+    "s": "10",
+    "n": "Produkcja artykułów spożywczych"
+  },
+  {
+    "s": "10.1",
+    "n": "Przetwarzanie i konserwowanie mięsa oraz produkcja wyrobów z mięsa"
+  },
+  {
+    "s": "10.11",
+    "n": "Przetwarzanie i konserwowanie mięsa, z wyłączeniem mięsa z drobiu"
+  },
+  {
+    "s": "10.11.Z",
+    "n": "Przetwarzanie i konserwowanie mięsa, z wyłączeniem mięsa z drobiu"
+  },
+  {
+    "s": "10.12",
+    "n": "Przetwarzanie i konserwowanie mięsa z drobiu"
+  },
+  {
+    "s": "10.12.Z",
+    "n": "Przetwarzanie i konserwowanie mięsa z drobiu"
+  },
+  {
+    "s": "10.13",
+    "n": "Produkcja wyrobów z mięsa, włączając wyroby z mięsa drobiowego"
+  },
+  {
+    "s": "10.13.Z",
+    "n": "Produkcja wyrobów z mięsa, włączając wyroby z mięsa drobiowego"
+  },
+  {
+    "s": "10.2",
+    "n": "Przetwarzanie i konserwowanie ryb, skorupiaków i mięczaków"
+  },
+  {
+    "s": "10.20",
+    "n": "Przetwarzanie i konserwowanie ryb, skorupiaków i mięczaków"
+  },
+  {
+    "s": "10.20.Z",
+    "n": "Przetwarzanie i konserwowanie ryb, skorupiaków i mięczaków"
+  },
+  {
+    "s": "10.3",
+    "n": "Przetwarzanie i konserwowanie owoców i warzyw"
+  },
+  {
+    "s": "10.31",
+    "n": "Przetwarzanie i konserwowanie ziemniaków"
+  },
+  {
+    "s": "10.31.Z",
+    "n": "Przetwarzanie i konserwowanie ziemniaków"
+  },
+  {
+    "s": "10.32",
+    "n": "Produkcja soków z owoców i warzyw"
+  },
+  {
+    "s": "10.32.Z",
+    "n": "Produkcja soków z owoców i warzyw"
+  },
+  {
+    "s": "10.39",
+    "n": "Pozostałe przetwarzanie i konserwowanie owoców i warzyw"
+  },
+  {
+    "s": "10.39.Z",
+    "n": "Pozostałe przetwarzanie i konserwowanie owoców i warzyw"
+  },
+  {
+    "s": "10.4",
+    "n": "Produkcja olejów i tłuszczów pochodzenia roślinnego i zwierzęcego"
+  },
+  {
+    "s": "10.41",
+    "n": "Produkcja olejów i pozostałych tłuszczów płynnych"
+  },
+  {
+    "s": "10.41.Z",
+    "n": "Produkcja olejów i pozostałych tłuszczów płynnych"
+  },
+  {
+    "s": "10.42",
+    "n": "Produkcja margaryny i podobnych tłuszczów jadalnych"
+  },
+  {
+    "s": "10.42.Z",
+    "n": "Produkcja margaryny i podobnych tłuszczów jadalnych"
+  },
+  {
+    "s": "10.5",
+    "n": "Wytwarzanie wyrobów mleczarskich i lodów jadalnych"
+  },
+  {
+    "s": "10.51",
+    "n": "Wytwarzanie wyrobów mleczarskich"
+  },
+  {
+    "s": "10.51.Z",
+    "n": "Wytwarzanie wyrobów mleczarskich"
+  },
+  {
+    "s": "10.52",
+    "n": "Produkcja lodów śmietankowych i pozostałych lodów jadalnych"
+  },
+  {
+    "s": "10.52.Z",
+    "n": "Produkcja lodów śmietankowych i pozostałych lodów jadalnych"
+  },
+  {
+    "s": "10.6",
+    "n": "Wytwarzanie produktów przemiału zbóż, skrobi i wyrobów skrobiowych"
+  },
+  {
+    "s": "10.61",
+    "n": "Wytwarzanie produktów przemiału zbóż"
+  },
+  {
+    "s": "10.61.Z",
+    "n": "Wytwarzanie produktów przemiału zbóż"
+  },
+  {
+    "s": "10.62",
+    "n": "Wytwarzanie skrobi i wyrobów skrobiowych"
+  },
+  {
+    "s": "10.62.Z",
+    "n": "Wytwarzanie skrobi i wyrobów skrobiowych"
+  },
+  {
+    "s": "10.7",
+    "n": "Produkcja wyrobów piekarniczych i mącznych"
+  },
+  {
+    "s": "10.71",
+    "n": "Produkcja pieczywa"
+  },
+  {
+    "s": "10.71.Z",
+    "n": "Produkcja pieczywa"
+  },
+  {
+    "s": "10.72",
+    "n": "Produkcja sucharów, herbatników, konserwowanych wyrobów ciastkarskich i ciastek"
+  },
+  {
+    "s": "10.72.Z",
+    "n": "Produkcja sucharów, herbatników, konserwowanych wyrobów ciastkarskich i ciastek"
+  },
+  {
+    "s": "10.73",
+    "n": "Produkcja wyrobów mącznych"
+  },
+  {
+    "s": "10.73.Z",
+    "n": "Produkcja wyrobów mącznych"
+  },
+  {
+    "s": "10.8",
+    "n": "Produkcja pozostałych artykułów spożywczych"
+  },
+  {
+    "s": "10.81",
+    "n": "Produkcja cukru"
+  },
+  {
+    "s": "10.81.Z",
+    "n": "Produkcja cukru"
+  },
+  {
+    "s": "10.82",
+    "n": "Produkcja kakao, czekolady i wyrobów cukierniczych"
+  },
+  {
+    "s": "10.82.Z",
+    "n": "Produkcja kakao, czekolady i wyrobów cukierniczych"
+  },
+  {
+    "s": "10.83",
+    "n": "Przetwórstwo herbaty i kawy"
+  },
+  {
+    "s": "10.83.Z",
+    "n": "Przetwórstwo herbaty i kawy"
+  },
+  {
+    "s": "10.84",
+    "n": "Produkcja przypraw"
+  },
+  {
+    "s": "10.84.Z",
+    "n": "Produkcja przypraw"
+  },
+  {
+    "s": "10.85",
+    "n": "Wytwarzanie gotowych posiłków i dań"
+  },
+  {
+    "s": "10.85.Z",
+    "n": "Wytwarzanie gotowych posiłków i dań"
+  },
+  {
+    "s": "10.86",
+    "n": "Produkcja artykułów spożywczych homogenizowanych i żywności dietetycznej"
+  },
+  {
+    "s": "10.86.Z",
+    "n": "Produkcja artykułów spożywczych homogenizowanych i żywności dietetycznej"
+  },
+  {
+    "s": "10.89",
+    "n": "Produkcja pozostałych artykułów spożywczych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "10.89.A",
+    "n": "Produkcja suplementów diety"
+  },
+  {
+    "s": "10.89.B",
+    "n": "Produkcja substytutów mięsa"
+  },
+  {
+    "s": "10.89.C",
+    "n": "Produkcja roślinnych substytutów dla jaj, nabiału i innych produktów mlecznych, z wyłączeniem napojów"
+  },
+  {
+    "s": "10.89.D",
+    "n": "Produkcja pozostałych artykułów spożywczych, z wyłączeniem suplementów diety, substytutów mięsa, roślinnych substytutów dla jaj, nabiału i innych produktów mlecznych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "10.9",
+    "n": "Produkcja gotowej paszy i karmy dla zwierząt"
+  },
+  {
+    "s": "10.91",
+    "n": "Produkcja gotowej paszy dla zwierząt gospodarskich"
+  },
+  {
+    "s": "10.91.Z",
+    "n": "Produkcja gotowej paszy dla zwierząt gospodarskich"
+  },
+  {
+    "s": "10.92",
+    "n": "Produkcja gotowej karmy dla zwierząt domowych"
+  },
+  {
+    "s": "10.92.Z",
+    "n": "Produkcja gotowej karmy dla zwierząt domowych"
+  },
+  {
+    "s": "11",
+    "n": "Produkcja napojów"
+  },
+  {
+    "s": "11.0",
+    "n": "Produkcja napojów"
+  },
+  {
+    "s": "11.01",
+    "n": "Destylowanie, rektyfikowanie i mieszanie alkoholi"
+  },
+  {
+    "s": "11.01.Z",
+    "n": "Destylowanie, rektyfikowanie i mieszanie alkoholi"
+  },
+  {
+    "s": "11.02",
+    "n": "Produkcja win gronowych"
+  },
+  {
+    "s": "11.02.Z",
+    "n": "Produkcja win gronowych"
+  },
+  {
+    "s": "11.03",
+    "n": "Produkcja cydru i pozostałych owocowych napojów fermentowanych"
+  },
+  {
+    "s": "11.03.Z",
+    "n": "Produkcja cydru i pozostałych owocowych napojów fermentowanych"
+  },
+  {
+    "s": "11.04",
+    "n": "Produkcja pozostałych niedestylowanych napojów fermentowanych"
+  },
+  {
+    "s": "11.04.Z",
+    "n": "Produkcja pozostałych niedestylowanych napojów fermentowanych"
+  },
+  {
+    "s": "11.05",
+    "n": "Produkcja piwa"
+  },
+  {
+    "s": "11.05.Z",
+    "n": "Produkcja piwa"
+  },
+  {
+    "s": "11.06",
+    "n": "Produkcja słodu"
+  },
+  {
+    "s": "11.06.Z",
+    "n": "Produkcja słodu"
+  },
+  {
+    "s": "11.07",
+    "n": "Produkcja napojów bezalkoholowych i wód butelkowanych"
+  },
+  {
+    "s": "11.07.Z",
+    "n": "Produkcja napojów bezalkoholowych i wód butelkowanych"
+  },
+  {
+    "s": "12",
+    "n": "Produkcja wyrobów tytoniowych"
+  },
+  {
+    "s": "12.0",
+    "n": "Produkcja wyrobów tytoniowych"
+  },
+  {
+    "s": "12.00",
+    "n": "Produkcja wyrobów tytoniowych"
+  },
+  {
+    "s": "12.00.Z",
+    "n": "Produkcja wyrobów tytoniowych"
+  },
+  {
+    "s": "13",
+    "n": "Produkcja wyrobów tekstylnych"
+  },
+  {
+    "s": "13.1",
+    "n": "Przygotowanie i przędzenie włókien tekstylnych"
+  },
+  {
+    "s": "13.10",
+    "n": "Przygotowanie i przędzenie włókien tekstylnych"
+  },
+  {
+    "s": "13.10.Z",
+    "n": "Przygotowanie i przędzenie włókien tekstylnych"
+  },
+  {
+    "s": "13.2",
+    "n": "Produkcja tkanin"
+  },
+  {
+    "s": "13.20",
+    "n": "Produkcja tkanin"
+  },
+  {
+    "s": "13.20.Z",
+    "n": "Produkcja tkanin"
+  },
+  {
+    "s": "13.3",
+    "n": "Wykończanie wyrobów tekstylnych"
+  },
+  {
+    "s": "13.30",
+    "n": "Wykończanie wyrobów tekstylnych"
+  },
+  {
+    "s": "13.30.Z",
+    "n": "Wykończanie wyrobów tekstylnych"
+  },
+  {
+    "s": "13.9",
+    "n": "Produkcja pozostałych wyrobów tekstylnych"
+  },
+  {
+    "s": "13.91",
+    "n": "Produkcja dzianin metrażowych"
+  },
+  {
+    "s": "13.91.Z",
+    "n": "Produkcja dzianin metrażowych"
+  },
+  {
+    "s": "13.92",
+    "n": "Produkcja wyrobów tekstylnych dla gospodarstw domowych i gotowych artykułów wyposażenia wnętrz"
+  },
+  {
+    "s": "13.92.Z",
+    "n": "Produkcja wyrobów tekstylnych dla gospodarstw domowych i gotowych artykułów wyposażenia wnętrz"
+  },
+  {
+    "s": "13.93",
+    "n": "Produkcja dywanów i chodników"
+  },
+  {
+    "s": "13.93.Z",
+    "n": "Produkcja dywanów i chodników"
+  },
+  {
+    "s": "13.94",
+    "n": "Produkcja wyrobów powroźniczych, lin, szpagatów i wyrobów sieciowych"
+  },
+  {
+    "s": "13.94.Z",
+    "n": "Produkcja wyrobów powroźniczych, lin, szpagatów i wyrobów sieciowych"
+  },
+  {
+    "s": "13.95",
+    "n": "Produkcja włóknin i wyrobów wykonanych z włókniny"
+  },
+  {
+    "s": "13.95.Z",
+    "n": "Produkcja włóknin i wyrobów wykonanych z włókniny"
+  },
+  {
+    "s": "13.96",
+    "n": "Produkcja pozostałych technicznych i przemysłowych wyrobów tekstylnych"
+  },
+  {
+    "s": "13.96.Z",
+    "n": "Produkcja pozostałych technicznych i przemysłowych wyrobów tekstylnych"
+  },
+  {
+    "s": "13.99",
+    "n": "Produkcja pozostałych wyrobów tekstylnych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "13.99.Z",
+    "n": "Produkcja pozostałych wyrobów tekstylnych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "14",
+    "n": "Produkcja odzieży"
+  },
+  {
+    "s": "14.1",
+    "n": "Produkcja odzieży dzianej"
+  },
+  {
+    "s": "14.10",
+    "n": "Produkcja odzieży dzianej"
+  },
+  {
+    "s": "14.10.Z",
+    "n": "Produkcja odzieży dzianej"
+  },
+  {
+    "s": "14.2",
+    "n": "Produkcja pozostałej odzieży i dodatków do odzieży"
+  },
+  {
+    "s": "14.21",
+    "n": "Produkcja odzieży wierzchniej"
+  },
+  {
+    "s": "14.21.Z",
+    "n": "Produkcja odzieży wierzchniej"
+  },
+  {
+    "s": "14.22",
+    "n": "Produkcja bielizny"
+  },
+  {
+    "s": "14.22.Z",
+    "n": "Produkcja bielizny"
+  },
+  {
+    "s": "14.23",
+    "n": "Produkcja odzieży roboczej"
+  },
+  {
+    "s": "14.23.Z",
+    "n": "Produkcja odzieży roboczej"
+  },
+  {
+    "s": "14.24",
+    "n": "Produkcja odzieży skórzanej i wyrobów futrzarskich"
+  },
+  {
+    "s": "14.24.Z",
+    "n": "Produkcja odzieży skórzanej i wyrobów futrzarskich"
+  },
+  {
+    "s": "14.29",
+    "n": "Produkcja pozostałej odzieży i dodatków do odzieży, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "14.29.Z",
+    "n": "Produkcja pozostałej odzieży i dodatków do odzieży, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "15",
+    "n": "Produkcja skór i wyrobów ze skór wyprawionych, produkcja podobnych wyrobów z innych materiałów"
+  },
+  {
+    "s": "15.1",
+    "n": "Garbowanie, barwienie, wyprawa skór, w tym futerkowych"
+  },
+  {
+    "s": "15.11",
+    "n": "Garbowanie, barwienie, wyprawa skór, w tym futerkowych"
+  },
+  {
+    "s": "15.11.Z",
+    "n": "Garbowanie, barwienie, wyprawa skór, w tym futerkowych"
+  },
+  {
+    "s": "15.12",
+    "n": "Produkcja toreb bagażowych, toreb ręcznych i podobnych wyrobów kaletniczych"
+  },
+  {
+    "s": "15.12.Z",
+    "n": "Produkcja toreb bagażowych, toreb ręcznych i podobnych wyrobów kaletniczych"
+  },
+  {
+    "s": "15.2",
+    "n": "Produkcja obuwia"
+  },
+  {
+    "s": "15.20",
+    "n": "Produkcja obuwia"
+  },
+  {
+    "s": "15.20.Z",
+    "n": "Produkcja obuwia"
+  },
+  {
+    "s": "16",
+    "n": "Produkcja wyrobów z drewna i korka, z wyłączeniem mebli"
+  },
+  {
+    "s": "16.1",
+    "n": "Produkcja wyrobów tartacznych"
+  },
+  {
+    "s": "16.11",
+    "n": "Produkcja wyrobów tartacznych"
+  },
+  {
+    "s": "16.11.Z",
+    "n": "Produkcja wyrobów tartacznych"
+  },
+  {
+    "s": "16.12",
+    "n": "Obróbka i wykończanie wyrobów tartacznych"
+  },
+  {
+    "s": "16.12.Z",
+    "n": "Obróbka i wykończanie wyrobów tartacznych"
+  },
+  {
+    "s": "16.2",
+    "n": "Produkcja wyrobów z drewna, korka, słomy i materiałów używanych do wyplatania"
+  },
+  {
+    "s": "16.21",
+    "n": "Produkcja arkuszy fornirowych i płyt wykonanych na bazie drewna"
+  },
+  {
+    "s": "16.21.Z",
+    "n": "Produkcja arkuszy fornirowych i płyt wykonanych na bazie drewna"
+  },
+  {
+    "s": "16.22",
+    "n": "Produkcja gotowych parkietów podłogowych"
+  },
+  {
+    "s": "16.22.Z",
+    "n": "Produkcja gotowych parkietów podłogowych"
+  },
+  {
+    "s": "16.23",
+    "n": "Produkcja pozostałych wyrobów stolarskich i ciesielskich dla budownictwa"
+  },
+  {
+    "s": "16.23.Z",
+    "n": "Produkcja pozostałych wyrobów stolarskich i ciesielskich dla budownictwa"
+  },
+  {
+    "s": "16.24",
+    "n": "Produkcja opakowań drewnianych"
+  },
+  {
+    "s": "16.24.Z",
+    "n": "Produkcja opakowań drewnianych"
+  },
+  {
+    "s": "16.25",
+    "n": "Produkcja drzwi i okien z drewna"
+  },
+  {
+    "s": "16.25.Z",
+    "n": "Produkcja drzwi i okien z drewna"
+  },
+  {
+    "s": "16.26",
+    "n": "Produkcja paliw stałych z biomasy roślinnej"
+  },
+  {
+    "s": "16.26.Z",
+    "n": "Produkcja paliw stałych z biomasy roślinnej"
+  },
+  {
+    "s": "16.27",
+    "n": "Wykończanie wyrobów drewnianych"
+  },
+  {
+    "s": "16.27.Z",
+    "n": "Wykończanie wyrobów drewnianych"
+  },
+  {
+    "s": "16.28",
+    "n": "Produkcja pozostałych wyrobów z drewna oraz wyrobów z korka, słomy i materiałów używanych do wyplatania"
+  },
+  {
+    "s": "16.28.Z",
+    "n": "Produkcja pozostałych wyrobów z drewna oraz wyrobów z korka, słomy i materiałów używanych do wyplatania"
+  },
+  {
+    "s": "17",
+    "n": "Produkcja papieru i wyrobów z papieru"
+  },
+  {
+    "s": "17.1",
+    "n": "Produkcja masy włóknistej, papieru i tektury"
+  },
+  {
+    "s": "17.11",
+    "n": "Produkcja masy włóknistej"
+  },
+  {
+    "s": "17.11.Z",
+    "n": "Produkcja masy włóknistej"
+  },
+  {
+    "s": "17.12",
+    "n": "Produkcja papieru i tektury"
+  },
+  {
+    "s": "17.12.Z",
+    "n": "Produkcja papieru i tektury"
+  },
+  {
+    "s": "17.2",
+    "n": "Produkcja wyrobów z papieru i tektury"
+  },
+  {
+    "s": "17.21",
+    "n": "Produkcja papieru falistego, tektury falistej oraz opakowań z papieru i tektury"
+  },
+  {
+    "s": "17.21.Z",
+    "n": "Produkcja papieru falistego, tektury falistej oraz opakowań z papieru i tektury"
+  },
+  {
+    "s": "17.22",
+    "n": "Produkcja artykułów gospodarstwa domowego, toaletowych i sanitarnych"
+  },
+  {
+    "s": "17.22.Z",
+    "n": "Produkcja artykułów gospodarstwa domowego, toaletowych i sanitarnych"
+  },
+  {
+    "s": "17.23",
+    "n": "Produkcja artykułów papierniczych"
+  },
+  {
+    "s": "17.23.Z",
+    "n": "Produkcja artykułów papierniczych"
+  },
+  {
+    "s": "17.24",
+    "n": "Produkcja tapet"
+  },
+  {
+    "s": "17.24.Z",
+    "n": "Produkcja tapet"
+  },
+  {
+    "s": "17.25",
+    "n": "Produkcja pozostałych wyrobów z papieru i tektury"
+  },
+  {
+    "s": "17.25.Z",
+    "n": "Produkcja pozostałych wyrobów z papieru i tektury"
+  },
+  {
+    "s": "18",
+    "n": "Poligrafia i reprodukcja zapisanych nośników informacji"
+  },
+  {
+    "s": "18.1",
+    "n": "Drukowanie i działalność usługowa związana z poligrafią"
+  },
+  {
+    "s": "18.11",
+    "n": "Drukowanie gazet"
+  },
+  {
+    "s": "18.11.Z",
+    "n": "Drukowanie gazet"
+  },
+  {
+    "s": "18.12",
+    "n": "Pozostałe drukowanie"
+  },
+  {
+    "s": "18.12.Z",
+    "n": "Pozostałe drukowanie"
+  },
+  {
+    "s": "18.13",
+    "n": "Działalność usługowa związana z przygotowywaniem do druku"
+  },
+  {
+    "s": "18.13.Z",
+    "n": "Działalność usługowa związana z przygotowywaniem do druku"
+  },
+  {
+    "s": "18.14",
+    "n": "Introligatorstwo i podobne usługi"
+  },
+  {
+    "s": "18.14.Z",
+    "n": "Introligatorstwo i podobne usługi"
+  },
+  {
+    "s": "18.2",
+    "n": "Reprodukcja zapisanych nośników informacji"
+  },
+  {
+    "s": "18.20",
+    "n": "Reprodukcja zapisanych nośników informacji"
+  },
+  {
+    "s": "18.20.Z",
+    "n": "Reprodukcja zapisanych nośników informacji"
+  },
+  {
+    "s": "19",
+    "n": "Wytwarzanie i przetwarzanie koksu i produktów rafinacji ropy naftowej"
+  },
+  {
+    "s": "19.1",
+    "n": "Wytwarzanie i przetwarzanie koksu"
+  },
+  {
+    "s": "19.10",
+    "n": "Wytwarzanie i przetwarzanie koksu"
+  },
+  {
+    "s": "19.10.Z",
+    "n": "Wytwarzanie i przetwarzanie koksu"
+  },
+  {
+    "s": "19.2",
+    "n": "Wytwarzanie i przetwarzanie produktów rafinacji ropy naftowej oraz produktów z paliw kopalnych"
+  },
+  {
+    "s": "19.20",
+    "n": "Wytwarzanie i przetwarzanie produktów rafinacji ropy naftowej oraz produktów z paliw kopalnych"
+  },
+  {
+    "s": "19.20.Z",
+    "n": "Wytwarzanie i przetwarzanie produktów rafinacji ropy naftowej oraz produktów z paliw kopalnych"
+  },
+  {
+    "s": "20",
+    "n": "Produkcja chemikaliów i wyrobów chemicznych"
+  },
+  {
+    "s": "20.1",
+    "n": "Produkcja podstawowych chemikaliów, nawozów i związków azotowych, tworzyw sztucznych i kauczuku syntetycznego w formach podstawowych"
+  },
+  {
+    "s": "20.11",
+    "n": "Produkcja gazów technicznych"
+  },
+  {
+    "s": "20.11.Z",
+    "n": "Produkcja gazów technicznych"
+  },
+  {
+    "s": "20.12",
+    "n": "Produkcja barwników i pigmentów"
+  },
+  {
+    "s": "20.12.Z",
+    "n": "Produkcja barwników i pigmentów"
+  },
+  {
+    "s": "20.13",
+    "n": "Produkcja pozostałych podstawowych chemikaliów nieorganicznych"
+  },
+  {
+    "s": "20.13.Z",
+    "n": "Produkcja pozostałych podstawowych chemikaliów nieorganicznych"
+  },
+  {
+    "s": "20.14",
+    "n": "Produkcja pozostałych podstawowych chemikaliów organicznych"
+  },
+  {
+    "s": "20.14.Z",
+    "n": "Produkcja pozostałych podstawowych chemikaliów organicznych"
+  },
+  {
+    "s": "20.15",
+    "n": "Produkcja nawozów i związków azotowych"
+  },
+  {
+    "s": "20.15.Z",
+    "n": "Produkcja nawozów i związków azotowych"
+  },
+  {
+    "s": "20.16",
+    "n": "Produkcja tworzyw sztucznych w formach podstawowych"
+  },
+  {
+    "s": "20.16.Z",
+    "n": "Produkcja tworzyw sztucznych w formach podstawowych"
+  },
+  {
+    "s": "20.17",
+    "n": "Produkcja kauczuku syntetycznego w formach podstawowych"
+  },
+  {
+    "s": "20.17.Z",
+    "n": "Produkcja kauczuku syntetycznego w formach podstawowych"
+  },
+  {
+    "s": "20.2",
+    "n": "Produkcja pestycydów, środków dezynfekujących i pozostałych środków agrochemicznych"
+  },
+  {
+    "s": "20.20",
+    "n": "Produkcja pestycydów, środków dezynfekujących i pozostałych środków agrochemicznych"
+  },
+  {
+    "s": "20.20.A",
+    "n": "Produkcja pestycydów"
+  },
+  {
+    "s": "20.20.B",
+    "n": "Produkcja środków dezynfekujących"
+  },
+  {
+    "s": "20.20.C",
+    "n": "Produkcja pozostałych środków agrochemicznych"
+  },
+  {
+    "s": "20.3",
+    "n": "Produkcja farb, lakierów i podobnych powłok, farb drukarskich i mas uszczelniających"
+  },
+  {
+    "s": "20.30",
+    "n": "Produkcja farb, lakierów i podobnych powłok, farb drukarskich i mas uszczelniających"
+  },
+  {
+    "s": "20.30.Z",
+    "n": "Produkcja farb, lakierów i podobnych powłok, farb drukarskich i mas uszczelniających"
+  },
+  {
+    "s": "20.4",
+    "n": "Produkcja środków piorących, myjących i czyszczących"
+  },
+  {
+    "s": "20.41",
+    "n": "Produkcja mydła i detergentów, środków myjących i czyszczących"
+  },
+  {
+    "s": "20.41.Z",
+    "n": "Produkcja mydła i detergentów, środków myjących i czyszczących"
+  },
+  {
+    "s": "20.42",
+    "n": "Produkcja wyrobów kosmetycznych i toaletowych"
+  },
+  {
+    "s": "20.42.Z",
+    "n": "Produkcja wyrobów kosmetycznych i toaletowych"
+  },
+  {
+    "s": "20.5",
+    "n": "Produkcja pozostałych wyrobów chemicznych"
+  },
+  {
+    "s": "20.51",
+    "n": "Produkcja biopaliw płynnych"
+  },
+  {
+    "s": "20.51.Z",
+    "n": "Produkcja biopaliw płynnych"
+  },
+  {
+    "s": "20.59",
+    "n": "Produkcja pozostałych wyrobów chemicznych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "20.59.Z",
+    "n": "Produkcja pozostałych wyrobów chemicznych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "20.6",
+    "n": "Produkcja włókien chemicznych"
+  },
+  {
+    "s": "20.60",
+    "n": "Produkcja włókien chemicznych"
+  },
+  {
+    "s": "20.60.Z",
+    "n": "Produkcja włókien chemicznych"
+  },
+  {
+    "s": "21",
+    "n": "Produkcja podstawowych substancji farmaceutycznych oraz leków i pozostałych wyrobów farmaceutycznych"
+  },
+  {
+    "s": "21.1",
+    "n": "Produkcja podstawowych substancji farmaceutycznych"
+  },
+  {
+    "s": "21.10",
+    "n": "Produkcja podstawowych substancji farmaceutycznych"
+  },
+  {
+    "s": "21.10.Z",
+    "n": "Produkcja podstawowych substancji farmaceutycznych"
+  },
+  {
+    "s": "21.2",
+    "n": "Produkcja leków i pozostałych wyrobów farmaceutycznych"
+  },
+  {
+    "s": "21.20",
+    "n": "Produkcja leków i pozostałych wyrobów farmaceutycznych"
+  },
+  {
+    "s": "21.20.Z",
+    "n": "Produkcja leków i pozostałych wyrobów farmaceutycznych"
+  },
+  {
+    "s": "22",
+    "n": "Produkcja wyrobów z gumy i tworzyw sztucznych"
+  },
+  {
+    "s": "22.1",
+    "n": "Produkcja wyrobów z gumy"
+  },
+  {
+    "s": "22.11",
+    "n": "Produkcja, bieżnikowanie i regenerowanie opon z gumy oraz produkcja dętek"
+  },
+  {
+    "s": "22.11.Z",
+    "n": "Produkcja, bieżnikowanie i regenerowanie opon z gumy oraz produkcja dętek"
+  },
+  {
+    "s": "22.12",
+    "n": "Produkcja pozostałych wyrobów z gumy"
+  },
+  {
+    "s": "22.12.Z",
+    "n": "Produkcja pozostałych wyrobów z gumy"
+  },
+  {
+    "s": "22.2",
+    "n": "Produkcja wyrobów z tworzyw sztucznych"
+  },
+  {
+    "s": "22.21",
+    "n": "Produkcja płyt, arkuszy, rur i kształtowników z tworzyw sztucznych"
+  },
+  {
+    "s": "22.21.Z",
+    "n": "Produkcja płyt, arkuszy, rur i kształtowników z tworzyw sztucznych"
+  },
+  {
+    "s": "22.22",
+    "n": "Produkcja opakowań z tworzyw sztucznych"
+  },
+  {
+    "s": "22.22.Z",
+    "n": "Produkcja opakowań z tworzyw sztucznych"
+  },
+  {
+    "s": "22.23",
+    "n": "Produkcja drzwi i okien z tworzyw sztucznych"
+  },
+  {
+    "s": "22.23.Z",
+    "n": "Produkcja drzwi i okien z tworzyw sztucznych"
+  },
+  {
+    "s": "22.24",
+    "n": "Produkcja wyrobów dla budownictwa z tworzyw sztucznych"
+  },
+  {
+    "s": "22.24.Z",
+    "n": "Produkcja wyrobów dla budownictwa z tworzyw sztucznych"
+  },
+  {
+    "s": "22.25",
+    "n": "Obróbka i wykończanie wyrobów z tworzyw sztucznych"
+  },
+  {
+    "s": "22.25.Z",
+    "n": "Obróbka i wykończanie wyrobów z tworzyw sztucznych"
+  },
+  {
+    "s": "22.26",
+    "n": "Produkcja pozostałych wyrobów z tworzyw sztucznych"
+  },
+  {
+    "s": "22.26.Z",
+    "n": "Produkcja pozostałych wyrobów z tworzyw sztucznych"
+  },
+  {
+    "s": "23",
+    "n": "Produkcja wyrobów z pozostałych mineralnych surowców niemetalicznych"
+  },
+  {
+    "s": "23.1",
+    "n": "Produkcja szkła i wyrobów ze szkła"
+  },
+  {
+    "s": "23.11",
+    "n": "Produkcja szkła płaskiego"
+  },
+  {
+    "s": "23.11.Z",
+    "n": "Produkcja szkła płaskiego"
+  },
+  {
+    "s": "23.12",
+    "n": "Kształtowanie i obróbka szkła płaskiego"
+  },
+  {
+    "s": "23.12.Z",
+    "n": "Kształtowanie i obróbka szkła płaskiego"
+  },
+  {
+    "s": "23.13",
+    "n": "Produkcja szkła gospodarczego"
+  },
+  {
+    "s": "23.13.Z",
+    "n": "Produkcja szkła gospodarczego"
+  },
+  {
+    "s": "23.14",
+    "n": "Produkcja włókien szklanych"
+  },
+  {
+    "s": "23.14.Z",
+    "n": "Produkcja włókien szklanych"
+  },
+  {
+    "s": "23.15",
+    "n": "Produkcja i obróbka pozostałego szkła, włączając szkło techniczne"
+  },
+  {
+    "s": "23.15.Z",
+    "n": "Produkcja i obróbka pozostałego szkła, włączając szkło techniczne"
+  },
+  {
+    "s": "23.2",
+    "n": "Produkcja wyrobów ogniotrwałych"
+  },
+  {
+    "s": "23.20",
+    "n": "Produkcja wyrobów ogniotrwałych"
+  },
+  {
+    "s": "23.20.Z",
+    "n": "Produkcja wyrobów ogniotrwałych"
+  },
+  {
+    "s": "23.3",
+    "n": "Produkcja ceramicznych materiałów budowlanych"
+  },
+  {
+    "s": "23.31",
+    "n": "Produkcja ceramicznych kafli i płytek"
+  },
+  {
+    "s": "23.31.Z",
+    "n": "Produkcja ceramicznych kafli i płytek"
+  },
+  {
+    "s": "23.32",
+    "n": "Produkcja cegieł, dachówek i materiałów budowlanych, z wypalanej gliny"
+  },
+  {
+    "s": "23.32.Z",
+    "n": "Produkcja cegieł, dachówek i materiałów budowlanych, z wypalanej gliny"
+  },
+  {
+    "s": "23.4",
+    "n": "Produkcja pozostałych wyrobów z porcelany i ceramiki"
+  },
+  {
+    "s": "23.41",
+    "n": "Produkcja ceramicznych wyrobów stołowych i ozdobnych"
+  },
+  {
+    "s": "23.41.Z",
+    "n": "Produkcja ceramicznych wyrobów stołowych i ozdobnych"
+  },
+  {
+    "s": "23.42",
+    "n": "Produkcja ceramicznych wyrobów sanitarnych"
+  },
+  {
+    "s": "23.42.Z",
+    "n": "Produkcja ceramicznych wyrobów sanitarnych"
+  },
+  {
+    "s": "23.43",
+    "n": "Produkcja ceramicznych izolatorów i osłon izolacyjnych"
+  },
+  {
+    "s": "23.43.Z",
+    "n": "Produkcja ceramicznych izolatorów i osłon izolacyjnych"
+  },
+  {
+    "s": "23.44",
+    "n": "Produkcja pozostałych technicznych wyrobów ceramicznych"
+  },
+  {
+    "s": "23.44.Z",
+    "n": "Produkcja pozostałych technicznych wyrobów ceramicznych"
+  },
+  {
+    "s": "23.45",
+    "n": "Produkcja pozostałych wyrobów ceramicznych"
+  },
+  {
+    "s": "23.45.Z",
+    "n": "Produkcja pozostałych wyrobów ceramicznych"
+  },
+  {
+    "s": "23.5",
+    "n": "Produkcja cementu, wapna i gipsu"
+  },
+  {
+    "s": "23.51",
+    "n": "Produkcja cementu"
+  },
+  {
+    "s": "23.51.Z",
+    "n": "Produkcja cementu"
+  },
+  {
+    "s": "23.52",
+    "n": "Produkcja wapna i gipsu"
+  },
+  {
+    "s": "23.52.Z",
+    "n": "Produkcja wapna i gipsu"
+  },
+  {
+    "s": "23.6",
+    "n": "Produkcja wyrobów z betonu, cementu i gipsu"
+  },
+  {
+    "s": "23.61",
+    "n": "Produkcja wyrobów budowlanych z betonu"
+  },
+  {
+    "s": "23.61.Z",
+    "n": "Produkcja wyrobów budowlanych z betonu"
+  },
+  {
+    "s": "23.62",
+    "n": "Produkcja wyrobów budowlanych z gipsu"
+  },
+  {
+    "s": "23.62.Z",
+    "n": "Produkcja wyrobów budowlanych z gipsu"
+  },
+  {
+    "s": "23.63",
+    "n": "Produkcja masy betonowej prefabrykowanej"
+  },
+  {
+    "s": "23.63.Z",
+    "n": "Produkcja masy betonowej prefabrykowanej"
+  },
+  {
+    "s": "23.64",
+    "n": "Produkcja zaprawy murarskiej"
+  },
+  {
+    "s": "23.64.Z",
+    "n": "Produkcja zaprawy murarskiej"
+  },
+  {
+    "s": "23.65",
+    "n": "Produkcja cementu wzmocnionego włóknem"
+  },
+  {
+    "s": "23.65.Z",
+    "n": "Produkcja cementu wzmocnionego włóknem"
+  },
+  {
+    "s": "23.66",
+    "n": "Produkcja pozostałych wyrobów z betonu, cementu i gipsu"
+  },
+  {
+    "s": "23.66.Z",
+    "n": "Produkcja pozostałych wyrobów z betonu, cementu i gipsu"
+  },
+  {
+    "s": "23.7",
+    "n": "Cięcie, formowanie i wykończanie kamienia"
+  },
+  {
+    "s": "23.70",
+    "n": "Cięcie, formowanie i wykończanie kamienia"
+  },
+  {
+    "s": "23.70.A",
+    "n": "Produkcja nagrobków, grobowców i płyt nagrobnych z kamienia"
+  },
+  {
+    "s": "23.70.B",
+    "n": "Produkcja pozostałych wyrobów z kamienia oraz cięcie, formowanie i wykończanie kamienia"
+  },
+  {
+    "s": "23.9",
+    "n": "Produkcja wyrobów ściernych i wyrobów z mineralnych surowców niemetalicznych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "23.91",
+    "n": "Produkcja wyrobów ściernych"
+  },
+  {
+    "s": "23.91.Z",
+    "n": "Produkcja wyrobów ściernych"
+  },
+  {
+    "s": "23.99",
+    "n": "Produkcja pozostałych wyrobów z mineralnych surowców niemetalicznych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "23.99.Z",
+    "n": "Produkcja pozostałych wyrobów z mineralnych surowców niemetalicznych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "24",
+    "n": "Produkcja metali"
+  },
+  {
+    "s": "24.1",
+    "n": "Produkcja surówki, żelazostopów, żeliwa i stali oraz wyrobów hutniczych"
+  },
+  {
+    "s": "24.10",
+    "n": "Produkcja surówki, żelazostopów, żeliwa i stali oraz wyrobów hutniczych"
+  },
+  {
+    "s": "24.10.Z",
+    "n": "Produkcja surówki, żelazostopów, żeliwa i stali oraz wyrobów hutniczych"
+  },
+  {
+    "s": "24.2",
+    "n": "Produkcja rur, przewodów, kształtowników zamkniętych i łączników, ze stali"
+  },
+  {
+    "s": "24.20",
+    "n": "Produkcja rur, przewodów, kształtowników zamkniętych i łączników, ze stali"
+  },
+  {
+    "s": "24.20.Z",
+    "n": "Produkcja rur, przewodów, kształtowników zamkniętych i łączników, ze stali"
+  },
+  {
+    "s": "24.3",
+    "n": "Produkcja pozostałych wyrobów ze stali poddanej wstępnej obróbce"
+  },
+  {
+    "s": "24.31",
+    "n": "Produkcja prętów ciągnionych na zimno"
+  },
+  {
+    "s": "24.31.Z",
+    "n": "Produkcja prętów ciągnionych na zimno"
+  },
+  {
+    "s": "24.32",
+    "n": "Produkcja wyrobów płaskich walcowanych na zimno"
+  },
+  {
+    "s": "24.32.Z",
+    "n": "Produkcja wyrobów płaskich walcowanych na zimno"
+  },
+  {
+    "s": "24.33",
+    "n": "Produkcja wyrobów formowanych na zimno"
+  },
+  {
+    "s": "24.33.Z",
+    "n": "Produkcja wyrobów formowanych na zimno"
+  },
+  {
+    "s": "24.34",
+    "n": "Produkcja drutu"
+  },
+  {
+    "s": "24.34.Z",
+    "n": "Produkcja drutu"
+  },
+  {
+    "s": "24.4",
+    "n": "Produkcja metali szlachetnych i innych metali nieżelaznych"
+  },
+  {
+    "s": "24.41",
+    "n": "Produkcja metali szlachetnych"
+  },
+  {
+    "s": "24.41.Z",
+    "n": "Produkcja metali szlachetnych"
+  },
+  {
+    "s": "24.42",
+    "n": "Produkcja aluminium"
+  },
+  {
+    "s": "24.42.A",
+    "n": "Produkcja aluminium hutniczego"
+  },
+  {
+    "s": "24.42.B",
+    "n": "Produkcja wyrobów z aluminium i stopów aluminium"
+  },
+  {
+    "s": "24.43",
+    "n": "Produkcja ołowiu, cynku i cyny"
+  },
+  {
+    "s": "24.43.Z",
+    "n": "Produkcja ołowiu, cynku i cyny"
+  },
+  {
+    "s": "24.44",
+    "n": "Produkcja miedzi"
+  },
+  {
+    "s": "24.44.Z",
+    "n": "Produkcja miedzi"
+  },
+  {
+    "s": "24.45",
+    "n": "Produkcja pozostałych metali nieżelaznych"
+  },
+  {
+    "s": "24.45.Z",
+    "n": "Produkcja pozostałych metali nieżelaznych"
+  },
+  {
+    "s": "24.46",
+    "n": "Wytwarzanie paliw jądrowych"
+  },
+  {
+    "s": "24.46.Z",
+    "n": "Wytwarzanie paliw jądrowych"
+  },
+  {
+    "s": "24.5",
+    "n": "Odlewnictwo metali"
+  },
+  {
+    "s": "24.51",
+    "n": "Odlewnictwo żeliwa"
+  },
+  {
+    "s": "24.51.Z",
+    "n": "Odlewnictwo żeliwa"
+  },
+  {
+    "s": "24.52",
+    "n": "Odlewnictwo staliwa"
+  },
+  {
+    "s": "24.52.Z",
+    "n": "Odlewnictwo staliwa"
+  },
+  {
+    "s": "24.53",
+    "n": "Odlewnictwo metali lekkich"
+  },
+  {
+    "s": "24.53.Z",
+    "n": "Odlewnictwo metali lekkich"
+  },
+  {
+    "s": "24.54",
+    "n": "Odlewnictwo pozostałych metali nieżelaznych"
+  },
+  {
+    "s": "24.54.A",
+    "n": "Odlewnictwo miedzi i stopów miedzi"
+  },
+  {
+    "s": "24.54.B",
+    "n": "Odlewnictwo pozostałych metali nieżelaznych, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "25",
+    "n": "Produkcja metalowych wyrobów gotowych, z wyłączeniem maszyn i urządzeń"
+  },
+  {
+    "s": "25.1",
+    "n": "Produkcja metalowych elementów konstrukcyjnych"
+  },
+  {
+    "s": "25.11",
+    "n": "Produkcja konstrukcji metalowych i ich części"
+  },
+  {
+    "s": "25.11.Z",
+    "n": "Produkcja konstrukcji metalowych i ich części"
+  },
+  {
+    "s": "25.12",
+    "n": "Produkcja drzwi i okien z metalu"
+  },
+  {
+    "s": "25.12.Z",
+    "n": "Produkcja drzwi i okien z metalu"
+  },
+  {
+    "s": "25.2",
+    "n": "Produkcja zbiorników, cystern i pojemników metalowych"
+  },
+  {
+    "s": "25.21",
+    "n": "Produkcja grzejników centralnego ogrzewania, wytwornic pary i kotłów"
+  },
+  {
+    "s": "25.21.Z",
+    "n": "Produkcja grzejników centralnego ogrzewania, wytwornic pary i kotłów"
+  },
+  {
+    "s": "25.22",
+    "n": "Produkcja pozostałych zbiorników, cystern i pojemników metalowych"
+  },
+  {
+    "s": "25.22.Z",
+    "n": "Produkcja pozostałych zbiorników, cystern i pojemników metalowych"
+  },
+  {
+    "s": "25.3",
+    "n": "Produkcja broni i amunicji"
+  },
+  {
+    "s": "25.30",
+    "n": "Produkcja broni i amunicji"
+  },
+  {
+    "s": "25.30.Z",
+    "n": "Produkcja broni i amunicji"
+  },
+  {
+    "s": "25.4",
+    "n": "Kucie i formowanie metali oraz metalurgia proszków"
+  },
+  {
+    "s": "25.40",
+    "n": "Kucie i formowanie metali oraz metalurgia proszków"
+  },
+  {
+    "s": "25.40.Z",
+    "n": "Kucie i formowanie metali oraz metalurgia proszków"
+  },
+  {
+    "s": "25.5",
+    "n": "Obróbka metali i nakładanie powłok na metale"
+  },
+  {
+    "s": "25.51",
+    "n": "Nakładanie powłok na metale"
+  },
+  {
+    "s": "25.51.Z",
+    "n": "Nakładanie powłok na metale"
+  },
+  {
+    "s": "25.52",
+    "n": "Obróbka cieplna metali"
+  },
+  {
+    "s": "25.52.Z",
+    "n": "Obróbka cieplna metali"
+  },
+  {
+    "s": "25.53",
+    "n": "Obróbka mechaniczna elementów metalowych"
+  },
+  {
+    "s": "25.53.Z",
+    "n": "Obróbka mechaniczna elementów metalowych"
+  },
+  {
+    "s": "25.6",
+    "n": "Produkcja wyrobów nożowniczych, sztućców, narzędzi i wyrobów metalowych ogólnego przeznaczenia"
+  },
+  {
+    "s": "25.61",
+    "n": "Produkcja wyrobów nożowniczych i sztućców"
+  },
+  {
+    "s": "25.61.Z",
+    "n": "Produkcja wyrobów nożowniczych i sztućców"
+  },
+  {
+    "s": "25.62",
+    "n": "Produkcja zamków i zawiasów"
+  },
+  {
+    "s": "25.62.Z",
+    "n": "Produkcja zamków i zawiasów"
+  },
+  {
+    "s": "25.63",
+    "n": "Produkcja narzędzi"
+  },
+  {
+    "s": "25.63.Z",
+    "n": "Produkcja narzędzi"
+  },
+  {
+    "s": "25.9",
+    "n": "Produkcja pozostałych gotowych wyrobów metalowych"
+  },
+  {
+    "s": "25.91",
+    "n": "Produkcja pojemników metalowych"
+  },
+  {
+    "s": "25.91.Z",
+    "n": "Produkcja pojemników metalowych"
+  },
+  {
+    "s": "25.92",
+    "n": "Produkcja lekkich opakowań metalowych"
+  },
+  {
+    "s": "25.92.Z",
+    "n": "Produkcja lekkich opakowań metalowych"
+  },
+  {
+    "s": "25.93",
+    "n": "Produkcja wyrobów z drutu, łańcuchów i sprężyn"
+  },
+  {
+    "s": "25.93.Z",
+    "n": "Produkcja wyrobów z drutu, łańcuchów i sprężyn"
+  },
+  {
+    "s": "25.94",
+    "n": "Produkcja złączy i śrub"
+  },
+  {
+    "s": "25.94.Z",
+    "n": "Produkcja złączy i śrub"
+  },
+  {
+    "s": "25.99",
+    "n": "Produkcja pozostałych gotowych wyrobów metalowych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "25.99.Z",
+    "n": "Produkcja pozostałych gotowych wyrobów metalowych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "26",
+    "n": "Produkcja komputerów, wyrobów elektronicznych i optycznych"
+  },
+  {
+    "s": "26.1",
+    "n": "Produkcja elektronicznych elementów i obwodów drukowanych"
+  },
+  {
+    "s": "26.11",
+    "n": "Produkcja elementów elektronicznych"
+  },
+  {
+    "s": "26.11.Z",
+    "n": "Produkcja elementów elektronicznych"
+  },
+  {
+    "s": "26.12",
+    "n": "Produkcja elektronicznych obwodów drukowanych"
+  },
+  {
+    "s": "26.12.Z",
+    "n": "Produkcja elektronicznych obwodów drukowanych"
+  },
+  {
+    "s": "26.2",
+    "n": "Produkcja komputerów i urządzeń peryferyjnych"
+  },
+  {
+    "s": "26.20",
+    "n": "Produkcja komputerów i urządzeń peryferyjnych"
+  },
+  {
+    "s": "26.20.Z",
+    "n": "Produkcja komputerów i urządzeń peryferyjnych"
+  },
+  {
+    "s": "26.3",
+    "n": "Produkcja sprzętu (tele)komunikacyjnego"
+  },
+  {
+    "s": "26.30",
+    "n": "Produkcja sprzętu (tele)komunikacyjnego"
+  },
+  {
+    "s": "26.30.Z",
+    "n": "Produkcja sprzętu (tele)komunikacyjnego"
+  },
+  {
+    "s": "26.4",
+    "n": "Produkcja elektronicznego sprzętu powszechnego użytku"
+  },
+  {
+    "s": "26.40",
+    "n": "Produkcja elektronicznego sprzętu powszechnego użytku"
+  },
+  {
+    "s": "26.40.Z",
+    "n": "Produkcja elektronicznego sprzętu powszechnego użytku"
+  },
+  {
+    "s": "26.5",
+    "n": "Produkcja instrumentów i przyrządów pomiarowych, kontrolnych, zegarów i zegarków"
+  },
+  {
+    "s": "26.51",
+    "n": "Produkcja instrumentów i przyrządów pomiarowych, kontrolnych i nawigacyjnych"
+  },
+  {
+    "s": "26.51.Z",
+    "n": "Produkcja instrumentów i przyrządów pomiarowych, kontrolnych i nawigacyjnych"
+  },
+  {
+    "s": "26.52",
+    "n": "Produkcja zegarków i zegarów"
+  },
+  {
+    "s": "26.52.Z",
+    "n": "Produkcja zegarków i zegarów"
+  },
+  {
+    "s": "26.6",
+    "n": "Produkcja urządzeń napromieniowujących, sprzętu elektromedycznego i elektroterapeutycznego"
+  },
+  {
+    "s": "26.60",
+    "n": "Produkcja urządzeń napromieniowujących, sprzętu elektromedycznego i elektroterapeutycznego"
+  },
+  {
+    "s": "26.60.Z",
+    "n": "Produkcja urządzeń napromieniowujących, sprzętu elektromedycznego i elektroterapeutycznego"
+  },
+  {
+    "s": "26.7",
+    "n": "Produkcja instrumentów optycznych, niezapisanych magnetycznych i optycznych nośników informacji oraz sprzętu fotograficznego"
+  },
+  {
+    "s": "26.70",
+    "n": "Produkcja instrumentów optycznych, niezapisanych magnetycznych i optycznych nośników informacji oraz sprzętu fotograficznego"
+  },
+  {
+    "s": "26.70.Z",
+    "n": "Produkcja instrumentów optycznych, niezapisanych magnetycznych i optycznych nośników informacji oraz sprzętu fotograficznego"
+  },
+  {
+    "s": "27",
+    "n": "Produkcja urządzeń elektrycznych"
+  },
+  {
+    "s": "27.1",
+    "n": "Produkcja elektrycznych silników, prądnic, transformatorów, aparatury rozdzielczej i sterowniczej energii elektrycznej"
+  },
+  {
+    "s": "27.11",
+    "n": "Produkcja elektrycznych silników, prądnic i transformatorów"
+  },
+  {
+    "s": "27.11.Z",
+    "n": "Produkcja elektrycznych silników, prądnic i transformatorów"
+  },
+  {
+    "s": "27.12",
+    "n": "Produkcja aparatury rozdzielczej i sterowniczej energii elektrycznej"
+  },
+  {
+    "s": "27.12.Z",
+    "n": "Produkcja aparatury rozdzielczej i sterowniczej energii elektrycznej"
+  },
+  {
+    "s": "27.2",
+    "n": "Produkcja baterii i akumulatorów"
+  },
+  {
+    "s": "27.20",
+    "n": "Produkcja baterii i akumulatorów"
+  },
+  {
+    "s": "27.20.Z",
+    "n": "Produkcja baterii i akumulatorów"
+  },
+  {
+    "s": "27.3",
+    "n": "Produkcja izolowanych przewodów i kabli oraz sprzętu instalacyjnego"
+  },
+  {
+    "s": "27.31",
+    "n": "Produkcja kabli światłowodowych"
+  },
+  {
+    "s": "27.31.Z",
+    "n": "Produkcja kabli światłowodowych"
+  },
+  {
+    "s": "27.32",
+    "n": "Produkcja pozostałych elektronicznych i elektrycznych przewodów i kabli"
+  },
+  {
+    "s": "27.32.Z",
+    "n": "Produkcja pozostałych elektronicznych i elektrycznych przewodów i kabli"
+  },
+  {
+    "s": "27.33",
+    "n": "Produkcja sprzętu instalacyjnego"
+  },
+  {
+    "s": "27.33.Z",
+    "n": "Produkcja sprzętu instalacyjnego"
+  },
+  {
+    "s": "27.4",
+    "n": "Produkcja sprzętu oświetleniowego"
+  },
+  {
+    "s": "27.40",
+    "n": "Produkcja sprzętu oświetleniowego"
+  },
+  {
+    "s": "27.40.Z",
+    "n": "Produkcja sprzętu oświetleniowego"
+  },
+  {
+    "s": "27.5",
+    "n": "Produkcja sprzętu gospodarstwa domowego"
+  },
+  {
+    "s": "27.51",
+    "n": "Produkcja elektrycznego sprzętu gospodarstwa domowego"
+  },
+  {
+    "s": "27.51.Z",
+    "n": "Produkcja elektrycznego sprzętu gospodarstwa domowego"
+  },
+  {
+    "s": "27.52",
+    "n": "Produkcja nieelektrycznego sprzętu gospodarstwa domowego"
+  },
+  {
+    "s": "27.52.Z",
+    "n": "Produkcja nieelektrycznego sprzętu gospodarstwa domowego"
+  },
+  {
+    "s": "27.9",
+    "n": "Produkcja pozostałego sprzętu elektrycznego"
+  },
+  {
+    "s": "27.90",
+    "n": "Produkcja pozostałego sprzętu elektrycznego"
+  },
+  {
+    "s": "27.90.Z",
+    "n": "Produkcja pozostałego sprzętu elektrycznego"
+  },
+  {
+    "s": "28",
+    "n": "Produkcja maszyn i urządzeń, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "28.1",
+    "n": "Produkcja maszyn ogólnego przeznaczenia"
+  },
+  {
+    "s": "28.11",
+    "n": "Produkcja silników i turbin, z wyłączeniem silników lotniczych, samochodowych i motocyklowych"
+  },
+  {
+    "s": "28.11.Z",
+    "n": "Produkcja silników i turbin, z wyłączeniem silników lotniczych, samochodowych i motocyklowych"
+  },
+  {
+    "s": "28.12",
+    "n": "Produkcja sprzętu i wyposażenia do napędu hydraulicznego i pneumatycznego"
+  },
+  {
+    "s": "28.12.Z",
+    "n": "Produkcja sprzętu i wyposażenia do napędu hydraulicznego i pneumatycznego"
+  },
+  {
+    "s": "28.13",
+    "n": "Produkcja pozostałych pomp i sprężarek"
+  },
+  {
+    "s": "28.13.Z",
+    "n": "Produkcja pozostałych pomp i sprężarek"
+  },
+  {
+    "s": "28.14",
+    "n": "Produkcja pozostałych kurków i zaworów"
+  },
+  {
+    "s": "28.14.Z",
+    "n": "Produkcja pozostałych kurków i zaworów"
+  },
+  {
+    "s": "28.15",
+    "n": "Produkcja łożysk, kół zębatych, przekładni zębatych i elementów napędowych"
+  },
+  {
+    "s": "28.15.Z",
+    "n": "Produkcja łożysk, kół zębatych, przekładni zębatych i elementów napędowych"
+  },
+  {
+    "s": "28.2",
+    "n": "Produkcja pozostałych maszyn ogólnego przeznaczenia"
+  },
+  {
+    "s": "28.21",
+    "n": "Produkcja pieców, palenisk i stałych urządzeń grzewczych dla gospodarstw domowych"
+  },
+  {
+    "s": "28.21.Z",
+    "n": "Produkcja pieców, palenisk i stałych urządzeń grzewczych dla gospodarstw domowych"
+  },
+  {
+    "s": "28.22",
+    "n": "Produkcja urządzeń podnośnikowych i przeładunkowych"
+  },
+  {
+    "s": "28.22.Z",
+    "n": "Produkcja urządzeń podnośnikowych i przeładunkowych"
+  },
+  {
+    "s": "28.23",
+    "n": "Produkcja maszyn i sprzętu biurowego, z wyłączeniem komputerów i urządzeń peryferyjnych"
+  },
+  {
+    "s": "28.23.Z",
+    "n": "Produkcja maszyn i sprzętu biurowego, z wyłączeniem komputerów i urządzeń peryferyjnych"
+  },
+  {
+    "s": "28.24",
+    "n": "Produkcja narzędzi ręcznych mechanicznych"
+  },
+  {
+    "s": "28.24.Z",
+    "n": "Produkcja narzędzi ręcznych mechanicznych"
+  },
+  {
+    "s": "28.25",
+    "n": "Produkcja przemysłowych urządzeń chłodniczych, wentylacyjnych i klimatyzacyjnych"
+  },
+  {
+    "s": "28.25.Z",
+    "n": "Produkcja przemysłowych urządzeń chłodniczych, wentylacyjnych i klimatyzacyjnych"
+  },
+  {
+    "s": "28.29",
+    "n": "Produkcja pozostałych maszyn ogólnego przeznaczenia, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "28.29.Z",
+    "n": "Produkcja pozostałych maszyn ogólnego przeznaczenia, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "28.3",
+    "n": "Produkcja maszyn dla rolnictwa i leśnictwa"
+  },
+  {
+    "s": "28.30",
+    "n": "Produkcja maszyn dla rolnictwa i leśnictwa"
+  },
+  {
+    "s": "28.30.Z",
+    "n": "Produkcja maszyn dla rolnictwa i leśnictwa"
+  },
+  {
+    "s": "28.4",
+    "n": "Produkcja maszyn do formowania metalu i narzędzi mechanicznych"
+  },
+  {
+    "s": "28.41",
+    "n": "Produkcja maszyn do formowania metalu i obrabiarek do metalu"
+  },
+  {
+    "s": "28.41.Z",
+    "n": "Produkcja maszyn do formowania metalu i obrabiarek do metalu"
+  },
+  {
+    "s": "28.42",
+    "n": "Produkcja pozostałych narzędzi mechanicznych"
+  },
+  {
+    "s": "28.42.Z",
+    "n": "Produkcja pozostałych narzędzi mechanicznych"
+  },
+  {
+    "s": "28.9",
+    "n": "Produkcja pozostałych maszyn specjalnego przeznaczenia"
+  },
+  {
+    "s": "28.91",
+    "n": "Produkcja maszyn dla metalurgii"
+  },
+  {
+    "s": "28.91.Z",
+    "n": "Produkcja maszyn dla metalurgii"
+  },
+  {
+    "s": "28.92",
+    "n": "Produkcja maszyn dla górnictwa i do wydobywania oraz budownictwa"
+  },
+  {
+    "s": "28.92.Z",
+    "n": "Produkcja maszyn dla górnictwa i do wydobywania oraz budownictwa"
+  },
+  {
+    "s": "28.93",
+    "n": "Produkcja maszyn stosowanych w przetwórstwie żywności, tytoniu i produkcji napojów"
+  },
+  {
+    "s": "28.93.Z",
+    "n": "Produkcja maszyn stosowanych w przetwórstwie żywności, tytoniu i produkcji napojów"
+  },
+  {
+    "s": "28.94",
+    "n": "Produkcja maszyn dla przemysłu tekstylnego, odzieżowego i skórzanego"
+  },
+  {
+    "s": "28.94.Z",
+    "n": "Produkcja maszyn dla przemysłu tekstylnego, odzieżowego i skórzanego"
+  },
+  {
+    "s": "28.95",
+    "n": "Produkcja maszyn dla przemysłu papierniczego"
+  },
+  {
+    "s": "28.95.Z",
+    "n": "Produkcja maszyn dla przemysłu papierniczego"
+  },
+  {
+    "s": "28.96",
+    "n": "Produkcja maszyn do obróbki gumy lub tworzyw sztucznych"
+  },
+  {
+    "s": "28.96.Z",
+    "n": "Produkcja maszyn do obróbki gumy lub tworzyw sztucznych"
+  },
+  {
+    "s": "28.97",
+    "n": "Produkcja maszyn do wytwarzania przyrostowego"
+  },
+  {
+    "s": "28.97.Z",
+    "n": "Produkcja maszyn do wytwarzania przyrostowego"
+  },
+  {
+    "s": "28.99",
+    "n": "Produkcja pozostałych maszyn specjalnego przeznaczenia, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "28.99.Z",
+    "n": "Produkcja pozostałych maszyn specjalnego przeznaczenia, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "29",
+    "n": "Produkcja pojazdów silnikowych, produkcja przyczep i naczep"
+  },
+  {
+    "s": "29.1",
+    "n": "Produkcja pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.10",
+    "n": "Produkcja pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.10.A",
+    "n": "Produkcja silników do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.10.B",
+    "n": "Produkcja samochodów osobowych"
+  },
+  {
+    "s": "29.10.C",
+    "n": "Produkcja autobusów"
+  },
+  {
+    "s": "29.10.D",
+    "n": "Produkcja pojazdów silnikowych przeznaczonych do przewozu towarów"
+  },
+  {
+    "s": "29.10.E",
+    "n": "Produkcja pozostałych pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.2",
+    "n": "Produkcja nadwozi do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.20",
+    "n": "Produkcja nadwozi do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.20.Z",
+    "n": "Produkcja nadwozi do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.3",
+    "n": "Produkcja części i akcesoriów do pojazdów silnikowych"
+  },
+  {
+    "s": "29.31",
+    "n": "Produkcja wyposażenia elektrycznego i elektronicznego do pojazdów silnikowych"
+  },
+  {
+    "s": "29.31.Z",
+    "n": "Produkcja wyposażenia elektrycznego i elektronicznego do pojazdów silnikowych"
+  },
+  {
+    "s": "29.32",
+    "n": "Produkcja pozostałych części i akcesoriów do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "29.32.Z",
+    "n": "Produkcja pozostałych części i akcesoriów do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "30",
+    "n": "Produkcja pozostałego sprzętu transportowego"
+  },
+  {
+    "s": "30.1",
+    "n": "Produkcja statków i łodzi"
+  },
+  {
+    "s": "30.11",
+    "n": "Produkcja cywilnych statków i konstrukcji pływających"
+  },
+  {
+    "s": "30.11.Z",
+    "n": "Produkcja cywilnych statków i konstrukcji pływających"
+  },
+  {
+    "s": "30.12",
+    "n": "Produkcja łodzi wypoczynkowych i sportowych"
+  },
+  {
+    "s": "30.12.Z",
+    "n": "Produkcja łodzi wypoczynkowych i sportowych"
+  },
+  {
+    "s": "30.13",
+    "n": "Produkcja wojskowych okrętów i jednostek pływających"
+  },
+  {
+    "s": "30.13.Z",
+    "n": "Produkcja wojskowych okrętów i jednostek pływających"
+  },
+  {
+    "s": "30.2",
+    "n": "Produkcja lokomotyw kolejowych oraz taboru szynowego"
+  },
+  {
+    "s": "30.20",
+    "n": "Produkcja lokomotyw kolejowych oraz taboru szynowego"
+  },
+  {
+    "s": "30.20.Z",
+    "n": "Produkcja lokomotyw kolejowych oraz taboru szynowego"
+  },
+  {
+    "s": "30.3",
+    "n": "Produkcja statków powietrznych, statków kosmicznych i podobnych maszyn"
+  },
+  {
+    "s": "30.31",
+    "n": "Produkcja cywilnych statków powietrznych, statków kosmicznych i podobnych maszyn"
+  },
+  {
+    "s": "30.31.Z",
+    "n": "Produkcja cywilnych statków powietrznych, statków kosmicznych i podobnych maszyn"
+  },
+  {
+    "s": "30.32",
+    "n": "Produkcja wojskowych statków powietrznych, statków kosmicznych i podobnych maszyn"
+  },
+  {
+    "s": "30.32.Z",
+    "n": "Produkcja wojskowych statków powietrznych, statków kosmicznych i podobnych maszyn"
+  },
+  {
+    "s": "30.4",
+    "n": "Produkcja wojskowych pojazdów bojowych"
+  },
+  {
+    "s": "30.40",
+    "n": "Produkcja wojskowych pojazdów bojowych"
+  },
+  {
+    "s": "30.40.Z",
+    "n": "Produkcja wojskowych pojazdów bojowych"
+  },
+  {
+    "s": "30.9",
+    "n": "Produkcja sprzętu transportowego, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "30.91",
+    "n": "Produkcja motocykli"
+  },
+  {
+    "s": "30.91.Z",
+    "n": "Produkcja motocykli"
+  },
+  {
+    "s": "30.92",
+    "n": "Produkcja rowerów i wózków inwalidzkich"
+  },
+  {
+    "s": "30.92.Z",
+    "n": "Produkcja rowerów i wózków inwalidzkich"
+  },
+  {
+    "s": "30.99",
+    "n": "Produkcja pozostałego sprzętu transportowego, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "30.99.Z",
+    "n": "Produkcja pozostałego sprzętu transportowego, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "31",
+    "n": "Produkcja mebli"
+  },
+  {
+    "s": "31.0",
+    "n": "Produkcja mebli"
+  },
+  {
+    "s": "31.00",
+    "n": "Produkcja mebli"
+  },
+  {
+    "s": "31.00.Z",
+    "n": "Produkcja mebli"
+  },
+  {
+    "s": "32",
+    "n": "Pozostała produkcja wyrobów"
+  },
+  {
+    "s": "32.1",
+    "n": "Produkcja wyrobów jubilerskich, biżuterii i podobnych wyrobów"
+  },
+  {
+    "s": "32.11",
+    "n": "Produkcja monet"
+  },
+  {
+    "s": "32.11.Z",
+    "n": "Produkcja monet"
+  },
+  {
+    "s": "32.12",
+    "n": "Produkcja wyrobów jubilerskich i podobnych"
+  },
+  {
+    "s": "32.12.Z",
+    "n": "Produkcja wyrobów jubilerskich i podobnych"
+  },
+  {
+    "s": "32.13",
+    "n": "Produkcja sztucznej biżuterii i wyrobów podobnych"
+  },
+  {
+    "s": "32.13.Z",
+    "n": "Produkcja sztucznej biżuterii i wyrobów podobnych"
+  },
+  {
+    "s": "32.2",
+    "n": "Produkcja instrumentów muzycznych"
+  },
+  {
+    "s": "32.20",
+    "n": "Produkcja instrumentów muzycznych"
+  },
+  {
+    "s": "32.20.Z",
+    "n": "Produkcja instrumentów muzycznych"
+  },
+  {
+    "s": "32.3",
+    "n": "Produkcja sprzętu sportowego"
+  },
+  {
+    "s": "32.30",
+    "n": "Produkcja sprzętu sportowego"
+  },
+  {
+    "s": "32.30.Z",
+    "n": "Produkcja sprzętu sportowego"
+  },
+  {
+    "s": "32.4",
+    "n": "Produkcja gier i zabawek"
+  },
+  {
+    "s": "32.40",
+    "n": "Produkcja gier i zabawek"
+  },
+  {
+    "s": "32.40.Z",
+    "n": "Produkcja gier i zabawek"
+  },
+  {
+    "s": "32.5",
+    "n": "Produkcja urządzeń, instrumentów oraz wyrobów medycznych, włączając dentystyczne"
+  },
+  {
+    "s": "32.50",
+    "n": "Produkcja urządzeń, instrumentów oraz wyrobów medycznych, włączając dentystyczne"
+  },
+  {
+    "s": "32.50.A",
+    "n": "Produkcja urządzeń, instrumentów oraz wyrobów dentystycznych"
+  },
+  {
+    "s": "32.50.B",
+    "n": "Pozostała produkcja urządzeń, instrumentów oraz wyrobów medycznych"
+  },
+  {
+    "s": "32.9",
+    "n": "Produkcja wyrobów, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "32.91",
+    "n": "Produkcja mioteł, szczotek i pędzli"
+  },
+  {
+    "s": "32.91.Z",
+    "n": "Produkcja mioteł, szczotek i pędzli"
+  },
+  {
+    "s": "32.99",
+    "n": "Produkcja pozostałych wyrobów, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "32.99.Z",
+    "n": "Produkcja pozostałych wyrobów, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "33",
+    "n": "Naprawa, konserwacja i instalowanie maszyn i urządzeń"
+  },
+  {
+    "s": "33.1",
+    "n": "Naprawa i konserwacja metalowych wyrobów gotowych, maszyn i urządzeń"
+  },
+  {
+    "s": "33.11",
+    "n": "Naprawa i konserwacja metalowych wyrobów gotowych"
+  },
+  {
+    "s": "33.11.Z",
+    "n": "Naprawa i konserwacja metalowych wyrobów gotowych"
+  },
+  {
+    "s": "33.12",
+    "n": "Naprawa i konserwacja maszyn"
+  },
+  {
+    "s": "33.12.Z",
+    "n": "Naprawa i konserwacja maszyn"
+  },
+  {
+    "s": "33.13",
+    "n": "Naprawa i konserwacja urządzeń elektronicznych i optycznych"
+  },
+  {
+    "s": "33.13.Z",
+    "n": "Naprawa i konserwacja urządzeń elektronicznych i optycznych"
+  },
+  {
+    "s": "33.14",
+    "n": "Naprawa i konserwacja urządzeń elektrycznych"
+  },
+  {
+    "s": "33.14.Z",
+    "n": "Naprawa i konserwacja urządzeń elektrycznych"
+  },
+  {
+    "s": "33.15",
+    "n": "Naprawa i konserwacja cywilnych statków i łodzi"
+  },
+  {
+    "s": "33.15.Z",
+    "n": "Naprawa i konserwacja cywilnych statków i łodzi"
+  },
+  {
+    "s": "33.16",
+    "n": "Naprawa i konserwacja cywilnych statków powietrznych i statków kosmicznych"
+  },
+  {
+    "s": "33.16.Z",
+    "n": "Naprawa i konserwacja cywilnych statków powietrznych i statków kosmicznych"
+  },
+  {
+    "s": "33.17",
+    "n": "Naprawa i konserwacja pozostałego cywilnego sprzętu transportowego"
+  },
+  {
+    "s": "33.17.Z",
+    "n": "Naprawa i konserwacja pozostałego cywilnego sprzętu transportowego"
+  },
+  {
+    "s": "33.18",
+    "n": "Naprawa i konserwacja wojskowych pojazdów bojowych, okrętów, łodzi, statków powietrznych i statków kosmicznych"
+  },
+  {
+    "s": "33.18.Z",
+    "n": "Naprawa i konserwacja wojskowych pojazdów bojowych, okrętów, łodzi, statków powietrznych i statków kosmicznych"
+  },
+  {
+    "s": "33.19",
+    "n": "Naprawa i konserwacja pozostałego sprzętu i wyposażenia"
+  },
+  {
+    "s": "33.19.Z",
+    "n": "Naprawa i konserwacja pozostałego sprzętu i wyposażenia"
+  },
+  {
+    "s": "33.2",
+    "n": "Instalowanie maszyn przemysłowych, sprzętu i wyposażenia"
+  },
+  {
+    "s": "33.20",
+    "n": "Instalowanie maszyn przemysłowych, sprzętu i wyposażenia"
+  },
+  {
+    "s": "33.20.Z",
+    "n": "Instalowanie maszyn przemysłowych, sprzętu i wyposażenia"
+  },
+  {
+    "s": "SEKCJA D",
+    "n": "WYTWARZANIE I ZAOPATRYWANIE W ENERGIĘ ELEKTRYCZNĄ, GAZ, PARĘ WODNĄ I POWIETRZE DO UKŁADÓW KLIMATYZACYJNYCH"
+  },
+  {
+    "s": "35",
+    "n": "Wytwarzanie i zaopatrywanie w energię elektryczną, gaz, parę wodną i powietrze do układów klimatyzacyjnych"
+  },
+  {
+    "s": "35.1",
+    "n": "Wytwarzanie, przesyłanie, dystrybucja energii elektrycznej, handel energią elektryczną"
+  },
+  {
+    "s": "35.11",
+    "n": "Wytwarzanie energii elektrycznej ze źródeł nieodnawialnych"
+  },
+  {
+    "s": "35.11.Z",
+    "n": "Wytwarzanie energii elektrycznej ze źródeł nieodnawialnych"
+  },
+  {
+    "s": "35.12",
+    "n": "Wytwarzanie energii elektrycznej ze źródeł odnawialnych"
+  },
+  {
+    "s": "35.12.A",
+    "n": "Energetyka wiatrowa"
+  },
+  {
+    "s": "35.12.B",
+    "n": "Energetyka słoneczna"
+  },
+  {
+    "s": "35.12.C",
+    "n": "Energetyka geotermalna"
+  },
+  {
+    "s": "35.12.D",
+    "n": "Energetyka biogazowa"
+  },
+  {
+    "s": "35.12.E",
+    "n": "Energetyka wodna"
+  },
+  {
+    "s": "35.12.F",
+    "n": "Wytwarzanie energii elektrycznej z pozostałych źródeł odnawialnych"
+  },
+  {
+    "s": "35.13",
+    "n": "Przesyłanie energii elektrycznej"
+  },
+  {
+    "s": "35.13.Z",
+    "n": "Przesyłanie energii elektrycznej"
+  },
+  {
+    "s": "35.14",
+    "n": "Dystrybucja energii elektrycznej"
+  },
+  {
+    "s": "35.14.Z",
+    "n": "Dystrybucja energii elektrycznej"
+  },
+  {
+    "s": "35.15",
+    "n": "Handel energią elektryczną"
+  },
+  {
+    "s": "35.15.Z",
+    "n": "Handel energią elektryczną"
+  },
+  {
+    "s": "35.16",
+    "n": "Magazynowanie energii elektrycznej"
+  },
+  {
+    "s": "35.16.Z",
+    "n": "Magazynowanie energii elektrycznej"
+  },
+  {
+    "s": "35.2",
+    "n": "Wytwarzanie paliw gazowych oraz dystrybucja i handel paliwami gazowymi w systemie sieciowym"
+  },
+  {
+    "s": "35.21",
+    "n": "Wytwarzanie paliw gazowych"
+  },
+  {
+    "s": "35.21.Z",
+    "n": "Wytwarzanie paliw gazowych"
+  },
+  {
+    "s": "35.22",
+    "n": "Dystrybucja paliw gazowych w systemie sieciowym"
+  },
+  {
+    "s": "35.22.Z",
+    "n": "Dystrybucja paliw gazowych w systemie sieciowym"
+  },
+  {
+    "s": "35.23",
+    "n": "Handel paliwami gazowymi w systemie sieciowym"
+  },
+  {
+    "s": "35.23.Z",
+    "n": "Handel paliwami gazowymi w systemie sieciowym"
+  },
+  {
+    "s": "35.24",
+    "n": "Magazynowanie paliw gazowych w ramach usług zaopatrzenia sieciowego"
+  },
+  {
+    "s": "35.24.Z",
+    "n": "Magazynowanie paliw gazowych w ramach usług zaopatrzenia sieciowego"
+  },
+  {
+    "s": "35.3",
+    "n": "Wytwarzanie i zaopatrywanie w parę wodną i powietrze do układów klimatyzacyjnych"
+  },
+  {
+    "s": "35.30",
+    "n": "Wytwarzanie i zaopatrywanie w parę wodną i powietrze do układów klimatyzacyjnych"
+  },
+  {
+    "s": "35.30.Z",
+    "n": "Wytwarzanie i zaopatrywanie w parę wodną i powietrze do układów klimatyzacyjnych"
+  },
+  {
+    "s": "35.4",
+    "n": "Działalność brokerów i agentów w zakresie energii elektrycznej i gazu ziemnego"
+  },
+  {
+    "s": "35.40",
+    "n": "Działalność brokerów i agentów w zakresie energii elektrycznej i gazu ziemnego"
+  },
+  {
+    "s": "35.40.Z",
+    "n": "Działalność brokerów i agentów w zakresie energii elektrycznej i gazu ziemnego"
+  },
+  {
+    "s": "SEKCJA E",
+    "n": "DOSTAWA WODY"
+  },
+  {
+    "s": "36",
+    "n": "Pobór, uzdatnianie i dostarczanie wody"
+  },
+  {
+    "s": "36.0",
+    "n": "Pobór, uzdatnianie i dostarczanie wody"
+  },
+  {
+    "s": "36.00",
+    "n": "Pobór, uzdatnianie i dostarczanie wody"
+  },
+  {
+    "s": "36.00.Z",
+    "n": "Pobór, uzdatnianie i dostarczanie wody"
+  },
+  {
+    "s": "37",
+    "n": "Odprowadzanie i oczyszczanie ścieków"
+  },
+  {
+    "s": "37.0",
+    "n": "Odprowadzanie i oczyszczanie ścieków"
+  },
+  {
+    "s": "37.00",
+    "n": "Odprowadzanie i oczyszczanie ścieków"
+  },
+  {
+    "s": "37.00.Z",
+    "n": "Odprowadzanie i oczyszczanie ścieków"
+  },
+  {
+    "s": "38",
+    "n": "Działalność związana ze zbieraniem, odzyskiem i unieszkodliwianiem odpadów"
+  },
+  {
+    "s": "38.1",
+    "n": "Zbieranie odpadów"
+  },
+  {
+    "s": "38.11",
+    "n": "Zbieranie odpadów innych niż niebezpieczne"
+  },
+  {
+    "s": "38.11.Z",
+    "n": "Zbieranie odpadów innych niż niebezpieczne"
+  },
+  {
+    "s": "38.12",
+    "n": "Zbieranie odpadów niebezpiecznych"
+  },
+  {
+    "s": "38.12.Z",
+    "n": "Zbieranie odpadów niebezpiecznych"
+  },
+  {
+    "s": "38.2",
+    "n": "Odzysk związany z odpadami"
+  },
+  {
+    "s": "38.21",
+    "n": "Odzysk surowców"
+  },
+  {
+    "s": "38.21.Z",
+    "n": "Odzysk surowców"
+  },
+  {
+    "s": "38.22",
+    "n": "Odzysk energii"
+  },
+  {
+    "s": "38.22.Z",
+    "n": "Odzysk energii"
+  },
+  {
+    "s": "38.23",
+    "n": "Pozostały odzysk związany z odpadami"
+  },
+  {
+    "s": "38.23.Z",
+    "n": "Pozostały odzysk związany z odpadami"
+  },
+  {
+    "s": "38.3",
+    "n": "Unieszkodliwianie odpadów bez odzysku"
+  },
+  {
+    "s": "38.31",
+    "n": "Spalanie odpadów bez odzysku energii"
+  },
+  {
+    "s": "38.31.Z",
+    "n": "Spalanie odpadów bez odzysku energii"
+  },
+  {
+    "s": "38.32",
+    "n": "Składowanie odpadów"
+  },
+  {
+    "s": "38.32.Z",
+    "n": "Składowanie odpadów"
+  },
+  {
+    "s": "38.33",
+    "n": "Pozostałe unieszkodliwianie odpadów"
+  },
+  {
+    "s": "38.33.Z",
+    "n": "Pozostałe unieszkodliwianie odpadów"
+  },
+  {
+    "s": "39",
+    "n": "Działalność związana z rekultywacją i pozostała działalność usługowa związana z gospodarką odpadami"
+  },
+  {
+    "s": "39.0",
+    "n": "Działalność związana z rekultywacją i pozostała działalność usługowa związana z gospodarką odpadami"
+  },
+  {
+    "s": "39.00",
+    "n": "Działalność związana z rekultywacją i pozostała działalność usługowa związana z gospodarką odpadami"
+  },
+  {
+    "s": "39.00.Z",
+    "n": "Działalność związana z rekultywacją i pozostała działalność usługowa związana z gospodarką odpadami"
+  },
+  {
+    "s": "SEKCJA F",
+    "n": "BUDOWNICTWO"
+  },
+  {
+    "s": "41",
+    "n": "Roboty budowlane związane ze wznoszeniem budynków mieszkalnych i niemieszkalnych"
+  },
+  {
+    "s": "41.0",
+    "n": "Roboty budowlane związane ze wznoszeniem budynków mieszkalnych i niemieszkalnych"
+  },
+  {
+    "s": "41.00",
+    "n": "Roboty budowlane związane ze wznoszeniem budynków mieszkalnych i niemieszkalnych"
+  },
+  {
+    "s": "41.00.A",
+    "n": "Roboty budowlane związane ze wznoszeniem budynków mieszkalnych"
+  },
+  {
+    "s": "41.00.B",
+    "n": "Roboty budowlane związane ze wznoszeniem budynków niemieszkalnych"
+  },
+  {
+    "s": "42",
+    "n": "Roboty związane z budową obiektów inżynierii lądowej i wodnej"
+  },
+  {
+    "s": "42.1",
+    "n": "Roboty związane z budową dróg kołowych i szynowych"
+  },
+  {
+    "s": "42.11",
+    "n": "Roboty związane z budową dróg i autostrad"
+  },
+  {
+    "s": "42.11.Z",
+    "n": "Roboty związane z budową dróg i autostrad"
+  },
+  {
+    "s": "42.12",
+    "n": "Roboty związane z budową dróg szynowych i kolei podziemnej"
+  },
+  {
+    "s": "42.12.Z",
+    "n": "Roboty związane z budową dróg szynowych i kolei podziemnej"
+  },
+  {
+    "s": "42.13",
+    "n": "Roboty związane z budową mostów i tuneli"
+  },
+  {
+    "s": "42.13.Z",
+    "n": "Roboty związane z budową mostów i tuneli"
+  },
+  {
+    "s": "42.2",
+    "n": "Roboty związane z budową rurociągów, linii telekomunikacyjnych i elektroenergetycznych"
+  },
+  {
+    "s": "42.21",
+    "n": "Roboty związane z budową rurociągów przesyłowych i sieci rozdzielczych"
+  },
+  {
+    "s": "42.21.Z",
+    "n": "Roboty związane z budową rurociągów przesyłowych i sieci rozdzielczych"
+  },
+  {
+    "s": "42.22",
+    "n": "Roboty związane z budową linii telekomunikacyjnych i elektroenergetycznych"
+  },
+  {
+    "s": "42.22.Z",
+    "n": "Roboty związane z budową linii telekomunikacyjnych i elektroenergetycznych"
+  },
+  {
+    "s": "42.9",
+    "n": "Roboty związane z budową pozostałych obiektów inżynierii lądowej i wodnej"
+  },
+  {
+    "s": "42.91",
+    "n": "Roboty związane z budową obiektów inżynierii wodnej"
+  },
+  {
+    "s": "42.91.Z",
+    "n": "Roboty związane z budową obiektów inżynierii wodnej"
+  },
+  {
+    "s": "42.99",
+    "n": "Roboty związane z budową pozostałych obiektów inżynierii lądowej i wodnej, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "42.99.Z",
+    "n": "Roboty związane z budową pozostałych obiektów inżynierii lądowej i wodnej, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "43",
+    "n": "Roboty budowlane specjalistyczne"
+  },
+  {
+    "s": "43.1",
+    "n": "Rozbiórka i przygotowanie terenu pod budowę"
+  },
+  {
+    "s": "43.11",
+    "n": "Rozbiórka i burzenie obiektów budowlanych"
+  },
+  {
+    "s": "43.11.Z",
+    "n": "Rozbiórka i burzenie obiektów budowlanych"
+  },
+  {
+    "s": "43.12",
+    "n": "Przygotowanie terenu pod budowę"
+  },
+  {
+    "s": "43.12.Z",
+    "n": "Przygotowanie terenu pod budowę"
+  },
+  {
+    "s": "43.13",
+    "n": "Wykonywanie wykopów i wierceń geologiczno-inżynierskich"
+  },
+  {
+    "s": "43.13.Z",
+    "n": "Wykonywanie wykopów i wierceń geologiczno-inżynierskich"
+  },
+  {
+    "s": "43.2",
+    "n": "Wykonywanie instalacji elektrycznych, wodno-kanalizacyjnych i pozostałych instalacji budowlanych"
+  },
+  {
+    "s": "43.21",
+    "n": "Wykonywanie instalacji elektrycznych"
+  },
+  {
+    "s": "43.21.Z",
+    "n": "Wykonywanie instalacji elektrycznych"
+  },
+  {
+    "s": "43.22",
+    "n": "Wykonywanie instalacji wodno-kanalizacyjnych, cieplnych i klimatyzacyjnych"
+  },
+  {
+    "s": "43.22.Z",
+    "n": "Wykonywanie instalacji wodno-kanalizacyjnych, cieplnych i klimatyzacyjnych"
+  },
+  {
+    "s": "43.23",
+    "n": "Montaż izolacji"
+  },
+  {
+    "s": "43.23.Z",
+    "n": "Montaż izolacji"
+  },
+  {
+    "s": "43.24",
+    "n": "Wykonywanie pozostałych instalacji budowlanych"
+  },
+  {
+    "s": "43.24.Z",
+    "n": "Wykonywanie pozostałych instalacji budowlanych"
+  },
+  {
+    "s": "43.3",
+    "n": "Wykonywanie robót budowlanych wykończeniowych"
+  },
+  {
+    "s": "43.31",
+    "n": "Tynkowanie"
+  },
+  {
+    "s": "43.31.Z",
+    "n": "Tynkowanie"
+  },
+  {
+    "s": "43.32",
+    "n": "Zakładanie stolarki budowlanej"
+  },
+  {
+    "s": "43.32.Z",
+    "n": "Zakładanie stolarki budowlanej"
+  },
+  {
+    "s": "43.33",
+    "n": "Posadzkarstwo"
+  },
+  {
+    "s": "43.33.Z",
+    "n": "Posadzkarstwo"
+  },
+  {
+    "s": "43.34",
+    "n": "Malowanie i szklenie"
+  },
+  {
+    "s": "43.34.Z",
+    "n": "Malowanie i szklenie"
+  },
+  {
+    "s": "43.35",
+    "n": "Wykonywanie pozostałych robót budowlanych wykończeniowych"
+  },
+  {
+    "s": "43.35.Z",
+    "n": "Wykonywanie pozostałych robót budowlanych wykończeniowych"
+  },
+  {
+    "s": "43.4",
+    "n": "Wykonywanie specjalistycznych robót budowlanych w zakresie budowy budynków"
+  },
+  {
+    "s": "43.41",
+    "n": "Wykonywanie konstrukcji i pokryć dachowych"
+  },
+  {
+    "s": "43.41.Z",
+    "n": "Wykonywanie konstrukcji i pokryć dachowych"
+  },
+  {
+    "s": "43.42",
+    "n": "Wykonywanie pozostałych specjalistycznych robót budowlanych w zakresie budowy budynków"
+  },
+  {
+    "s": "43.42.Z",
+    "n": "Wykonywanie pozostałych specjalistycznych robót budowlanych w zakresie budowy budynków"
+  },
+  {
+    "s": "43.5",
+    "n": "Roboty budowlane specjalistyczne w zakresie inżynierii lądowej i wodnej"
+  },
+  {
+    "s": "43.50",
+    "n": "Roboty budowlane specjalistyczne w zakresie inżynierii lądowej i wodnej"
+  },
+  {
+    "s": "43.50.Z",
+    "n": "Roboty budowlane specjalistyczne w zakresie inżynierii lądowej i wodnej"
+  },
+  {
+    "s": "43.6",
+    "n": "Pośrednictwo w zakresie specjalistycznych usług budowlanych"
+  },
+  {
+    "s": "43.60",
+    "n": "Pośrednictwo w zakresie specjalistycznych usług budowlanych"
+  },
+  {
+    "s": "43.60.Z",
+    "n": "Pośrednictwo w zakresie specjalistycznych usług budowlanych"
+  },
+  {
+    "s": "43.9",
+    "n": "Pozostałe specjalistyczne roboty budowlane"
+  },
+  {
+    "s": "43.91",
+    "n": "Roboty murarskie"
+  },
+  {
+    "s": "43.91.Z",
+    "n": "Roboty murarskie"
+  },
+  {
+    "s": "43.99",
+    "n": "Pozostałe specjalistyczne roboty budowlane, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "43.99.Z",
+    "n": "Pozostałe specjalistyczne roboty budowlane, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "SEKCJA G",
+    "n": "HANDEL HURTOWY I DETALICZNY"
+  },
+  {
+    "s": "46",
+    "n": "Handel hurtowy"
+  },
+  {
+    "s": "46.1",
+    "n": "Sprzedaż hurtowa realizowana na zlecenie"
+  },
+  {
+    "s": "46.11",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową płodów rolnych, żywych zwierząt, surowców dla przemysłu tekstylnego i półproduktów"
+  },
+  {
+    "s": "46.11.A",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową zbóż i nasion oleistych"
+  },
+  {
+    "s": "46.11.B",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową pozostałych płodów rolnych, żywych zwierząt, surowców dla przemysłu tekstylnego i półproduktów"
+  },
+  {
+    "s": "46.12",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową paliw, rud, metali i chemikaliów przemysłowych"
+  },
+  {
+    "s": "46.12.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową paliw, rud, metali i chemikaliów przemysłowych"
+  },
+  {
+    "s": "46.13",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową drewna i materiałów budowlanych"
+  },
+  {
+    "s": "46.13.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową drewna i materiałów budowlanych"
+  },
+  {
+    "s": "46.14",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową maszyn, urządzeń przemysłowych, statków i samolotów"
+  },
+  {
+    "s": "46.14.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową maszyn, urządzeń przemysłowych, statków i samolotów"
+  },
+  {
+    "s": "46.15",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową mebli, artykułów gospodarstwa domowego i drobnych wyrobów metalowych"
+  },
+  {
+    "s": "46.15.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową mebli, artykułów gospodarstwa domowego i drobnych wyrobów metalowych"
+  },
+  {
+    "s": "46.16",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową wyrobów tekstylnych, odzieży, wyrobów futrzarskich, obuwia i artykułów skórzanych"
+  },
+  {
+    "s": "46.16.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową wyrobów tekstylnych, odzieży, wyrobów futrzarskich, obuwia i artykułów skórzanych"
+  },
+  {
+    "s": "46.17",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową żywności, napojów i wyrobów tytoniowych"
+  },
+  {
+    "s": "46.17.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową żywności, napojów i wyrobów tytoniowych"
+  },
+  {
+    "s": "46.18",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową wyspecjalizowaną pozostałych towarów"
+  },
+  {
+    "s": "46.18.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową wyspecjalizowaną pozostałych towarów"
+  },
+  {
+    "s": "46.19",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową niewyspecjalizowaną"
+  },
+  {
+    "s": "46.19.Z",
+    "n": "Działalność agentów zajmujących się sprzedażą hurtową niewyspecjalizowaną"
+  },
+  {
+    "s": "46.2",
+    "n": "Sprzedaż hurtowa płodów rolnych i żywych zwierząt"
+  },
+  {
+    "s": "46.21",
+    "n": "Sprzedaż hurtowa zboża, nieprzetworzonego tytoniu, nasion i pasz dla zwierząt"
+  },
+  {
+    "s": "46.21.A",
+    "n": "Sprzedaż hurtowa zboża i nasion roślin oleistych"
+  },
+  {
+    "s": "46.21.B",
+    "n": "Sprzedaż hurtowa nieprzetworzonego tytoniu i pasz dla zwierząt"
+  },
+  {
+    "s": "46.22",
+    "n": "Sprzedaż hurtowa kwiatów i roślin"
+  },
+  {
+    "s": "46.22.Z",
+    "n": "Sprzedaż hurtowa kwiatów i roślin"
+  },
+  {
+    "s": "46.23",
+    "n": "Sprzedaż hurtowa żywych zwierząt"
+  },
+  {
+    "s": "46.23.Z",
+    "n": "Sprzedaż hurtowa żywych zwierząt"
+  },
+  {
+    "s": "46.24",
+    "n": "Sprzedaż hurtowa skór"
+  },
+  {
+    "s": "46.24.Z",
+    "n": "Sprzedaż hurtowa skór"
+  },
+  {
+    "s": "46.3",
+    "n": "Sprzedaż hurtowa żywności, napojów i wyrobów tytoniowych"
+  },
+  {
+    "s": "46.31",
+    "n": "Sprzedaż hurtowa owoców i warzyw"
+  },
+  {
+    "s": "46.31.Z",
+    "n": "Sprzedaż hurtowa owoców i warzyw"
+  },
+  {
+    "s": "46.32",
+    "n": "Sprzedaż hurtowa mięsa i wyrobów z mięsa oraz ryb i wyrobów z ryb"
+  },
+  {
+    "s": "46.32.Z",
+    "n": "Sprzedaż hurtowa mięsa i wyrobów z mięsa oraz ryb i wyrobów z ryb"
+  },
+  {
+    "s": "46.33",
+    "n": "Sprzedaż hurtowa mleka, wyrobów mleczarskich, jaj, olejów i tłuszczów jadalnych"
+  },
+  {
+    "s": "46.33.Z",
+    "n": "Sprzedaż hurtowa mleka, wyrobów mleczarskich, jaj, olejów i tłuszczów jadalnych"
+  },
+  {
+    "s": "46.34",
+    "n": "Sprzedaż hurtowa napojów alkoholowych i bezalkoholowych"
+  },
+  {
+    "s": "46.34.A",
+    "n": "Sprzedaż hurtowa napojów alkoholowych"
+  },
+  {
+    "s": "46.34.B",
+    "n": "Sprzedaż hurtowa napojów bezalkoholowych"
+  },
+  {
+    "s": "46.35",
+    "n": "Sprzedaż hurtowa wyrobów tytoniowych"
+  },
+  {
+    "s": "46.35.Z",
+    "n": "Sprzedaż hurtowa wyrobów tytoniowych"
+  },
+  {
+    "s": "46.36",
+    "n": "Sprzedaż hurtowa cukru, czekolady i wyrobów cukierniczych"
+  },
+  {
+    "s": "46.36.Z",
+    "n": "Sprzedaż hurtowa cukru, czekolady i wyrobów cukierniczych"
+  },
+  {
+    "s": "46.37",
+    "n": "Sprzedaż hurtowa herbaty, kawy, kakao i przypraw"
+  },
+  {
+    "s": "46.37.Z",
+    "n": "Sprzedaż hurtowa herbaty, kawy, kakao i przypraw"
+  },
+  {
+    "s": "46.38",
+    "n": "Sprzedaż hurtowa pozostałej żywności"
+  },
+  {
+    "s": "46.38.Z",
+    "n": "Sprzedaż hurtowa pozostałej żywności"
+  },
+  {
+    "s": "46.39",
+    "n": "Sprzedaż hurtowa niewyspecjalizowana żywności, napojów i wyrobów tytoniowych"
+  },
+  {
+    "s": "46.39.Z",
+    "n": "Sprzedaż hurtowa niewyspecjalizowana żywności, napojów i wyrobów tytoniowych"
+  },
+  {
+    "s": "46.4",
+    "n": "Sprzedaż hurtowa artykułów użytku domowego"
+  },
+  {
+    "s": "46.41",
+    "n": "Sprzedaż hurtowa wyrobów tekstylnych"
+  },
+  {
+    "s": "46.41.Z",
+    "n": "Sprzedaż hurtowa wyrobów tekstylnych"
+  },
+  {
+    "s": "46.42",
+    "n": "Sprzedaż hurtowa odzieży i obuwia"
+  },
+  {
+    "s": "46.42.Z",
+    "n": "Sprzedaż hurtowa odzieży i obuwia"
+  },
+  {
+    "s": "46.43",
+    "n": "Sprzedaż hurtowa elektrycznych artykułów użytku domowego"
+  },
+  {
+    "s": "46.43.Z",
+    "n": "Sprzedaż hurtowa elektrycznych artykułów użytku domowego"
+  },
+  {
+    "s": "46.44",
+    "n": "Sprzedaż hurtowa wyrobów porcelanowych, ceramicznych i szklanych oraz środków czyszczących"
+  },
+  {
+    "s": "46.44.Z",
+    "n": "Sprzedaż hurtowa wyrobów porcelanowych, ceramicznych i szklanych oraz środków czyszczących"
+  },
+  {
+    "s": "46.45",
+    "n": "Sprzedaż hurtowa perfum i kosmetyków"
+  },
+  {
+    "s": "46.45.Z",
+    "n": "Sprzedaż hurtowa perfum i kosmetyków"
+  },
+  {
+    "s": "46.46",
+    "n": "Sprzedaż hurtowa wyrobów farmaceutycznych i medycznych"
+  },
+  {
+    "s": "46.46.Z",
+    "n": "Sprzedaż hurtowa wyrobów farmaceutycznych i medycznych"
+  },
+  {
+    "s": "46.47",
+    "n": "Sprzedaż hurtowa mebli do użytku domowego, biurowego i sklepowego, dywanów i sprzętu oświetleniowego"
+  },
+  {
+    "s": "46.47.Z",
+    "n": "Sprzedaż hurtowa mebli do użytku domowego, biurowego i sklepowego, dywanów i sprzętu oświetleniowego"
+  },
+  {
+    "s": "46.48",
+    "n": "Sprzedaż hurtowa zegarków i biżuterii"
+  },
+  {
+    "s": "46.48.Z",
+    "n": "Sprzedaż hurtowa zegarków i biżuterii"
+  },
+  {
+    "s": "46.49",
+    "n": "Sprzedaż hurtowa pozostałych artykułów użytku domowego"
+  },
+  {
+    "s": "46.49.Z",
+    "n": "Sprzedaż hurtowa pozostałych artykułów użytku domowego"
+  },
+  {
+    "s": "46.5",
+    "n": "Sprzedaż hurtowa urządzeń technologii informacyjnej i komunikacyjnej"
+  },
+  {
+    "s": "46.50",
+    "n": "Sprzedaż hurtowa urządzeń technologii informacyjnej i komunikacyjnej"
+  },
+  {
+    "s": "46.50.Z",
+    "n": "Sprzedaż hurtowa urządzeń technologii informacyjnej i komunikacyjnej"
+  },
+  {
+    "s": "46.6",
+    "n": "Sprzedaż hurtowa pozostałych maszyn, urządzeń i dodatkowego wyposażenia"
+  },
+  {
+    "s": "46.61",
+    "n": "Sprzedaż hurtowa maszyn i urządzeń rolniczych oraz dodatkowego wyposażenia"
+  },
+  {
+    "s": "46.61.Z",
+    "n": "Sprzedaż hurtowa maszyn i urządzeń rolniczych oraz dodatkowego wyposażenia"
+  },
+  {
+    "s": "46.62",
+    "n": "Sprzedaż hurtowa obrabiarek"
+  },
+  {
+    "s": "46.62.Z",
+    "n": "Sprzedaż hurtowa obrabiarek"
+  },
+  {
+    "s": "46.63",
+    "n": "Sprzedaż hurtowa maszyn wykorzystywanych w górnictwie, budownictwie oraz inżynierii lądowej i wodnej"
+  },
+  {
+    "s": "46.63.Z",
+    "n": "Sprzedaż hurtowa maszyn wykorzystywanych w górnictwie, budownictwie oraz inżynierii lądowej i wodnej"
+  },
+  {
+    "s": "46.64",
+    "n": "Sprzedaż hurtowa pozostałych maszyn i urządzeń"
+  },
+  {
+    "s": "46.64.Z",
+    "n": "Sprzedaż hurtowa pozostałych maszyn i urządzeń"
+  },
+  {
+    "s": "46.7",
+    "n": "Sprzedaż hurtowa pojazdów silnikowych, w tym motocykli, oraz części i akcesoriów do nich"
+  },
+  {
+    "s": "46.71",
+    "n": "Sprzedaż hurtowa pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "46.71.Z",
+    "n": "Sprzedaż hurtowa pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "46.72",
+    "n": "Sprzedaż hurtowa części i akcesoriów do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "46.72.Z",
+    "n": "Sprzedaż hurtowa części i akcesoriów do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "46.73",
+    "n": "Sprzedaż hurtowa motocykli oraz części i akcesoriów do nich"
+  },
+  {
+    "s": "46.73.Z",
+    "n": "Sprzedaż hurtowa motocykli oraz części i akcesoriów do nich"
+  },
+  {
+    "s": "46.8",
+    "n": "Pozostała sprzedaż hurtowa wyspecjalizowana"
+  },
+  {
+    "s": "46.81",
+    "n": "Sprzedaż hurtowa paliw stałych, ciekłych, gazowych oraz produktów pochodnych"
+  },
+  {
+    "s": "46.81.Z",
+    "n": "Sprzedaż hurtowa paliw stałych, ciekłych, gazowych oraz produktów pochodnych"
+  },
+  {
+    "s": "46.82",
+    "n": "Sprzedaż hurtowa metali i rud metali"
+  },
+  {
+    "s": "46.82.Z",
+    "n": "Sprzedaż hurtowa metali i rud metali"
+  },
+  {
+    "s": "46.83",
+    "n": "Sprzedaż hurtowa drewna, materiałów budowlanych i wyposażenia sanitarnego"
+  },
+  {
+    "s": "46.83.Z",
+    "n": "Sprzedaż hurtowa drewna, materiałów budowlanych i wyposażenia sanitarnego"
+  },
+  {
+    "s": "46.84",
+    "n": "Sprzedaż hurtowa wyrobów metalowych oraz sprzętu i dodatkowego wyposażenia hydraulicznego i grzejnego"
+  },
+  {
+    "s": "46.84.Z",
+    "n": "Sprzedaż hurtowa wyrobów metalowych oraz sprzętu i dodatkowego wyposażenia hydraulicznego i grzejnego"
+  },
+  {
+    "s": "46.85",
+    "n": "Sprzedaż hurtowa wyrobów chemicznych"
+  },
+  {
+    "s": "46.85.A",
+    "n": "Sprzedaż hurtowa chemicznych nawozów i środków ochrony roślin"
+  },
+  {
+    "s": "46.85.B",
+    "n": "Pozostała sprzedaż hurtowa wyrobów chemicznych"
+  },
+  {
+    "s": "46.86",
+    "n": "Sprzedaż hurtowa pozostałych półproduktów"
+  },
+  {
+    "s": "46.86.Z",
+    "n": "Sprzedaż hurtowa pozostałych półproduktów"
+  },
+  {
+    "s": "46.87",
+    "n": "Sprzedaż hurtowa odpadów i złomu"
+  },
+  {
+    "s": "46.87.Z",
+    "n": "Sprzedaż hurtowa odpadów i złomu"
+  },
+  {
+    "s": "46.89",
+    "n": "Pozostała sprzedaż hurtowa wyspecjalizowana, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "46.89.Z",
+    "n": "Pozostała sprzedaż hurtowa wyspecjalizowana, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "46.9",
+    "n": "Sprzedaż hurtowa niewyspecjalizowana"
+  },
+  {
+    "s": "46.90",
+    "n": "Sprzedaż hurtowa niewyspecjalizowana"
+  },
+  {
+    "s": "46.90.Z",
+    "n": "Sprzedaż hurtowa niewyspecjalizowana"
+  },
+  {
+    "s": "47",
+    "n": "Handel detaliczny"
+  },
+  {
+    "s": "47.1",
+    "n": "Sprzedaż detaliczna niewyspecjalizowana"
+  },
+  {
+    "s": "47.11",
+    "n": "Sprzedaż detaliczna niewyspecjalizowana z przewagą żywności, napojów lub wyrobów tytoniowych"
+  },
+  {
+    "s": "47.11.Z",
+    "n": "Sprzedaż detaliczna niewyspecjalizowana z przewagą żywności, napojów lub wyrobów tytoniowych"
+  },
+  {
+    "s": "47.12",
+    "n": "Pozostała sprzedaż detaliczna niewyspecjalizowana"
+  },
+  {
+    "s": "47.12.Z",
+    "n": "Pozostała sprzedaż detaliczna niewyspecjalizowana"
+  },
+  {
+    "s": "47.2",
+    "n": "Sprzedaż detaliczna żywności, napojów i wyrobów tytoniowych"
+  },
+  {
+    "s": "47.21",
+    "n": "Sprzedaż detaliczna owoców i warzyw"
+  },
+  {
+    "s": "47.21.Z",
+    "n": "Sprzedaż detaliczna owoców i warzyw"
+  },
+  {
+    "s": "47.22",
+    "n": "Sprzedaż detaliczna mięsa i wyrobów z mięsa"
+  },
+  {
+    "s": "47.22.Z",
+    "n": "Sprzedaż detaliczna mięsa i wyrobów z mięsa"
+  },
+  {
+    "s": "47.23",
+    "n": "Sprzedaż detaliczna ryb, skorupiaków i mięczaków"
+  },
+  {
+    "s": "47.23.Z",
+    "n": "Sprzedaż detaliczna ryb, skorupiaków i mięczaków"
+  },
+  {
+    "s": "47.24",
+    "n": "Sprzedaż detaliczna pieczywa, ciast, wyrobów ciastkarskich i cukierniczych"
+  },
+  {
+    "s": "47.24.Z",
+    "n": "Sprzedaż detaliczna pieczywa, ciast, wyrobów ciastkarskich i cukierniczych"
+  },
+  {
+    "s": "47.25",
+    "n": "Sprzedaż detaliczna napojów alkoholowych i bezalkoholowych"
+  },
+  {
+    "s": "47.25.Z",
+    "n": "Sprzedaż detaliczna napojów alkoholowych i bezalkoholowych"
+  },
+  {
+    "s": "47.26",
+    "n": "Sprzedaż detaliczna wyrobów tytoniowych"
+  },
+  {
+    "s": "47.26.Z",
+    "n": "Sprzedaż detaliczna wyrobów tytoniowych"
+  },
+  {
+    "s": "47.27",
+    "n": "Sprzedaż detaliczna pozostałej żywności"
+  },
+  {
+    "s": "47.27.Z",
+    "n": "Sprzedaż detaliczna pozostałej żywności"
+  },
+  {
+    "s": "47.3",
+    "n": "Sprzedaż detaliczna paliw do pojazdów silnikowych"
+  },
+  {
+    "s": "47.30",
+    "n": "Sprzedaż detaliczna paliw do pojazdów silnikowych"
+  },
+  {
+    "s": "47.30.Z",
+    "n": "Sprzedaż detaliczna paliw do pojazdów silnikowych"
+  },
+  {
+    "s": "47.4",
+    "n": "Sprzedaż detaliczna narzędzi technologii informacyjnej i komunikacyjnej"
+  },
+  {
+    "s": "47.40",
+    "n": "Sprzedaż detaliczna narzędzi technologii informacyjnej i komunikacyjnej"
+  },
+  {
+    "s": "47.40.Z",
+    "n": "Sprzedaż detaliczna narzędzi technologii informacyjnej i komunikacyjnej"
+  },
+  {
+    "s": "47.5",
+    "n": "Sprzedaż detaliczna pozostałych artykułów użytku domowego"
+  },
+  {
+    "s": "47.51",
+    "n": "Sprzedaż detaliczna wyrobów tekstylnych"
+  },
+  {
+    "s": "47.51.Z",
+    "n": "Sprzedaż detaliczna wyrobów tekstylnych"
+  },
+  {
+    "s": "47.52",
+    "n": "Sprzedaż detaliczna drobnych wyrobów metalowych, materiałów budowlanych, farb i szkła"
+  },
+  {
+    "s": "47.52.Z",
+    "n": "Sprzedaż detaliczna drobnych wyrobów metalowych, materiałów budowlanych, farb i szkła"
+  },
+  {
+    "s": "47.53",
+    "n": "Sprzedaż detaliczna dywanów, chodników i innych pokryć podłogowych oraz pokryć ściennych"
+  },
+  {
+    "s": "47.53.Z",
+    "n": "Sprzedaż detaliczna dywanów, chodników i innych pokryć podłogowych oraz pokryć ściennych"
+  },
+  {
+    "s": "47.54",
+    "n": "Sprzedaż detaliczna elektrycznego sprzętu gospodarstwa domowego"
+  },
+  {
+    "s": "47.54.Z",
+    "n": "Sprzedaż detaliczna elektrycznego sprzętu gospodarstwa domowego"
+  },
+  {
+    "s": "47.55",
+    "n": "Sprzedaż detaliczna mebli, sprzętu oświetleniowego, artykułów stołowych oraz pozostałych artykułów użytku domowego"
+  },
+  {
+    "s": "47.55.Z",
+    "n": "Sprzedaż detaliczna mebli, sprzętu oświetleniowego, artykułów stołowych oraz pozostałych artykułów użytku domowego"
+  },
+  {
+    "s": "47.6",
+    "n": "Sprzedaż detaliczna wyrobów związanych z kulturą i rekreacją"
+  },
+  {
+    "s": "47.61",
+    "n": "Sprzedaż detaliczna książek"
+  },
+  {
+    "s": "47.61.Z",
+    "n": "Sprzedaż detaliczna książek"
+  },
+  {
+    "s": "47.62",
+    "n": "Sprzedaż detaliczna gazet i pozostałych periodyków oraz artykułów papierniczych"
+  },
+  {
+    "s": "47.62.Z",
+    "n": "Sprzedaż detaliczna gazet i pozostałych periodyków oraz artykułów papierniczych"
+  },
+  {
+    "s": "47.63",
+    "n": "Sprzedaż detaliczna sprzętu sportowego"
+  },
+  {
+    "s": "47.63.Z",
+    "n": "Sprzedaż detaliczna sprzętu sportowego"
+  },
+  {
+    "s": "47.64",
+    "n": "Sprzedaż detaliczna gier i zabawek"
+  },
+  {
+    "s": "47.64.Z",
+    "n": "Sprzedaż detaliczna gier i zabawek"
+  },
+  {
+    "s": "47.69",
+    "n": "Sprzedaż detaliczna wyrobów związanych z kulturą i rekreacją, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "47.69.A",
+    "n": "Sprzedaż detaliczna instrumentów muzycznych i nut"
+  },
+  {
+    "s": "47.69.B",
+    "n": "Sprzedaż detaliczna dzieł sztuki"
+  },
+  {
+    "s": "47.69.C",
+    "n": "Sprzedaż detaliczna pozostałych wyrobów związanych z kulturą i rekreacją, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "47.7",
+    "n": "Sprzedaż detaliczna pozostałych wyrobów z wyłączeniem pojazdów silnikowych, w tym motocykli"
+  },
+  {
+    "s": "47.71",
+    "n": "Sprzedaż detaliczna odzieży"
+  },
+  {
+    "s": "47.71.Z",
+    "n": "Sprzedaż detaliczna odzieży"
+  },
+  {
+    "s": "47.72",
+    "n": "Sprzedaż detaliczna obuwia i wyrobów skórzanych"
+  },
+  {
+    "s": "47.72.Z",
+    "n": "Sprzedaż detaliczna obuwia i wyrobów skórzanych"
+  },
+  {
+    "s": "47.73",
+    "n": "Sprzedaż detaliczna wyrobów farmaceutycznych"
+  },
+  {
+    "s": "47.73.Z",
+    "n": "Sprzedaż detaliczna wyrobów farmaceutycznych"
+  },
+  {
+    "s": "47.74",
+    "n": "Sprzedaż detaliczna wyrobów medycznych i ortopedycznych"
+  },
+  {
+    "s": "47.74.Z",
+    "n": "Sprzedaż detaliczna wyrobów medycznych i ortopedycznych"
+  },
+  {
+    "s": "47.75",
+    "n": "Sprzedaż detaliczna kosmetyków i artykułów toaletowych"
+  },
+  {
+    "s": "47.75.Z",
+    "n": "Sprzedaż detaliczna kosmetyków i artykułów toaletowych"
+  },
+  {
+    "s": "47.76",
+    "n": "Sprzedaż detaliczna kwiatów, roślin, nawozów, żywych zwierząt domowych i karmy dla zwierząt domowych"
+  },
+  {
+    "s": "47.76.A",
+    "n": "Sprzedaż detaliczna kwiatów, roślin, nasion, nawozów i środków ochrony roślin"
+  },
+  {
+    "s": "47.76.B",
+    "n": "Sprzedaż detaliczna żywych zwierząt domowych, karmy dla zwierząt domowych"
+  },
+  {
+    "s": "47.77",
+    "n": "Sprzedaż detaliczna zegarków i biżuterii"
+  },
+  {
+    "s": "47.77.Z",
+    "n": "Sprzedaż detaliczna zegarków i biżuterii"
+  },
+  {
+    "s": "47.78",
+    "n": "Sprzedaż detaliczna pozostałych nowych wyrobów"
+  },
+  {
+    "s": "47.78.Z",
+    "n": "Sprzedaż detaliczna pozostałych nowych wyrobów"
+  },
+  {
+    "s": "47.79",
+    "n": "Sprzedaż detaliczna artykułów używanych"
+  },
+  {
+    "s": "47.79.A",
+    "n": "Sprzedaż detaliczna używanych lub antykwarycznych książek"
+  },
+  {
+    "s": "47.79.B",
+    "n": "Sprzedaż detaliczna antyków"
+  },
+  {
+    "s": "47.79.C",
+    "n": "Sprzedaż detaliczna pozostałych artykułów używanych"
+  },
+  {
+    "s": "47.8",
+    "n": "Sprzedaż detaliczna pojazdów silnikowych, w tym motocykli, oraz części i akcesoriów do nich"
+  },
+  {
+    "s": "47.81",
+    "n": "Sprzedaż detaliczna pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "47.81.Z",
+    "n": "Sprzedaż detaliczna pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "47.82",
+    "n": "Sprzedaż detaliczna części i akcesoriów do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "47.82.Z",
+    "n": "Sprzedaż detaliczna części i akcesoriów do pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "47.83",
+    "n": "Sprzedaż detaliczna motocykli oraz części i akcesoriów do nich"
+  },
+  {
+    "s": "47.83.Z",
+    "n": "Sprzedaż detaliczna motocykli oraz części i akcesoriów do nich"
+  },
+  {
+    "s": "47.9",
+    "n": "Pośrednictwo w sprzedaży detalicznej"
+  },
+  {
+    "s": "47.91",
+    "n": "Pośrednictwo w sprzedaży detalicznej niewyspecjalizowanej"
+  },
+  {
+    "s": "47.91.Z",
+    "n": "Pośrednictwo w sprzedaży detalicznej niewyspecjalizowanej"
+  },
+  {
+    "s": "47.92",
+    "n": "Pośrednictwo w sprzedaży detalicznej wyspecjalizowanej"
+  },
+  {
+    "s": "47.92.Z",
+    "n": "Pośrednictwo w sprzedaży detalicznej wyspecjalizowanej"
+  },
+  {
+    "s": "SEKCJA H",
+    "n": "TRANSPORT I GOSPODARKA MAGAZYNOWA"
+  },
+  {
+    "s": "49",
+    "n": "Transport lądowy oraz transport rurociągowy"
+  },
+  {
+    "s": "49.1",
+    "n": "Szynowy transport pasażerski"
+  },
+  {
+    "s": "49.11",
+    "n": "Transport kolejowy pasażerski ciężki"
+  },
+  {
+    "s": "49.11.Z",
+    "n": "Transport kolejowy pasażerski ciężki"
+  },
+  {
+    "s": "49.12",
+    "n": "Pozostały szynowy transport pasażerski"
+  },
+  {
+    "s": "49.12.Z",
+    "n": "Pozostały szynowy transport pasażerski"
+  },
+  {
+    "s": "49.2",
+    "n": "Transport kolejowy towarów"
+  },
+  {
+    "s": "49.20",
+    "n": "Transport kolejowy towarów"
+  },
+  {
+    "s": "49.20.Z",
+    "n": "Transport kolejowy towarów"
+  },
+  {
+    "s": "49.3",
+    "n": "Pozostały transport lądowy pasażerski"
+  },
+  {
+    "s": "49.31",
+    "n": "Transport drogowy pasażerski rozkładowy"
+  },
+  {
+    "s": "49.31.Z",
+    "n": "Transport drogowy pasażerski rozkładowy"
+  },
+  {
+    "s": "49.32",
+    "n": "Transport drogowy pasażerski inny niż rozkładowy"
+  },
+  {
+    "s": "49.32.Z",
+    "n": "Transport drogowy pasażerski inny niż rozkładowy"
+  },
+  {
+    "s": "49.33",
+    "n": "Transport pasażerski na żądanie pojazdem z kierowcą"
+  },
+  {
+    "s": "49.33.Z",
+    "n": "Transport pasażerski na żądanie pojazdem z kierowcą"
+  },
+  {
+    "s": "49.34",
+    "n": "Transport pasażerski kolejami linowymi i wyciągami narciarskimi"
+  },
+  {
+    "s": "49.34.Z",
+    "n": "Transport pasażerski kolejami linowymi i wyciągami narciarskimi"
+  },
+  {
+    "s": "49.39",
+    "n": "Pozostały transport lądowy pasażerski, gdzie indziej niesklasyfikowany"
+  },
+  {
+    "s": "49.39.Z",
+    "n": "Pozostały transport lądowy pasażerski, gdzie indziej niesklasyfikowany"
+  },
+  {
+    "s": "49.4",
+    "n": "Transport drogowy towarów oraz działalność usługowa związana z przeprowadzkami"
+  },
+  {
+    "s": "49.41",
+    "n": "Transport drogowy towarów"
+  },
+  {
+    "s": "49.41.Z",
+    "n": "Transport drogowy towarów"
+  },
+  {
+    "s": "49.42",
+    "n": "Działalność usługowa związana z przeprowadzkami"
+  },
+  {
+    "s": "49.42.Z",
+    "n": "Działalność usługowa związana z przeprowadzkami"
+  },
+  {
+    "s": "49.5",
+    "n": "Transport rurociągowy"
+  },
+  {
+    "s": "49.50",
+    "n": "Transport rurociągowy"
+  },
+  {
+    "s": "49.50.A",
+    "n": "Transport rurociągowy paliw gazowych"
+  },
+  {
+    "s": "49.50.B",
+    "n": "Transport rurociągowy pozostałych towarów"
+  },
+  {
+    "s": "50",
+    "n": "Transport wodny"
+  },
+  {
+    "s": "50.1",
+    "n": "Transport morski i przybrzeżny pasażerski"
+  },
+  {
+    "s": "50.10",
+    "n": "Transport morski i przybrzeżny pasażerski"
+  },
+  {
+    "s": "50.10.Z",
+    "n": "Transport morski i przybrzeżny pasażerski"
+  },
+  {
+    "s": "50.2",
+    "n": "Transport morski i przybrzeżny towarów"
+  },
+  {
+    "s": "50.20",
+    "n": "Transport morski i przybrzeżny towarów"
+  },
+  {
+    "s": "50.20.Z",
+    "n": "Transport morski i przybrzeżny towarów"
+  },
+  {
+    "s": "50.3",
+    "n": "Transport wodny śródlądowy pasażerski"
+  },
+  {
+    "s": "50.30",
+    "n": "Transport wodny śródlądowy pasażerski"
+  },
+  {
+    "s": "50.30.Z",
+    "n": "Transport wodny śródlądowy pasażerski"
+  },
+  {
+    "s": "50.4",
+    "n": "Transport wodny śródlądowy towarów"
+  },
+  {
+    "s": "50.40",
+    "n": "Transport wodny śródlądowy towarów"
+  },
+  {
+    "s": "50.40.Z",
+    "n": "Transport wodny śródlądowy towarów"
+  },
+  {
+    "s": "51",
+    "n": "Transport lotniczy"
+  },
+  {
+    "s": "51.1",
+    "n": "Transport lotniczy pasażerski"
+  },
+  {
+    "s": "51.10",
+    "n": "Transport lotniczy pasażerski"
+  },
+  {
+    "s": "51.10.Z",
+    "n": "Transport lotniczy pasażerski"
+  },
+  {
+    "s": "51.2",
+    "n": "Transport lotniczy towarów i transport kosmiczny"
+  },
+  {
+    "s": "51.21",
+    "n": "Transport lotniczy towarów"
+  },
+  {
+    "s": "51.21.Z",
+    "n": "Transport lotniczy towarów"
+  },
+  {
+    "s": "51.22",
+    "n": "Transport kosmiczny"
+  },
+  {
+    "s": "51.22.Z",
+    "n": "Transport kosmiczny"
+  },
+  {
+    "s": "52",
+    "n": "Magazynowanie, przechowywanie i działalność usługowa wspomagająca transport"
+  },
+  {
+    "s": "52.1",
+    "n": "Magazynowanie i przechowywanie towarów"
+  },
+  {
+    "s": "52.10",
+    "n": "Magazynowanie i przechowywanie towarów"
+  },
+  {
+    "s": "52.10.A",
+    "n": "Magazynowanie i przechowywanie zbóż i nasion oleistych"
+  },
+  {
+    "s": "52.10.B",
+    "n": "Magazynowanie i przechowywanie pozostałych towarów"
+  },
+  {
+    "s": "52.2",
+    "n": "Działalność usługowa wspomagająca transport"
+  },
+  {
+    "s": "52.21",
+    "n": "Działalność usługowa wspomagająca transport lądowy"
+  },
+  {
+    "s": "52.21.A",
+    "n": "Pomoc drogowa"
+  },
+  {
+    "s": "52.21.B",
+    "n": "Pozostała działalność usługowa wspomagająca transport lądowy"
+  },
+  {
+    "s": "52.22",
+    "n": "Działalność usługowa wspomagająca transport wodny"
+  },
+  {
+    "s": "52.22.A",
+    "n": "Działalność usługowa wspomagająca transport morski"
+  },
+  {
+    "s": "52.22.B",
+    "n": "Działalność usługowa wspomagająca transport wodny śródlądowy"
+  },
+  {
+    "s": "52.23",
+    "n": "Działalność usługowa wspomagająca transport lotniczy"
+  },
+  {
+    "s": "52.23.Z",
+    "n": "Działalność usługowa wspomagająca transport lotniczy"
+  },
+  {
+    "s": "52.24",
+    "n": "Przeładunek towarów"
+  },
+  {
+    "s": "52.24.A",
+    "n": "Przeładunek towarów w portach morskich"
+  },
+  {
+    "s": "52.24.B",
+    "n": "Przeładunek towarów w portach śródlądowych"
+  },
+  {
+    "s": "52.24.C",
+    "n": "Przeładunek towarów w pozostałych punktach przeładunkowych"
+  },
+  {
+    "s": "52.25",
+    "n": "Działalność logistyczna"
+  },
+  {
+    "s": "52.25.Z",
+    "n": "Działalność logistyczna"
+  },
+  {
+    "s": "52.26",
+    "n": "Pozostała działalność usługowa wspomagająca transport"
+  },
+  {
+    "s": "52.26.Z",
+    "n": "Pozostała działalność usługowa wspomagająca transport"
+  },
+  {
+    "s": "52.3",
+    "n": "Pośrednictwo w transporcie"
+  },
+  {
+    "s": "52.31",
+    "n": "Pośrednictwo w transporcie towarów"
+  },
+  {
+    "s": "52.31.Z",
+    "n": "Pośrednictwo w transporcie towarów"
+  },
+  {
+    "s": "52.32",
+    "n": "Pośrednictwo w transporcie pasażerskim"
+  },
+  {
+    "s": "52.32.Z",
+    "n": "Pośrednictwo w transporcie pasażerskim"
+  },
+  {
+    "s": "53",
+    "n": "Działalność pocztowa i kurierska"
+  },
+  {
+    "s": "53.1",
+    "n": "Działalność pocztowa objęta obowiązkiem świadczenia usług powszechnych (operatora publicznego)"
+  },
+  {
+    "s": "53.10",
+    "n": "Działalność pocztowa objęta obowiązkiem świadczenia usług powszechnych (operatora publicznego)"
+  },
+  {
+    "s": "53.10.Z",
+    "n": "Działalność pocztowa objęta obowiązkiem świadczenia usług powszechnych (operatora publicznego)"
+  },
+  {
+    "s": "53.2",
+    "n": "Pozostała działalność pocztowa i kurierska"
+  },
+  {
+    "s": "53.20",
+    "n": "Pozostała działalność pocztowa i kurierska"
+  },
+  {
+    "s": "53.20.Z",
+    "n": "Pozostała działalność pocztowa i kurierska"
+  },
+  {
+    "s": "53.3",
+    "n": "Pośrednictwo w zakresie działalności pocztowej i kurierskiej"
+  },
+  {
+    "s": "53.30",
+    "n": "Pośrednictwo w zakresie działalności pocztowej i kurierskiej"
+  },
+  {
+    "s": "53.30.Z",
+    "n": "Pośrednictwo w zakresie działalności pocztowej i kurierskiej"
+  },
+  {
+    "s": "SEKCJA I",
+    "n": "DZIAŁALNOŚĆ ZWIĄZANA Z ZAKWATEROWANIEM I USŁUGAMI GASTRONOMICZNYMI"
+  },
+  {
+    "s": "55",
+    "n": "Zakwaterowanie"
+  },
+  {
+    "s": "55.1",
+    "n": "Hotele i podobne obiekty zakwaterowania"
+  },
+  {
+    "s": "55.10",
+    "n": "Hotele i podobne obiekty zakwaterowania"
+  },
+  {
+    "s": "55.10.Z",
+    "n": "Hotele i podobne obiekty zakwaterowania"
+  },
+  {
+    "s": "55.2",
+    "n": "Obiekty noclegowe turystyczne i miejsca krótkotrwałego zakwaterowania"
+  },
+  {
+    "s": "55.20",
+    "n": "Obiekty noclegowe turystyczne i miejsca krótkotrwałego zakwaterowania"
+  },
+  {
+    "s": "55.20.Z",
+    "n": "Obiekty noclegowe turystyczne i miejsca krótkotrwałego zakwaterowania"
+  },
+  {
+    "s": "55.3",
+    "n": "Pola kempingowe"
+  },
+  {
+    "s": "55.30",
+    "n": "Pola kempingowe"
+  },
+  {
+    "s": "55.30.Z",
+    "n": "Pola kempingowe i pola namiotowe"
+  },
+  {
+    "s": "55.4",
+    "n": "Pośrednictwo w zakwaterowaniu"
+  },
+  {
+    "s": "55.40",
+    "n": "Pośrednictwo w zakwaterowaniu"
+  },
+  {
+    "s": "55.40.Z",
+    "n": "Pośrednictwo w zakwaterowaniu"
+  },
+  {
+    "s": "55.9",
+    "n": "Pozostałe zakwaterowanie"
+  },
+  {
+    "s": "55.90",
+    "n": "Pozostałe zakwaterowanie"
+  },
+  {
+    "s": "55.90.Z",
+    "n": "Pozostałe zakwaterowanie"
+  },
+  {
+    "s": "56",
+    "n": "Działalność usługowa związana z wyżywieniem"
+  },
+  {
+    "s": "56.1",
+    "n": "Restauracje i ruchome placówki gastronomiczne"
+  },
+  {
+    "s": "56.11",
+    "n": "Restauracje"
+  },
+  {
+    "s": "56.11.Z",
+    "n": "Restauracje"
+  },
+  {
+    "s": "56.12",
+    "n": "Ruchome placówki gastronomiczne"
+  },
+  {
+    "s": "56.12.Z",
+    "n": "Ruchome placówki gastronomiczne"
+  },
+  {
+    "s": "56.2",
+    "n": "Okazjonalne i regularne przygotowywanie żywności dla odbiorców zewnętrznych (katering) i pozostała gastronomiczna działalność usługowa"
+  },
+  {
+    "s": "56.21",
+    "n": "Okazjonalne przygotowywanie i dostarczanie żywności dla odbiorców zewnętrznych (katering okazjonalny)"
+  },
+  {
+    "s": "56.21.Z",
+    "n": "Okazjonalne przygotowywanie i dostarczanie żywności dla odbiorców zewnętrznych (katering okazjonalny)"
+  },
+  {
+    "s": "56.22",
+    "n": "Regularne przygotowywanie i dostarczanie żywności dla odbiorców zewnętrznych (katering regularny) i pozostała gastronomiczna działalność usługowa"
+  },
+  {
+    "s": "56.22.Z",
+    "n": "Regularne przygotowywanie i dostarczanie żywności dla odbiorców zewnętrznych (katering regularny) i pozostała gastronomiczna działalność usługowa"
+  },
+  {
+    "s": "56.3",
+    "n": "Podawanie napojów"
+  },
+  {
+    "s": "56.30",
+    "n": "Podawanie napojów"
+  },
+  {
+    "s": "56.30.Z",
+    "n": "Podawanie napojów"
+  },
+  {
+    "s": "56.4",
+    "n": "Pośrednictwo w zakresie działalności usługowej związanej z wyżywieniem"
+  },
+  {
+    "s": "56.40",
+    "n": "Pośrednictwo w zakresie działalności usługowej związanej z wyżywieniem"
+  },
+  {
+    "s": "56.40.Z",
+    "n": "Pośrednictwo w zakresie działalności usługowej związanej z wyżywieniem"
+  },
+  {
+    "s": "SEKCJA J",
+    "n": "DZIAŁALNOŚĆ WYDAWNICZA I NADAWCZA ORAZ ZWIĄZANA Z PRODUKCJĄ I DYSTRYBUCJĄ TREŚCI"
+  },
+  {
+    "s": "58",
+    "n": "Działalność wydawnicza"
+  },
+  {
+    "s": "58.1",
+    "n": "Wydawanie książek, gazet i periodyków oraz pozostała działalność wydawnicza, z wyłączeniem w zakresie oprogramowania"
+  },
+  {
+    "s": "58.11",
+    "n": "Wydawanie książek"
+  },
+  {
+    "s": "58.11.Z",
+    "n": "Wydawanie książek"
+  },
+  {
+    "s": "58.12",
+    "n": "Wydawanie gazet"
+  },
+  {
+    "s": "58.12.Z",
+    "n": "Wydawanie gazet"
+  },
+  {
+    "s": "58.13",
+    "n": "Wydawanie czasopism i pozostałych periodyków"
+  },
+  {
+    "s": "58.13.Z",
+    "n": "Wydawanie czasopism i pozostałych periodyków"
+  },
+  {
+    "s": "58.19",
+    "n": "Pozostała działalność wydawnicza, z wyłączeniem w zakresie oprogramowania"
+  },
+  {
+    "s": "58.19.Z",
+    "n": "Pozostała działalność wydawnicza, z wyłączeniem w zakresie oprogramowania"
+  },
+  {
+    "s": "58.2",
+    "n": "Działalność wydawnicza w zakresie oprogramowania"
+  },
+  {
+    "s": "58.21",
+    "n": "Działalność wydawnicza w zakresie gier komputerowych"
+  },
+  {
+    "s": "58.21.Z",
+    "n": "Działalność wydawnicza w zakresie gier komputerowych"
+  },
+  {
+    "s": "58.29",
+    "n": "Działalność wydawnicza w zakresie pozostałego oprogramowania"
+  },
+  {
+    "s": "58.29.Z",
+    "n": "Działalność wydawnicza w zakresie pozostałego oprogramowania"
+  },
+  {
+    "s": "59",
+    "n": "Działalność związana z produkcją filmów, nagrań wideo, programów telewizyjnych, nagrań dźwiękowych i muzycznych"
+  },
+  {
+    "s": "59.1",
+    "n": "Działalność związana z filmami, nagraniami wideo i programami telewizyjnymi"
+  },
+  {
+    "s": "59.11",
+    "n": "Działalność związana z produkcją filmów, nagrań wideo i programów telewizyjnych"
+  },
+  {
+    "s": "59.11.Z",
+    "n": "Działalność związana z produkcją filmów, nagrań wideo i programów telewizyjnych"
+  },
+  {
+    "s": "59.12",
+    "n": "Działalność postprodukcyjna związana z filmami, nagraniami wideo i programami telewizyjnymi"
+  },
+  {
+    "s": "59.12.Z",
+    "n": "Działalność postprodukcyjna związana z filmami, nagraniami wideo i programami telewizyjnymi"
+  },
+  {
+    "s": "59.13",
+    "n": "Działalność związana z dystrybucją filmów i nagrań wideo"
+  },
+  {
+    "s": "59.13.Z",
+    "n": "Działalność związana z dystrybucją filmów i nagrań wideo"
+  },
+  {
+    "s": "59.14",
+    "n": "Działalność związana z projekcją filmów"
+  },
+  {
+    "s": "59.14.Z",
+    "n": "Działalność związana z projekcją filmów"
+  },
+  {
+    "s": "59.2",
+    "n": "Działalność w zakresie nagrań dźwiękowych i muzycznych"
+  },
+  {
+    "s": "59.20",
+    "n": "Działalność w zakresie nagrań dźwiękowych i muzycznych"
+  },
+  {
+    "s": "59.20.Z",
+    "n": "Działalność w zakresie nagrań dźwiękowych i muzycznych"
+  },
+  {
+    "s": "60",
+    "n": "Nadawanie programów ogólnodostępnych i abonamentowych, działalność agencji informacyjnych i pozostała działalność związana z dystrybucją treści"
+  },
+  {
+    "s": "60.1",
+    "n": "Nadawanie programów radiofonicznych i dystrybucja nagrań dźwiękowych"
+  },
+  {
+    "s": "60.10",
+    "n": "Nadawanie programów radiofonicznych i dystrybucja nagrań dźwiękowych"
+  },
+  {
+    "s": "60.10.Z",
+    "n": "Nadawanie programów radiofonicznych i dystrybucja nagrań dźwiękowych"
+  },
+  {
+    "s": "60.2",
+    "n": "Nadawanie programów telewizyjnych ogólnodostępnych i abonamentowych oraz dystrybucja nagrań wideo"
+  },
+  {
+    "s": "60.20",
+    "n": "Nadawanie programów telewizyjnych ogólnodostępnych i abonamentowych oraz dystrybucja nagrań wideo"
+  },
+  {
+    "s": "60.20.Z",
+    "n": "Nadawanie programów telewizyjnych ogólnodostępnych i abonamentowych oraz dystrybucja nagrań wideo"
+  },
+  {
+    "s": "60.3",
+    "n": "Działalność agencji informacyjnych i pozostała działalność związana z dystrybucją treści"
+  },
+  {
+    "s": "60.31",
+    "n": "Działalność agencji informacyjnych"
+  },
+  {
+    "s": "60.31.Z",
+    "n": "Działalność agencji informacyjnych"
+  },
+  {
+    "s": "60.39",
+    "n": "Pozostała działalność związana z dystrybucją treści"
+  },
+  {
+    "s": "60.39.Z",
+    "n": "Pozostała działalność związana z dystrybucją treści"
+  },
+  {
+    "s": "SEKCJA K",
+    "n": "DZIAŁALNOŚĆ USŁUGOWA W ZAKRESIE TELEKOMUNIKACJI, PROGRAMOWANIA KOMPUTEROWEGO, DORADZTWA, INFRASTRUKTURY OBLICZENIOWEJ ORAZ POZOSTAŁA DZIAŁALNOŚĆ USŁUGOWA W ZAKRESIE INFORMACJI"
+  },
+  {
+    "s": "61",
+    "n": "Telekomunikacja"
+  },
+  {
+    "s": "61.1",
+    "n": "Działalność w zakresie telekomunikacji przewodowej, bezprzewodowej i satelitarnej"
+  },
+  {
+    "s": "61.10",
+    "n": "Działalność w zakresie telekomunikacji przewodowej, bezprzewodowej i satelitarnej"
+  },
+  {
+    "s": "61.10.A",
+    "n": "Działalność w zakresie wymiany ruchu internetowego"
+  },
+  {
+    "s": "61.10.B",
+    "n": "Pozostała działalność w zakresie telekomunikacji przewodowej, bezprzewodowej i satelitarnej"
+  },
+  {
+    "s": "61.2",
+    "n": "Działalność w zakresie odsprzedaży usług telekomunikacyjnych oraz pośrednictwo w telekomunikacji"
+  },
+  {
+    "s": "61.20",
+    "n": "Działalność w zakresie odsprzedaży usług telekomunikacyjnych oraz pośrednictwo w telekomunikacji"
+  },
+  {
+    "s": "61.20.Z",
+    "n": "Działalność w zakresie odsprzedaży usług telekomunikacyjnych oraz pośrednictwo w telekomunikacji"
+  },
+  {
+    "s": "61.9",
+    "n": "Działalność w zakresie pozostałej telekomunikacji"
+  },
+  {
+    "s": "61.90",
+    "n": "Działalność w zakresie pozostałej telekomunikacji"
+  },
+  {
+    "s": "61.90.A",
+    "n": "Działalność w obszarze komunikacji internetowej"
+  },
+  {
+    "s": "61.90.B",
+    "n": "Działalność w zakresie pozostałej telekomunikacji, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "62",
+    "n": "Działalność związana z programowaniem, doradztwem w zakresie informatyki i działalności powiązane"
+  },
+  {
+    "s": "62.1",
+    "n": "Działalność w zakresie programowania"
+  },
+  {
+    "s": "62.10",
+    "n": "Działalność w zakresie programowania"
+  },
+  {
+    "s": "62.10.A",
+    "n": "Działalność w zakresie programowania gier komputerowych"
+  },
+  {
+    "s": "62.10.B",
+    "n": "Pozostała działalność w zakresie programowania"
+  },
+  {
+    "s": "62.2",
+    "n": "Działalność związana z doradztwem w zakresie informatyki oraz zarządzaniem urządzeniami informatycznymi"
+  },
+  {
+    "s": "62.20",
+    "n": "Działalność związana z doradztwem w zakresie informatyki oraz zarządzaniem urządzeniami informatycznymi"
+  },
+  {
+    "s": "62.20.A",
+    "n": "Działalność w zakresie cyberbezpieczeństwa"
+  },
+  {
+    "s": "62.20.B",
+    "n": "Pozostała działalność związana z doradztwem w zakresie informatyki oraz zarządzaniem urządzeniami informatycznymi"
+  },
+  {
+    "s": "62.9",
+    "n": "Pozostała działalność usługowa w zakresie technologii informatycznych i komputerowych"
+  },
+  {
+    "s": "62.90",
+    "n": "Pozostała działalność usługowa w zakresie technologii informatycznych i komputerowych"
+  },
+  {
+    "s": "62.90.Z",
+    "n": "Pozostała działalność usługowa w zakresie technologii informatycznych i komputerowych"
+  },
+  {
+    "s": "63",
+    "n": "Działalność usługowa w zakresie infrastruktury obliczeniowej, przetwarzania danych, zarządzania stronami internetowymi (hosting) i pozostała działalność usługowa w zakresie informacji"
+  },
+  {
+    "s": "63.1",
+    "n": "Działalność usługowa w zakresie infrastruktury obliczeniowej, przetwarzania danych, zarządzania stronami internetowymi (hosting) i działalności powiązane"
+  },
+  {
+    "s": "63.10",
+    "n": "Działalność usługowa w zakresie infrastruktury obliczeniowej, przetwarzania danych, zarządzania stronami internetowymi (hosting) i działalności powiązane"
+  },
+  {
+    "s": "63.10.A",
+    "n": "Działalność w zakresie kolokacji centrów danych oraz przetwarzania w chmurze"
+  },
+  {
+    "s": "63.10.B",
+    "n": "Działalność usługowa w zakresie DNS"
+  },
+  {
+    "s": "63.10.C",
+    "n": "Działalność w zakresie serwerów sieci dostarczania treści (content delivery network)"
+  },
+  {
+    "s": "63.10.D",
+    "n": "Pozostała działalność usługowa w zakresie infrastruktury obliczeniowej, przetwarzania danych, zarządzania stronami internetowymi (hosting) i działalności powiązane"
+  },
+  {
+    "s": "63.9",
+    "n": "Działalność wyszukiwarek internetowych oraz pozostała działalność usługowa w zakresie informacji"
+  },
+  {
+    "s": "63.91",
+    "n": "Działalność wyszukiwarek internetowych"
+  },
+  {
+    "s": "63.91.Z",
+    "n": "Działalność wyszukiwarek internetowych"
+  },
+  {
+    "s": "63.92",
+    "n": "Pozostała działalność usługowa w zakresie informacji"
+  },
+  {
+    "s": "63.92.Z",
+    "n": "Pozostała działalność usługowa w zakresie informacji"
+  },
+  {
+    "s": "SEKCJA L",
+    "n": "DZIAŁALNOŚĆ FINANSOWA I UBEZPIECZENIOWA"
+  },
+  {
+    "s": "64",
+    "n": "Finansowa działalność usługowa, z wyłączeniem ubezpieczeń i funduszy emerytalnych"
+  },
+  {
+    "s": "64.1",
+    "n": "Pośrednictwo pieniężne"
+  },
+  {
+    "s": "64.11",
+    "n": "Działalność banku centralnego"
+  },
+  {
+    "s": "64.11.Z",
+    "n": "Działalność banku centralnego"
+  },
+  {
+    "s": "64.19",
+    "n": "Pozostałe pośrednictwo pieniężne"
+  },
+  {
+    "s": "64.19.Z",
+    "n": "Pozostałe pośrednictwo pieniężne"
+  },
+  {
+    "s": "64.2",
+    "n": "Działalność spółek holdingowych i spółek pozyskujących finansowanie na rzecz innych podmiotów"
+  },
+  {
+    "s": "64.21",
+    "n": "Działalność spółek holdingowych"
+  },
+  {
+    "s": "64.21.Z",
+    "n": "Działalność spółek holdingowych"
+  },
+  {
+    "s": "64.22",
+    "n": "Działalność spółek pozyskujących finansowanie na rzecz innych podmiotów"
+  },
+  {
+    "s": "64.22.Z",
+    "n": "Działalność spółek pozyskujących finansowanie na rzecz innych podmiotów"
+  },
+  {
+    "s": "64.3",
+    "n": "Działalność trustów, funduszy i podobnych instytucji finansowych"
+  },
+  {
+    "s": "64.31",
+    "n": "Działalność funduszy rynku pieniężnego i funduszy inwestycyjnych niebędących funduszami rynku pieniężnego"
+  },
+  {
+    "s": "64.31.Z",
+    "n": "Działalność funduszy rynku pieniężnego i funduszy inwestycyjnych niebędących funduszami rynku pieniężnego"
+  },
+  {
+    "s": "64.32",
+    "n": "Działalność instytucji powierniczych"
+  },
+  {
+    "s": "64.32.Z",
+    "n": "Działalność instytucji powierniczych"
+  },
+  {
+    "s": "64.9",
+    "n": "Pozostała finansowa działalność usługowa, z wyłączeniem ubezpieczeń i funduszy emerytalnych"
+  },
+  {
+    "s": "64.91",
+    "n": "Leasing finansowy"
+  },
+  {
+    "s": "64.91.Z",
+    "n": "Leasing finansowy"
+  },
+  {
+    "s": "64.92",
+    "n": "Pozostałe formy udzielania kredytów"
+  },
+  {
+    "s": "64.92.A",
+    "n": "Działalność lombardów"
+  },
+  {
+    "s": "64.92.B",
+    "n": "Pozostałe formy udzielania kredytów, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "64.99",
+    "n": "Pozostała finansowa działalność usługowa, z wyłączeniem ubezpieczeń i funduszy emerytalnych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "64.99.Z",
+    "n": "Pozostała finansowa działalność usługowa, z wyłączeniem ubezpieczeń i funduszy emerytalnych, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "65",
+    "n": "Działalność w zakresie ubezpieczeń, reasekuracji oraz funduszy emerytalnych, z wyłączeniem obowiązkowego ubezpieczenia społecznego"
+  },
+  {
+    "s": "65.1",
+    "n": "Działalność w zakresie ubezpieczeń"
+  },
+  {
+    "s": "65.11",
+    "n": "Działalność w zakresie ubezpieczeń na życie"
+  },
+  {
+    "s": "65.11.Z",
+    "n": "Działalność w zakresie ubezpieczeń na życie"
+  },
+  {
+    "s": "65.12",
+    "n": "Działalność w zakresie pozostałych ubezpieczeń osobowych oraz ubezpieczeń majątkowych"
+  },
+  {
+    "s": "65.12.Z",
+    "n": "Działalność w zakresie pozostałych ubezpieczeń osobowych oraz ubezpieczeń majątkowych"
+  },
+  {
+    "s": "65.2",
+    "n": "Działalność w zakresie reasekuracji"
+  },
+  {
+    "s": "65.20",
+    "n": "Działalność w zakresie reasekuracji"
+  },
+  {
+    "s": "65.20.Z",
+    "n": "Działalność w zakresie reasekuracji"
+  },
+  {
+    "s": "65.3",
+    "n": "Działalność w zakresie funduszy emerytalnych"
+  },
+  {
+    "s": "65.30",
+    "n": "Działalność w zakresie funduszy emerytalnych"
+  },
+  {
+    "s": "65.30.Z",
+    "n": "Działalność w zakresie funduszy emerytalnych"
+  },
+  {
+    "s": "66",
+    "n": "Działalność wspomagająca usługi finansowe, ubezpieczenia i fundusze emerytalne"
+  },
+  {
+    "s": "66.1",
+    "n": "Działalność wspomagająca usługi finansowe, z wyłączeniem ubezpieczeń i funduszy emerytalnych"
+  },
+  {
+    "s": "66.11",
+    "n": "Zarządzanie rynkami finansowymi"
+  },
+  {
+    "s": "66.11.Z",
+    "n": "Zarządzanie rynkami finansowymi"
+  },
+  {
+    "s": "66.12",
+    "n": "Działalność maklerska związana z rynkiem papierów wartościowych i towarów giełdowych"
+  },
+  {
+    "s": "66.12.Z",
+    "n": "Działalność maklerska związana z rynkiem papierów wartościowych i towarów giełdowych"
+  },
+  {
+    "s": "66.19",
+    "n": "Pozostała działalność wspomagająca usługi finansowe, z wyłączeniem ubezpieczeń i funduszy emerytalnych"
+  },
+  {
+    "s": "66.19.Z",
+    "n": "Pozostała działalność wspomagająca usługi finansowe, z wyłączeniem ubezpieczeń i funduszy emerytalnych"
+  },
+  {
+    "s": "66.2",
+    "n": "Działalność wspomagająca ubezpieczenia i fundusze emerytalne"
+  },
+  {
+    "s": "66.21",
+    "n": "Działalność związana z oceną ryzyka i szacowaniem poniesionych strat"
+  },
+  {
+    "s": "66.21.Z",
+    "n": "Działalność związana z oceną ryzyka i szacowaniem poniesionych strat"
+  },
+  {
+    "s": "66.22",
+    "n": "Działalność agentów i brokerów ubezpieczeniowych"
+  },
+  {
+    "s": "66.22.Z",
+    "n": "Działalność agentów i brokerów ubezpieczeniowych"
+  },
+  {
+    "s": "66.29",
+    "n": "Działalność wspomagająca ubezpieczenia i fundusze emerytalne, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "66.29.Z",
+    "n": "Działalność wspomagająca ubezpieczenia i fundusze emerytalne, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "66.3",
+    "n": "Działalność związana z zarządzaniem funduszami"
+  },
+  {
+    "s": "66.30",
+    "n": "Działalność związana z zarządzaniem funduszami"
+  },
+  {
+    "s": "66.30.Z",
+    "n": "Działalność związana z zarządzaniem funduszami"
+  },
+  {
+    "s": "SEKCJA M",
+    "n": "DZIAŁALNOŚĆ ZWIĄZANA Z OBSŁUGĄ RYNKU NIERUCHOMOŚCI"
+  },
+  {
+    "s": "68",
+    "n": "Działalność związana z obsługą rynku nieruchomości"
+  },
+  {
+    "s": "68.1",
+    "n": "Działalność związana z obsługą rynku nieruchomości na własny rachunek oraz realizacja projektów budowlanych"
+  },
+  {
+    "s": "68.11",
+    "n": "Kupno i sprzedaż nieruchomości na własny rachunek"
+  },
+  {
+    "s": "68.11.Z",
+    "n": "Kupno i sprzedaż nieruchomości na własny rachunek"
+  },
+  {
+    "s": "68.12",
+    "n": "Realizacja projektów budowlanych"
+  },
+  {
+    "s": "68.12.A",
+    "n": "Realizacja projektów budowlanych związanych ze wznoszeniem budynków mieszkalnych"
+  },
+  {
+    "s": "68.12.B",
+    "n": "Realizacja projektów budowlanych związanych ze wznoszeniem budynków niemieszkalnych"
+  },
+  {
+    "s": "68.12.C",
+    "n": "Realizacja pozostałych projektów budowlanych"
+  },
+  {
+    "s": "68.2",
+    "n": "Wynajem i zarządzanie nieruchomościami własnymi lub dzierżawionymi"
+  },
+  {
+    "s": "68.20",
+    "n": "Wynajem i zarządzanie nieruchomościami własnymi lub dzierżawionymi"
+  },
+  {
+    "s": "68.20.Z",
+    "n": "Wynajem i zarządzanie nieruchomościami własnymi lub dzierżawionymi"
+  },
+  {
+    "s": "68.3",
+    "n": "Działalność związana z obsługą rynku nieruchomości wykonywana na zlecenie"
+  },
+  {
+    "s": "68.31",
+    "n": "Pośrednictwo w obrocie nieruchomościami"
+  },
+  {
+    "s": "68.31.Z",
+    "n": "Pośrednictwo w obrocie nieruchomościami"
+  },
+  {
+    "s": "68.32",
+    "n": "Pozostała działalność związana z obsługą rynku nieruchomości wykonywana na zlecenie"
+  },
+  {
+    "s": "68.32.A",
+    "n": "Działalność związana z wyceną nieruchomości"
+  },
+  {
+    "s": "68.32.B",
+    "n": "Działalność związana z zarządzaniem nieruchomościami wykonywanym na zlecenie"
+  },
+  {
+    "s": "68.32.C",
+    "n": "Pozostała działalność związana z obsługą rynku nieruchomości wykonywana na zlecenie, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "SEKCJA N",
+    "n": "DZIAŁALNOŚĆ PROFESJONALNA, NAUKOWA I TECHNICZNA"
+  },
+  {
+    "s": "69",
+    "n": "Działalność prawnicza, rachunkowo-księgowa i doradztwo podatkowe"
+  },
+  {
+    "s": "69.1",
+    "n": "Działalność prawnicza"
+  },
+  {
+    "s": "69.10",
+    "n": "Działalność prawnicza"
+  },
+  {
+    "s": "69.10.Z",
+    "n": "Działalność prawnicza"
+  },
+  {
+    "s": "69.2",
+    "n": "Działalność rachunkowo-księgowa"
+  },
+  {
+    "s": "69.20",
+    "n": "Działalność rachunkowo-księgowa"
+  },
+  {
+    "s": "69.20.A",
+    "n": "Działalność rachunkowo-księgowa"
+  },
+  {
+    "s": "69.20.B",
+    "n": "Doradztwo podatkowe"
+  },
+  {
+    "s": "69.20.C",
+    "n": "Działalność w zakresie audytu finansowego"
+  },
+  {
+    "s": "70",
+    "n": "Działalność central (head offices) oraz doradztwo związane z zarządzaniem"
+  },
+  {
+    "s": "70.1",
+    "n": "Działalność central (head offices)"
+  },
+  {
+    "s": "70.10",
+    "n": "Działalność central (head offices)"
+  },
+  {
+    "s": "70.10.A",
+    "n": "Działalność biur głównych"
+  },
+  {
+    "s": "70.10.B",
+    "n": "Działalność central usług wspólnych"
+  },
+  {
+    "s": "70.2",
+    "n": "Doradztwo w zakresie prowadzenia działalności gospodarczej i pozostałe doradztwo w zakresie zarządzania"
+  },
+  {
+    "s": "70.20",
+    "n": "Doradztwo w zakresie prowadzenia działalności gospodarczej i pozostałe doradztwo w zakresie zarządzania"
+  },
+  {
+    "s": "70.20.Z",
+    "n": "Doradztwo w zakresie prowadzenia działalności gospodarczej i pozostałe doradztwo w zakresie zarządzania"
+  },
+  {
+    "s": "71",
+    "n": "Działalność w zakresie architektury i inżynierii"
+  },
+  {
+    "s": "71.1",
+    "n": "Działalność w zakresie architektury i inżynierii oraz związane z nią doradztwo techniczne"
+  },
+  {
+    "s": "71.11",
+    "n": "Działalność w zakresie architektury"
+  },
+  {
+    "s": "71.11.Z",
+    "n": "Działalność w zakresie architektury"
+  },
+  {
+    "s": "71.12",
+    "n": "Działalność w zakresie inżynierii i związane z nią doradztwo techniczne"
+  },
+  {
+    "s": "71.12.A",
+    "n": "Działalność w zakresie geodezji i kartografii"
+  },
+  {
+    "s": "71.12.B",
+    "n": "Pozostała działalność w zakresie inżynierii i związane z nią doradztwo techniczne"
+  },
+  {
+    "s": "71.2",
+    "n": "Badania i analizy techniczne"
+  },
+  {
+    "s": "71.20",
+    "n": "Badania i analizy techniczne"
+  },
+  {
+    "s": "71.20.A",
+    "n": "Badania i analizy związane z jakością żywności"
+  },
+  {
+    "s": "71.20.B",
+    "n": "Kontrola i wydawanie opinii o stanie technicznym przewodów kominowych oraz wentylacyjnych"
+  },
+  {
+    "s": "71.20.C",
+    "n": "Pozostałe badania i analizy techniczne"
+  },
+  {
+    "s": "72",
+    "n": "Badania naukowe i prace rozwojowe"
+  },
+  {
+    "s": "72.1",
+    "n": "Badania naukowe i prace rozwojowe w dziedzinie nauk przyrodniczych i technicznych"
+  },
+  {
+    "s": "72.10",
+    "n": "Badania naukowe i prace rozwojowe w dziedzinie nauk przyrodniczych i technicznych"
+  },
+  {
+    "s": "72.10.Z",
+    "n": "Badania naukowe i prace rozwojowe w dziedzinie nauk przyrodniczych i technicznych"
+  },
+  {
+    "s": "72.2",
+    "n": "Badania naukowe i prace rozwojowe w dziedzinie nauk społecznych i humanistycznych"
+  },
+  {
+    "s": "72.20",
+    "n": "Badania naukowe i prace rozwojowe w dziedzinie nauk społecznych i humanistycznych"
+  },
+  {
+    "s": "72.20.Z",
+    "n": "Badania naukowe i prace rozwojowe w dziedzinie nauk społecznych i humanistycznych"
+  },
+  {
+    "s": "73",
+    "n": "Działalność w zakresie reklamy, badania rynku i public relations"
+  },
+  {
+    "s": "73.1",
+    "n": "Reklama"
+  },
+  {
+    "s": "73.11",
+    "n": "Działalność agencji reklamowych"
+  },
+  {
+    "s": "73.11.Z",
+    "n": "Działalność agencji reklamowych"
+  },
+  {
+    "s": "73.12",
+    "n": "Reklama poprzez środki masowego przekazu"
+  },
+  {
+    "s": "73.12.Z",
+    "n": "Reklama poprzez środki masowego przekazu"
+  },
+  {
+    "s": "73.2",
+    "n": "Badanie rynku i opinii publicznej"
+  },
+  {
+    "s": "73.20",
+    "n": "Badanie rynku i opinii publicznej"
+  },
+  {
+    "s": "73.20.Z",
+    "n": "Badanie rynku i opinii publicznej"
+  },
+  {
+    "s": "73.3",
+    "n": "Działalność w zakresie public relations i komunikacji"
+  },
+  {
+    "s": "73.30",
+    "n": "Działalność w zakresie public relations i komunikacji"
+  },
+  {
+    "s": "73.30.A",
+    "n": "Działalność lobbingowa"
+  },
+  {
+    "s": "73.30.B",
+    "n": "Działalność pozostała w zakresie public relations i komunikacji"
+  },
+  {
+    "s": "74",
+    "n": "Pozostała działalność profesjonalna, naukowa i techniczna"
+  },
+  {
+    "s": "74.1",
+    "n": "Działalność w zakresie specjalistycznego projektowania"
+  },
+  {
+    "s": "74.11",
+    "n": "Działalność w zakresie wzornictwa przemysłowego i projektowania mody"
+  },
+  {
+    "s": "74.11.Z",
+    "n": "Działalność w zakresie wzornictwa przemysłowego i projektowania mody"
+  },
+  {
+    "s": "74.12",
+    "n": "Działalność w zakresie projektowania graficznego i komunikacji wizualnej"
+  },
+  {
+    "s": "74.12.Z",
+    "n": "Działalność w zakresie projektowania graficznego i komunikacji wizualnej"
+  },
+  {
+    "s": "74.13",
+    "n": "Działalność w zakresie projektowania wnętrz"
+  },
+  {
+    "s": "74.13.Z",
+    "n": "Działalność w zakresie projektowania wnętrz"
+  },
+  {
+    "s": "74.14",
+    "n": "Pozostała działalność w zakresie specjalistycznego projektowania"
+  },
+  {
+    "s": "74.14.Z",
+    "n": "Pozostała działalność w zakresie specjalistycznego projektowania"
+  },
+  {
+    "s": "74.2",
+    "n": "Działalność fotograficzna"
+  },
+  {
+    "s": "74.20",
+    "n": "Działalność fotograficzna"
+  },
+  {
+    "s": "74.20.Z",
+    "n": "Działalność fotograficzna"
+  },
+  {
+    "s": "74.3",
+    "n": "Działalność związana z tłumaczeniami"
+  },
+  {
+    "s": "74.30",
+    "n": "Działalność związana z tłumaczeniami"
+  },
+  {
+    "s": "74.30.Z",
+    "n": "Działalność związana z tłumaczeniami"
+  },
+  {
+    "s": "74.9",
+    "n": "Pozostała działalność profesjonalna, naukowa i techniczna, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "74.91",
+    "n": "Pośrednictwo w obrocie patentami i działalność marketingowa w tym zakresie"
+  },
+  {
+    "s": "74.91.Z",
+    "n": "Działalność rzeczników patentowych i działalność marketingowa"
+  },
+  {
+    "s": "74.99",
+    "n": "Wszelka pozostała działalność profesjonalna, naukowa i techniczna, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "74.99.Z",
+    "n": "Wszelka pozostała działalność profesjonalna, naukowa i techniczna, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "75",
+    "n": "Działalność weterynaryjna"
+  },
+  {
+    "s": "75.0",
+    "n": "Działalność weterynaryjna"
+  },
+  {
+    "s": "75.00",
+    "n": "Działalność weterynaryjna"
+  },
+  {
+    "s": "75.00.Z",
+    "n": "Działalność weterynaryjna"
+  },
+  {
+    "s": "SEKCJA O",
+    "n": "DZIAŁALNOŚĆ W ZAKRESIE USŁUG ADMINISTROWANIA I DZIAŁALNOŚĆ WSPIERAJĄCA"
+  },
+  {
+    "s": "77",
+    "n": "Wynajem i dzierżawa"
+  },
+  {
+    "s": "77.1",
+    "n": "Wynajem i dzierżawa pojazdów silnikowych"
+  },
+  {
+    "s": "77.11",
+    "n": "Wynajem i dzierżawa samochodów osobowych i lekkich pojazdów silnikowych"
+  },
+  {
+    "s": "77.11.Z",
+    "n": "Wynajem i dzierżawa samochodów osobowych i lekkich pojazdów silnikowych, w tym motocykli"
+  },
+  {
+    "s": "77.12",
+    "n": "Wynajem i dzierżawa samochodów ciężarowych"
+  },
+  {
+    "s": "77.12.Z",
+    "n": "Wynajem i dzierżawa samochodów ciężarowych"
+  },
+  {
+    "s": "77.2",
+    "n": "Wypożyczanie i dzierżawa artykułów użytku osobistego i domowego"
+  },
+  {
+    "s": "77.21",
+    "n": "Wypożyczanie i dzierżawa sprzętu rekreacyjnego i sportowego"
+  },
+  {
+    "s": "77.21.Z",
+    "n": "Wypożyczanie i dzierżawa sprzętu rekreacyjnego i sportowego"
+  },
+  {
+    "s": "77.22",
+    "n": "Wypożyczanie i dzierżawa pozostałych artykułów użytku osobistego i domowego"
+  },
+  {
+    "s": "77.22.Z",
+    "n": "Wypożyczanie i dzierżawa pozostałych artykułów użytku osobistego i domowego"
+  },
+  {
+    "s": "77.3",
+    "n": "Wynajem i dzierżawa pozostałych maszyn, urządzeń oraz dóbr materialnych"
+  },
+  {
+    "s": "77.31",
+    "n": "Wynajem i dzierżawa maszyn i urządzeń rolniczych"
+  },
+  {
+    "s": "77.31.Z",
+    "n": "Wynajem i dzierżawa maszyn i urządzeń rolniczych"
+  },
+  {
+    "s": "77.32",
+    "n": "Wynajem i dzierżawa maszyn i urządzeń budowlanych"
+  },
+  {
+    "s": "77.32.Z",
+    "n": "Wynajem i dzierżawa maszyn i urządzeń budowlanych"
+  },
+  {
+    "s": "77.33",
+    "n": "Wynajem i dzierżawa maszyn i urządzeń biurowych oraz komputerów"
+  },
+  {
+    "s": "77.33.Z",
+    "n": "Wynajem i dzierżawa maszyn i urządzeń biurowych oraz komputerów"
+  },
+  {
+    "s": "77.34",
+    "n": "Wynajem i dzierżawa środków transportu wodnego"
+  },
+  {
+    "s": "77.34.Z",
+    "n": "Wynajem i dzierżawa środków transportu wodnego"
+  },
+  {
+    "s": "77.35",
+    "n": "Wynajem i dzierżawa środków transportu lotniczego"
+  },
+  {
+    "s": "77.35.Z",
+    "n": "Wynajem i dzierżawa środków transportu lotniczego"
+  },
+  {
+    "s": "77.39",
+    "n": "Wynajem i dzierżawa pozostałych maszyn, urządzeń oraz dóbr materialnych, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "77.39.Z",
+    "n": "Wynajem i dzierżawa pozostałych maszyn, urządzeń oraz dóbr materialnych, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "77.4",
+    "n": "Dzierżawa własności intelektualnej i podobnych produktów, z wyłączeniem prac chronionych prawem autorskim"
+  },
+  {
+    "s": "77.40",
+    "n": "Dzierżawa własności intelektualnej i podobnych produktów, z wyłączeniem prac chronionych prawem autorskim"
+  },
+  {
+    "s": "77.40.A",
+    "n": "Działalność związana z dzierżawą i rejestracją nazw domen internetowych"
+  },
+  {
+    "s": "77.40.B",
+    "n": "Pozostała dzierżawa własności intelektualnej i podobnych produktów, z wyłączeniem prac chronionych prawem autorskim"
+  },
+  {
+    "s": "77.5",
+    "n": "Pośrednictwo w wynajmie i dzierżawie dóbr materialnych oraz niefinansowych wartości niematerialnych i prawnych"
+  },
+  {
+    "s": "77.51",
+    "n": "Pośrednictwo w wynajmie i dzierżawie samochodów osobowych, samochodów kempingowych i przyczep"
+  },
+  {
+    "s": "77.51.Z",
+    "n": "Pośrednictwo w wynajmie i dzierżawie samochodów osobowych, samochodów kempingowych i przyczep"
+  },
+  {
+    "s": "77.52",
+    "n": "Pośrednictwo w wynajmie i dzierżawie pozostałych dóbr materialnych oraz niefinansowych wartości niematerialnych i prawnych"
+  },
+  {
+    "s": "77.52.Z",
+    "n": "Pośrednictwo w wynajmie i dzierżawie pozostałych dóbr materialnych oraz niefinansowych wartości niematerialnych i prawnych"
+  },
+  {
+    "s": "78",
+    "n": "Działalność związana z zatrudnieniem"
+  },
+  {
+    "s": "78.1",
+    "n": "Działalność związana z wyszukiwaniem miejsc pracy i pozyskiwaniem pracowników"
+  },
+  {
+    "s": "78.10",
+    "n": "Działalność związana z wyszukiwaniem miejsc pracy i pozyskiwaniem pracowników"
+  },
+  {
+    "s": "78.10.Z",
+    "n": "Działalność związana z wyszukiwaniem miejsc pracy i pozyskiwaniem pracowników"
+  },
+  {
+    "s": "78.2",
+    "n": "Działalność agencji pracy tymczasowej i pozostała działalność związana z udostępnianiem pracowników"
+  },
+  {
+    "s": "78.20",
+    "n": "Działalność agencji pracy tymczasowej i pozostała działalność związana z udostępnianiem pracowników"
+  },
+  {
+    "s": "78.20.Z",
+    "n": "Działalność agencji pracy tymczasowej i pozostała działalność związana z udostępnianiem pracowników"
+  },
+  {
+    "s": "79",
+    "n": "Działalność organizatorów turystyki, agentów turystycznych oraz pozostała działalność usługowa w zakresie rezerwacji i działalności z nią związane"
+  },
+  {
+    "s": "79.1",
+    "n": "Działalność agentów turystycznych oraz organizatorów turystyki"
+  },
+  {
+    "s": "79.11",
+    "n": "Działalność agentów turystycznych"
+  },
+  {
+    "s": "79.11.Z",
+    "n": "Działalność agentów turystycznych"
+  },
+  {
+    "s": "79.12",
+    "n": "Działalność organizatorów turystyki"
+  },
+  {
+    "s": "79.12.Z",
+    "n": "Działalność organizatorów turystyki"
+  },
+  {
+    "s": "79.9",
+    "n": "Pozostała działalność usługowa w zakresie rezerwacji oraz działalności z nią związane"
+  },
+  {
+    "s": "79.90",
+    "n": "Pozostała działalność usługowa w zakresie rezerwacji oraz działalności z nią związane"
+  },
+  {
+    "s": "79.90.Z",
+    "n": "Pozostała działalność usługowa w zakresie rezerwacji oraz działalności z nią związane"
+  },
+  {
+    "s": "80",
+    "n": "Działalność detektywistyczna i ochroniarska"
+  },
+  {
+    "s": "80.0",
+    "n": "Działalność detektywistyczna i ochroniarska"
+  },
+  {
+    "s": "80.01",
+    "n": "Działalność detektywistyczna i działalność ochroniarska w zakresie ochrony osobistej"
+  },
+  {
+    "s": "80.01.Z",
+    "n": "Działalność detektywistyczna i działalność ochroniarska w zakresie ochrony osobistej"
+  },
+  {
+    "s": "80.09",
+    "n": "Działalność ochroniarska, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "80.09.Z",
+    "n": "Działalność ochroniarska, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "81",
+    "n": "Działalność usługowa związana z utrzymaniem porządku w budynkach i zagospodarowaniem terenów zieleni"
+  },
+  {
+    "s": "81.1",
+    "n": "Działalność pomocnicza związana z utrzymaniem porządku w budynkach"
+  },
+  {
+    "s": "81.10",
+    "n": "Działalność pomocnicza związana z utrzymaniem porządku w budynkach"
+  },
+  {
+    "s": "81.10.Z",
+    "n": "Działalność pomocnicza związana z utrzymaniem porządku w budynkach"
+  },
+  {
+    "s": "81.2",
+    "n": "Sprzątanie obiektów"
+  },
+  {
+    "s": "81.21",
+    "n": "Niespecjalistyczne sprzątanie budynków"
+  },
+  {
+    "s": "81.21.Z",
+    "n": "Niespecjalistyczne sprzątanie budynków"
+  },
+  {
+    "s": "81.22",
+    "n": "Pozostałe sprzątanie budynków i obiektów przemysłowych"
+  },
+  {
+    "s": "81.22.A",
+    "n": "Czyszczenie kominów i palenisk, pieców, przewodów wentylacyjnych"
+  },
+  {
+    "s": "81.22.B",
+    "n": "Pozostałe sprzątanie budynków i obiektów przemysłowych, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "81.23",
+    "n": "Pozostałe sprzątanie"
+  },
+  {
+    "s": "81.23.A",
+    "n": "Działalność usługowa związana z dezynfekcją, dezynsekcją i deratyzacją"
+  },
+  {
+    "s": "81.23.B",
+    "n": "Pozostała działalność związana ze sprzątaniem, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "81.3",
+    "n": "Działalność usługowa związana z zagospodarowaniem terenów zieleni"
+  },
+  {
+    "s": "81.30",
+    "n": "Działalność usługowa związana z zagospodarowaniem terenów zieleni"
+  },
+  {
+    "s": "81.30.Z",
+    "n": "Działalność usługowa związana z zagospodarowaniem terenów zieleni"
+  },
+  {
+    "s": "82",
+    "n": "Działalność związana z administracyjną obsługą biura i pozostała działalność wspomagająca prowadzenie działalności gospodarczej"
+  },
+  {
+    "s": "82.1",
+    "n": "Działalność związana z administracyjną obsługą biura, włączając działalność wspomagającą"
+  },
+  {
+    "s": "82.10",
+    "n": "Działalność związana z administracyjną obsługą biura, włączając działalność wspomagającą"
+  },
+  {
+    "s": "82.10.Z",
+    "n": "Działalność związana z administracyjną obsługą biura, włączając działalność wspomagającą"
+  },
+  {
+    "s": "82.2",
+    "n": "Działalność centrów telefonicznych (call center)"
+  },
+  {
+    "s": "82.20",
+    "n": "Działalność centrów telefonicznych (call center)"
+  },
+  {
+    "s": "82.20.Z",
+    "n": "Działalność centrów telefonicznych (call center)"
+  },
+  {
+    "s": "82.3",
+    "n": "Działalność związana z organizacją targów, wystaw i kongresów"
+  },
+  {
+    "s": "82.30",
+    "n": "Działalność związana z organizacją targów, wystaw i kongresów"
+  },
+  {
+    "s": "82.30.Z",
+    "n": "Działalność związana z organizacją targów, wystaw i kongresów"
+  },
+  {
+    "s": "82.4",
+    "n": "Pośrednictwo w zakresie działalności wspomagającej prowadzenie działalności gospodarczej, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "82.40",
+    "n": "Pośrednictwo w zakresie działalności wspomagającej prowadzenie działalności gospodarczej, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "82.40.Z",
+    "n": "Pośrednictwo w zakresie działalności wspomagającej prowadzenie działalności gospodarczej, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "82.9",
+    "n": "Działalność komercyjna, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "82.91",
+    "n": "Działalność świadczona przez agencje inkasa i biura kredytowe"
+  },
+  {
+    "s": "82.91.Z",
+    "n": "Działalność świadczona przez agencje inkasa i biura kredytowe"
+  },
+  {
+    "s": "82.92",
+    "n": "Działalność związana z pakowaniem"
+  },
+  {
+    "s": "82.92.Z",
+    "n": "Działalność związana z pakowaniem"
+  },
+  {
+    "s": "82.99",
+    "n": "Pozostała działalność wspomagająca prowadzenie działalności gospodarczej, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "82.99.A",
+    "n": "Finansowanie społecznościowe dla przedsięwzięć gospodarczych"
+  },
+  {
+    "s": "82.99.B",
+    "n": "Działalność wspomagająca prowadzenie działalności gospodarczej, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "SEKCJA P",
+    "n": "ADMINISTRACJA PUBLICZNA I OBRONA NARODOWA"
+  },
+  {
+    "s": "84",
+    "n": "Administracja publiczna i obrona narodowa"
+  },
+  {
+    "s": "84.1",
+    "n": "Administracja publiczna oraz polityka gospodarcza, społeczna i w zakresie ochrony środowiska"
+  },
+  {
+    "s": "84.11",
+    "n": "Kierowanie podstawowymi rodzajami działalności publicznej"
+  },
+  {
+    "s": "84.11.Z",
+    "n": "Kierowanie podstawowymi rodzajami działalności publicznej"
+  },
+  {
+    "s": "84.12",
+    "n": "Kierowanie działalnością usługową w zakresie ochrony zdrowia, edukacji, kultury oraz pozostałych usług społecznych"
+  },
+  {
+    "s": "84.12.Z",
+    "n": "Kierowanie działalnością usługową w zakresie ochrony zdrowia, edukacji, kultury oraz pozostałych usług społecznych"
+  },
+  {
+    "s": "84.13",
+    "n": "Kierowanie w zakresie efektywności gospodarowania"
+  },
+  {
+    "s": "84.13.Z",
+    "n": "Kierowanie w zakresie efektywności gospodarowania"
+  },
+  {
+    "s": "84.2",
+    "n": "Działalność usługowa na rzecz całego społeczeństwa"
+  },
+  {
+    "s": "84.21",
+    "n": "Sprawy zagraniczne"
+  },
+  {
+    "s": "84.21.Z",
+    "n": "Sprawy zagraniczne"
+  },
+  {
+    "s": "84.22",
+    "n": "Obrona narodowa"
+  },
+  {
+    "s": "84.22.Z",
+    "n": "Obrona narodowa"
+  },
+  {
+    "s": "84.23",
+    "n": "Wymiar sprawiedliwości"
+  },
+  {
+    "s": "84.23.Z",
+    "n": "Wymiar sprawiedliwości"
+  },
+  {
+    "s": "84.24",
+    "n": "Bezpieczeństwo państwa, porządek i bezpieczeństwo publiczne"
+  },
+  {
+    "s": "84.24.Z",
+    "n": "Bezpieczeństwo państwa, porządek i bezpieczeństwo publiczne"
+  },
+  {
+    "s": "84.25",
+    "n": "Ochrona przeciwpożarowa"
+  },
+  {
+    "s": "84.25.Z",
+    "n": "Ochrona przeciwpożarowa"
+  },
+  {
+    "s": "84.3",
+    "n": "Obowiązkowe ubezpieczenia społeczne"
+  },
+  {
+    "s": "84.30",
+    "n": "Obowiązkowe ubezpieczenia społeczne"
+  },
+  {
+    "s": "84.30.Z",
+    "n": "Obowiązkowe ubezpieczenia społeczne"
+  },
+  {
+    "s": "SEKCJA Q",
+    "n": "EDUKACJA"
+  },
+  {
+    "s": "85",
+    "n": "Edukacja"
+  },
+  {
+    "s": "85.1",
+    "n": "Placówki wychowania przedszkolnego"
+  },
+  {
+    "s": "85.10",
+    "n": "Placówki wychowania przedszkolnego"
+  },
+  {
+    "s": "85.10.Z",
+    "n": "Placówki wychowania przedszkolnego"
+  },
+  {
+    "s": "85.2",
+    "n": "Szkoły podstawowe"
+  },
+  {
+    "s": "85.20",
+    "n": "Szkoły podstawowe"
+  },
+  {
+    "s": "85.20.Z",
+    "n": "Szkoły podstawowe"
+  },
+  {
+    "s": "85.3",
+    "n": "Szkoły ponadpodstawowe i placówki kształcenia policealnego"
+  },
+  {
+    "s": "85.31",
+    "n": "Szkoły średnie ogólnokształcące"
+  },
+  {
+    "s": "85.31.Z",
+    "n": "Szkoły średnie ogólnokształcące"
+  },
+  {
+    "s": "85.32",
+    "n": "Szkoły prowadzące kształcenie zawodowe, z wyłączeniem placówek kształcenia policealnego"
+  },
+  {
+    "s": "85.32.A",
+    "n": "Technika"
+  },
+  {
+    "s": "85.32.B",
+    "n": "Branżowe szkoły I stopnia"
+  },
+  {
+    "s": "85.32.C",
+    "n": "Branżowe szkoły II stopnia"
+  },
+  {
+    "s": "85.32.D",
+    "n": "Szkoły specjalne przysposabiające do pracy"
+  },
+  {
+    "s": "85.33",
+    "n": "Placówki kształcenia policealnego"
+  },
+  {
+    "s": "85.33.A",
+    "n": "Szkoły policealne"
+  },
+  {
+    "s": "85.33.B",
+    "n": "Kolegia pracowników służb społecznych"
+  },
+  {
+    "s": "85.4",
+    "n": "Szkoły wyższe"
+  },
+  {
+    "s": "85.40",
+    "n": "Szkoły wyższe"
+  },
+  {
+    "s": "85.40.Z",
+    "n": "Szkoły wyższe"
+  },
+  {
+    "s": "85.5",
+    "n": "Pozostałe formy edukacji"
+  },
+  {
+    "s": "85.51",
+    "n": "Pozostałe formy edukacji sportowej oraz zajęć sportowych i rekreacyjnych"
+  },
+  {
+    "s": "85.51.Z",
+    "n": "Pozostałe formy edukacji sportowej oraz zajęć sportowych i rekreacyjnych"
+  },
+  {
+    "s": "85.52",
+    "n": "Pozostałe formy edukacji artystycznej"
+  },
+  {
+    "s": "85.52.Z",
+    "n": "Pozostałe formy edukacji artystycznej"
+  },
+  {
+    "s": "85.53",
+    "n": "Pozostałe formy edukacji z zakresu nauki jazdy i pilotażu"
+  },
+  {
+    "s": "85.53.Z",
+    "n": "Pozostałe formy edukacji z zakresu nauki jazdy i pilotażu"
+  },
+  {
+    "s": "85.59",
+    "n": "Pozostałe formy edukacji, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "85.59.A",
+    "n": "Nauka języków obcych"
+  },
+  {
+    "s": "85.59.B",
+    "n": "Kursy i szkolenia związane ze zdobywaniem wiedzy, umiejętności i kwalifikacji zawodowych w formach pozaszkolnych"
+  },
+  {
+    "s": "85.59.C",
+    "n": "Placówki doskonalenia nauczycieli"
+  },
+  {
+    "s": "85.59.D",
+    "n": "Pozostałe pozaszkolne formy edukacji, gdzie indziej niesklasyfikowane"
+  },
+  {
+    "s": "85.6",
+    "n": "Działalność wspomagająca edukację"
+  },
+  {
+    "s": "85.61",
+    "n": "Pośrednictwo w zakresie prowadzenia kursów i korepetycji"
+  },
+  {
+    "s": "85.61.Z",
+    "n": "Pośrednictwo w zakresie prowadzenia kursów i korepetycji"
+  },
+  {
+    "s": "85.69",
+    "n": "Działalność wspomagająca edukację, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "85.69.Z",
+    "n": "Działalność wspomagająca edukację, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "SEKCJA R",
+    "n": "OPIEKA ZDROWOTNA I POMOC SPOŁECZNA"
+  },
+  {
+    "s": "86",
+    "n": "Opieka zdrowotna"
+  },
+  {
+    "s": "86.1",
+    "n": "Działalność szpitali"
+  },
+  {
+    "s": "86.10",
+    "n": "Działalność szpitali"
+  },
+  {
+    "s": "86.10.Z",
+    "n": "Działalność szpitali"
+  },
+  {
+    "s": "86.2",
+    "n": "Praktyka lekarska i dentystyczna"
+  },
+  {
+    "s": "86.21",
+    "n": "Praktyka lekarska ogólna"
+  },
+  {
+    "s": "86.21.Z",
+    "n": "Praktyka lekarska ogólna"
+  },
+  {
+    "s": "86.22",
+    "n": "Praktyka lekarska specjalistyczna"
+  },
+  {
+    "s": "86.22.Z",
+    "n": "Praktyka lekarska specjalistyczna"
+  },
+  {
+    "s": "86.23",
+    "n": "Praktyka dentystyczna"
+  },
+  {
+    "s": "86.23.Z",
+    "n": "Praktyka dentystyczna"
+  },
+  {
+    "s": "86.9",
+    "n": "Pozostała działalność w zakresie opieki zdrowotnej"
+  },
+  {
+    "s": "86.91",
+    "n": "Działalność w zakresie diagnostyki obrazowej i działalność laboratoriów medycznych"
+  },
+  {
+    "s": "86.91.A",
+    "n": "Działalność w zakresie diagnostyki obrazowej"
+  },
+  {
+    "s": "86.91.B",
+    "n": "Działalność samodzielnych laboratoriów medycznych"
+  },
+  {
+    "s": "86.92",
+    "n": "Transport pacjentów karetką"
+  },
+  {
+    "s": "86.92.Z",
+    "n": "Transport pacjentów karetką"
+  },
+  {
+    "s": "86.93",
+    "n": "Działalność psychologiczna i psychoterapeutyczna, z wyłączeniem lekarskiej"
+  },
+  {
+    "s": "86.93.Z",
+    "n": "Działalność psychologiczna i psychoterapeutyczna, z wyłączeniem lekarskiej"
+  },
+  {
+    "s": "86.94",
+    "n": "Działalność pielęgniarska i położnicza"
+  },
+  {
+    "s": "86.94.Z",
+    "n": "Działalność pielęgniarska i położnicza"
+  },
+  {
+    "s": "86.95",
+    "n": "Działalność w zakresie fizjoterapii"
+  },
+  {
+    "s": "86.95.Z",
+    "n": "Działalność w zakresie fizjoterapii"
+  },
+  {
+    "s": "86.96",
+    "n": "Działalność w zakresie medycyny tradycyjnej, uzupełniającej i alternatywnej"
+  },
+  {
+    "s": "86.96.Z",
+    "n": "Działalność w zakresie medycyny tradycyjnej, uzupełniającej i alternatywnej"
+  },
+  {
+    "s": "86.97",
+    "n": "Pośrednictwo związane z działalnością lekarską, dentystyczną i pozostałą działalnością w zakresie opieki zdrowotnej"
+  },
+  {
+    "s": "86.97.Z",
+    "n": "Pośrednictwo związane z działalnością lekarską, dentystyczną i pozostałą działalnością w zakresie opieki zdrowotnej"
+  },
+  {
+    "s": "86.99",
+    "n": "Pozostała działalność w zakresie opieki zdrowotnej, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "86.99.A",
+    "n": "Opieka farmaceutyczna"
+  },
+  {
+    "s": "86.99.B",
+    "n": "Działalność dietetyczna"
+  },
+  {
+    "s": "86.99.C",
+    "n": "Działalność logopedyczna"
+  },
+  {
+    "s": "86.99.D",
+    "n": "Działalność w zakresie pozostałej opieki zdrowotnej"
+  },
+  {
+    "s": "87",
+    "n": "Pomoc społeczna z zakwaterowaniem"
+  },
+  {
+    "s": "87.1",
+    "n": "Pomoc społeczna z zakwaterowaniem zapewniająca opiekę pielęgniarską"
+  },
+  {
+    "s": "87.10",
+    "n": "Pomoc społeczna z zakwaterowaniem zapewniająca opiekę pielęgniarską"
+  },
+  {
+    "s": "87.10.Z",
+    "n": "Pomoc społeczna z zakwaterowaniem zapewniająca opiekę pielęgniarską"
+  },
+  {
+    "s": "87.2",
+    "n": "Pomoc społeczna z zakwaterowaniem dla osób z zaburzeniami psychicznymi lub uzależnieniami"
+  },
+  {
+    "s": "87.20",
+    "n": "Pomoc społeczna z zakwaterowaniem dla osób z zaburzeniami psychicznymi lub uzależnieniami"
+  },
+  {
+    "s": "87.20.Z",
+    "n": "Pomoc społeczna z zakwaterowaniem dla osób z zaburzeniami psychicznymi lub uzależnieniami"
+  },
+  {
+    "s": "87.3",
+    "n": "Pomoc społeczna z zakwaterowaniem dla osób starszych lub osób z niepełnosprawnościami ruchowymi"
+  },
+  {
+    "s": "87.30",
+    "n": "Pomoc społeczna z zakwaterowaniem dla osób starszych lub osób z niepełnosprawnościami ruchowymi"
+  },
+  {
+    "s": "87.30.Z",
+    "n": "Pomoc społeczna z zakwaterowaniem dla osób starszych lub osób z niepełnosprawnościami ruchowymi"
+  },
+  {
+    "s": "87.9",
+    "n": "Pozostała pomoc społeczna z zakwaterowaniem"
+  },
+  {
+    "s": "87.91",
+    "n": "Pośrednictwo w zakresie pomocy społecznej z zakwaterowaniem"
+  },
+  {
+    "s": "87.91.Z",
+    "n": "Pośrednictwo w zakresie pomocy społecznej z zakwaterowaniem"
+  },
+  {
+    "s": "87.99",
+    "n": "Pozostała pomoc społeczna z zakwaterowaniem, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "87.99.Z",
+    "n": "Pozostała pomoc społeczna z zakwaterowaniem, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "88",
+    "n": "Pomoc społeczna bez zakwaterowania"
+  },
+  {
+    "s": "88.1",
+    "n": "Pomoc społeczna bez zakwaterowania dla osób starszych lub osób z niepełnosprawnościami"
+  },
+  {
+    "s": "88.10",
+    "n": "Pomoc społeczna bez zakwaterowania dla osób starszych lub osób z niepełnosprawnościami"
+  },
+  {
+    "s": "88.10.Z",
+    "n": "Pomoc społeczna bez zakwaterowania dla osób starszych lub osób z niepełnosprawnościami"
+  },
+  {
+    "s": "88.9",
+    "n": "Pozostała pomoc społeczna bez zakwaterowania"
+  },
+  {
+    "s": "88.91",
+    "n": "Opieka dzienna nad dziećmi"
+  },
+  {
+    "s": "88.91.Z",
+    "n": "Opieka dzienna nad dziećmi"
+  },
+  {
+    "s": "88.99",
+    "n": "Pozostała pomoc społeczna bez zakwaterowania, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "88.99.Z",
+    "n": "Pozostała pomoc społeczna bez zakwaterowania, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "SEKCJA S",
+    "n": "DZIAŁALNOŚĆ ZWIĄZANA Z KULTURĄ, SPORTEM I REKREACJĄ"
+  },
+  {
+    "s": "90",
+    "n": "Działalność twórcza i działalność związana z wystawianiem przedstawień artystycznych"
+  },
+  {
+    "s": "90.1",
+    "n": "Działalność twórcza"
+  },
+  {
+    "s": "90.11",
+    "n": "Działalność literacka i działalność związana z komponowaniem muzyki"
+  },
+  {
+    "s": "90.11.Z",
+    "n": "Działalność literacka i działalność związana z komponowaniem muzyki"
+  },
+  {
+    "s": "90.12",
+    "n": "Działalność twórcza w zakresie sztuk wizualnych"
+  },
+  {
+    "s": "90.12.Z",
+    "n": "Działalność twórcza w zakresie sztuk wizualnych"
+  },
+  {
+    "s": "90.13",
+    "n": "Pozostała działalność twórcza"
+  },
+  {
+    "s": "90.13.Z",
+    "n": "Pozostała działalność twórcza"
+  },
+  {
+    "s": "90.2",
+    "n": "Działalność związana z wystawianiem przedstawień artystycznych"
+  },
+  {
+    "s": "90.20",
+    "n": "Działalność związana z wystawianiem przedstawień artystycznych"
+  },
+  {
+    "s": "90.20.A",
+    "n": "Działalność artystyczna filharmonii, orkiestr i chórów"
+  },
+  {
+    "s": "90.20.B",
+    "n": "Działalność teatralna"
+  },
+  {
+    "s": "90.20.C",
+    "n": "Pozostała działalność związana z wystawianiem przedstawień artystycznych"
+  },
+  {
+    "s": "90.3",
+    "n": "Działalność wspomagająca działalność twórczą i związaną z wystawianiem przedstawień artystycznych"
+  },
+  {
+    "s": "90.31",
+    "n": "Działalność obiektów kulturalnych"
+  },
+  {
+    "s": "90.31.A",
+    "n": "Działalność centrów kultury, domów i ośrodków kultury, klubów i świetlic"
+  },
+  {
+    "s": "90.31.B",
+    "n": "Działalność pozostałych obiektów kulturalnych"
+  },
+  {
+    "s": "90.39",
+    "n": "Pozostała działalność wspomagająca działalność twórczą i działalność związaną z wystawianiem przedstawień artystycznych"
+  },
+  {
+    "s": "90.39.Z",
+    "n": "Pozostała działalność wspomagająca działalność twórczą i działalność związaną z wystawianiem przedstawień artystycznych"
+  },
+  {
+    "s": "91",
+    "n": "Działalność bibliotek, archiwów, muzeów oraz pozostała działalność związana z kulturą"
+  },
+  {
+    "s": "91.1",
+    "n": "Działalność bibliotek i archiwów"
+  },
+  {
+    "s": "91.11",
+    "n": "Działalność bibliotek"
+  },
+  {
+    "s": "91.11.Z",
+    "n": "Działalność bibliotek"
+  },
+  {
+    "s": "91.12",
+    "n": "Działalność archiwów"
+  },
+  {
+    "s": "91.12.Z",
+    "n": "Działalność archiwów"
+  },
+  {
+    "s": "91.2",
+    "n": "Działalność muzeów oraz działalność związana z opieką nad zbiorami muzealnymi, miejscami historycznymi i pomnikami"
+  },
+  {
+    "s": "91.21",
+    "n": "Działalność muzeów oraz działalność związana z opieką nad zbiorami muzealnymi"
+  },
+  {
+    "s": "91.21.A",
+    "n": "Działalność muzeów"
+  },
+  {
+    "s": "91.21.B",
+    "n": "Działalność galerii sztuki"
+  },
+  {
+    "s": "91.21.C",
+    "n": "Działalność pozostałych podmiotów prezentujących kolekcje dzieł sztuki"
+  },
+  {
+    "s": "91.22",
+    "n": "Działalność związana z miejscami historycznymi i pomnikami"
+  },
+  {
+    "s": "91.22.Z",
+    "n": "Działalność związana z miejscami historycznymi i pomnikami"
+  },
+  {
+    "s": "91.3",
+    "n": "Działalność w zakresie konserwacji i renowacji oraz pozostała działalność wspomagająca na rzecz dziedzictwa kulturowego"
+  },
+  {
+    "s": "91.30",
+    "n": "Działalność w zakresie konserwacji i renowacji oraz pozostała działalność wspomagająca na rzecz dziedzictwa kulturowego"
+  },
+  {
+    "s": "91.30.Z",
+    "n": "Działalność w zakresie konserwacji i renowacji oraz pozostała działalność wspomagająca na rzecz dziedzictwa kulturowego"
+  },
+  {
+    "s": "91.4",
+    "n": "Działalność ogrodów botanicznych i zoologicznych oraz obszarów i obiektów ochrony przyrody"
+  },
+  {
+    "s": "91.41",
+    "n": "Działalność ogrodów botanicznych i zoologicznych"
+  },
+  {
+    "s": "91.41.A",
+    "n": "Działalność ogrodów botanicznych"
+  },
+  {
+    "s": "91.41.B",
+    "n": "Działalność ogrodów zoologicznych"
+  },
+  {
+    "s": "91.42",
+    "n": "Działalność obszarów i obiektów ochrony przyrody"
+  },
+  {
+    "s": "91.42.Z",
+    "n": "Działalność obszarów i obiektów ochrony przyrody"
+  },
+  {
+    "s": "92",
+    "n": "Działalność związana z grami hazardowymi"
+  },
+  {
+    "s": "92.0",
+    "n": "Działalność związana z grami hazardowymi"
+  },
+  {
+    "s": "92.00",
+    "n": "Działalność związana z grami hazardowymi"
+  },
+  {
+    "s": "92.00.Z",
+    "n": "Działalność związana z grami hazardowymi"
+  },
+  {
+    "s": "93",
+    "n": "Działalność sportowa, rozrywkowa i rekreacyjna"
+  },
+  {
+    "s": "93.1",
+    "n": "Działalność związana ze sportem"
+  },
+  {
+    "s": "93.11",
+    "n": "Działalność obiektów sportowych"
+  },
+  {
+    "s": "93.11.Z",
+    "n": "Działalność obiektów sportowych"
+  },
+  {
+    "s": "93.12",
+    "n": "Działalność klubów sportowych"
+  },
+  {
+    "s": "93.12.Z",
+    "n": "Działalność klubów sportowych"
+  },
+  {
+    "s": "93.13",
+    "n": "Działalność klubów fitness"
+  },
+  {
+    "s": "93.13.Z",
+    "n": "Działalność klubów fitness"
+  },
+  {
+    "s": "93.19",
+    "n": "Działalność sportowa, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "93.19.Z",
+    "n": "Działalność sportowa, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "93.2",
+    "n": "Działalność rozrywkowa i rekreacyjna"
+  },
+  {
+    "s": "93.21",
+    "n": "Działalność wesołych miasteczek i parków rozrywki"
+  },
+  {
+    "s": "93.21.Z",
+    "n": "Działalność wesołych miasteczek i parków rozrywki"
+  },
+  {
+    "s": "93.29",
+    "n": "Działalność rozrywkowa i rekreacyjna, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "93.29.A",
+    "n": "Działalność pokojów zagadek, domów strachu, miejsc do tańczenia i w zakresie innych form rozrywki lub rekreacji organizowanych w pomieszczeniach lub w innych miejscach o zamkniętej przestrzeni"
+  },
+  {
+    "s": "93.29.B",
+    "n": "Pozostała działalność rozrywkowa i rekreacyjna, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "SEKCJA T",
+    "n": "POZOSTAŁA DZIAŁALNOŚĆ USŁUGOWA"
+  },
+  {
+    "s": "94",
+    "n": "Działalność organizacji członkowskich"
+  },
+  {
+    "s": "94.1",
+    "n": "Działalność organizacji komercyjnych, pracodawców oraz organizacji profesjonalnych"
+  },
+  {
+    "s": "94.11",
+    "n": "Działalność organizacji komercyjnych i pracodawców"
+  },
+  {
+    "s": "94.11.Z",
+    "n": "Działalność organizacji komercyjnych i pracodawców"
+  },
+  {
+    "s": "94.12",
+    "n": "Działalność członkowskich organizacji zawodowych"
+  },
+  {
+    "s": "94.12.Z",
+    "n": "Działalność członkowskich organizacji zawodowych"
+  },
+  {
+    "s": "94.2",
+    "n": "Działalność związków zawodowych"
+  },
+  {
+    "s": "94.20",
+    "n": "Działalność związków zawodowych"
+  },
+  {
+    "s": "94.20.Z",
+    "n": "Działalność związków zawodowych"
+  },
+  {
+    "s": "94.9",
+    "n": "Działalność pozostałych organizacji członkowskich"
+  },
+  {
+    "s": "94.91",
+    "n": "Działalność organizacji religijnych"
+  },
+  {
+    "s": "94.91.Z",
+    "n": "Działalność organizacji religijnych"
+  },
+  {
+    "s": "94.92",
+    "n": "Działalność organizacji politycznych"
+  },
+  {
+    "s": "94.92.Z",
+    "n": "Działalność organizacji politycznych"
+  },
+  {
+    "s": "94.99",
+    "n": "Działalność pozostałych organizacji członkowskich, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "94.99.Z",
+    "n": "Działalność pozostałych organizacji członkowskich, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "95",
+    "n": "Naprawa i konserwacja komputerów, artykułów użytku osobistego i domowego oraz pojazdów silnikowych, w tym motocykli"
+  },
+  {
+    "s": "95.1",
+    "n": "Naprawa i konserwacja komputerów i sprzętu (tele)komunikacyjnego"
+  },
+  {
+    "s": "95.10",
+    "n": "Naprawa i konserwacja komputerów i sprzętu (tele)komunikacyjnego"
+  },
+  {
+    "s": "95.10.Z",
+    "n": "Naprawa i konserwacja komputerów i sprzętu (tele)komunikacyjnego"
+  },
+  {
+    "s": "95.2",
+    "n": "Naprawa i konserwacja artykułów użytku osobistego i domowego"
+  },
+  {
+    "s": "95.21",
+    "n": "Naprawa i konserwacja elektronicznego sprzętu powszechnego użytku"
+  },
+  {
+    "s": "95.21.Z",
+    "n": "Naprawa i konserwacja elektronicznego sprzętu powszechnego użytku"
+  },
+  {
+    "s": "95.22",
+    "n": "Naprawa i konserwacja urządzeń gospodarstwa domowego oraz sprzętu do użytku domowego i ogrodniczego"
+  },
+  {
+    "s": "95.22.Z",
+    "n": "Naprawa i konserwacja urządzeń gospodarstwa domowego oraz sprzętu do użytku domowego i ogrodniczego"
+  },
+  {
+    "s": "95.23",
+    "n": "Naprawa i konserwacja obuwia i wyrobów skórzanych"
+  },
+  {
+    "s": "95.23.Z",
+    "n": "Naprawa i konserwacja obuwia i wyrobów skórzanych"
+  },
+  {
+    "s": "95.24",
+    "n": "Naprawa i konserwacja mebli i wyposażenia domowego"
+  },
+  {
+    "s": "95.24.Z",
+    "n": "Naprawa i konserwacja mebli i wyposażenia domowego"
+  },
+  {
+    "s": "95.25",
+    "n": "Naprawa i konserwacja zegarów, zegarków oraz biżuterii"
+  },
+  {
+    "s": "95.25.Z",
+    "n": "Naprawa i konserwacja zegarów, zegarków oraz biżuterii"
+  },
+  {
+    "s": "95.29",
+    "n": "Naprawa i konserwacja artykułów użytku osobistego i domowego, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "95.29.Z",
+    "n": "Naprawa i konserwacja artykułów użytku osobistego i domowego, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "95.3",
+    "n": "Naprawa i konserwacja pojazdów silnikowych, w tym motocykli"
+  },
+  {
+    "s": "95.31",
+    "n": "Naprawa i konserwacja pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "95.31.A",
+    "n": "Naprawa mechaniczna i serwisowa pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "95.31.B",
+    "n": "Naprawa blacharsko-lakiernicza oraz konserwacja pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "95.31.C",
+    "n": "Działalność usługowa detailingu pojazdów silnikowych, z wyłączeniem motocykli"
+  },
+  {
+    "s": "95.32",
+    "n": "Naprawa i konserwacja motocykli"
+  },
+  {
+    "s": "95.32.Z",
+    "n": "Naprawa i konserwacja motocykli"
+  },
+  {
+    "s": "95.4",
+    "n": "Pośrednictwo w naprawie i konserwacji komputerów, artykułów użytku osobistego i domowego oraz pojazdów silnikowych, w tym motocykli"
+  },
+  {
+    "s": "95.40",
+    "n": "Pośrednictwo w naprawie i konserwacji komputerów, artykułów użytku osobistego i domowego oraz pojazdów silnikowych, w tym motocykli"
+  },
+  {
+    "s": "95.40.Z",
+    "n": "Pośrednictwo w naprawie i konserwacji komputerów, artykułów użytku osobistego i domowego oraz pojazdów silnikowych, w tym motocykli"
+  },
+  {
+    "s": "96",
+    "n": "Działalność usługowa indywidualna"
+  },
+  {
+    "s": "96.1",
+    "n": "Pranie i czyszczenie wyrobów tekstylnych i futrzarskich"
+  },
+  {
+    "s": "96.10",
+    "n": "Pranie i czyszczenie wyrobów tekstylnych i futrzarskich"
+  },
+  {
+    "s": "96.10.Z",
+    "n": "Pranie i czyszczenie wyrobów tekstylnych i futrzarskich"
+  },
+  {
+    "s": "96.2",
+    "n": "Działalność w zakresie usług fryzjerskich, pielęgnacji urody, spa i podobnych"
+  },
+  {
+    "s": "96.21",
+    "n": "Działalność fryzjerska"
+  },
+  {
+    "s": "96.21.Z",
+    "n": "Działalność fryzjerska"
+  },
+  {
+    "s": "96.22",
+    "n": "Działalność w zakresie pielęgnacji urody i pozostała działalność kosmetyczna"
+  },
+  {
+    "s": "96.22.Z",
+    "n": "Działalność w zakresie pielęgnacji urody i pozostała działalność kosmetyczna"
+  },
+  {
+    "s": "96.23",
+    "n": "Działalność spa, saun i łaźni parowych"
+  },
+  {
+    "s": "96.23.Z",
+    "n": "Działalność spa, saun i łaźni parowych"
+  },
+  {
+    "s": "96.3",
+    "n": "Pogrzeby i działalność pokrewna"
+  },
+  {
+    "s": "96.30",
+    "n": "Pogrzeby i działalność pokrewna"
+  },
+  {
+    "s": "96.30.Z",
+    "n": "Pogrzeby i działalność pokrewna"
+  },
+  {
+    "s": "96.4",
+    "n": "Pośrednictwo w zakresie usług indywidualnych"
+  },
+  {
+    "s": "96.40",
+    "n": "Pośrednictwo w zakresie usług indywidualnych"
+  },
+  {
+    "s": "96.40.Z",
+    "n": "Pośrednictwo w zakresie usług indywidualnych"
+  },
+  {
+    "s": "96.9",
+    "n": "Pozostała indywidualna działalność usługowa"
+  },
+  {
+    "s": "96.91",
+    "n": "Działalność usługowa na rzecz osób w miejscu zamieszkania"
+  },
+  {
+    "s": "96.91.Z",
+    "n": "Działalność usługowa na rzecz osób w miejscu zamieszkania"
+  },
+  {
+    "s": "96.99",
+    "n": "Pozostała działalność usługowa, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "96.99.Z",
+    "n": "Pozostała działalność usługowa, gdzie indziej niesklasyfikowana"
+  },
+  {
+    "s": "SEKCJA U",
+    "n": "GOSPODARSTWA DOMOWE ZATRUDNIAJĄCE PRACOWNIKÓW ORAZ GOSPODARSTWA DOMOWE PRODUKUJĄCE WYROBY I ŚWIADCZĄCE USŁUGI NA WŁASNE POTRZEBY"
+  },
+  {
+    "s": "97",
+    "n": "Gospodarstwa domowe zatrudniające pracowników"
+  },
+  {
+    "s": "97.0",
+    "n": "Gospodarstwa domowe zatrudniające pracowników"
+  },
+  {
+    "s": "97.00",
+    "n": "Gospodarstwa domowe zatrudniające pracowników"
+  },
+  {
+    "s": "97.00.Z",
+    "n": "Gospodarstwa domowe zatrudniające pracowników"
+  },
+  {
+    "s": "98",
+    "n": "Gospodarstwa domowe produkujące wyroby i świadczące usługi na własne potrzeby"
+  },
+  {
+    "s": "98.1",
+    "n": "Gospodarstwa domowe produkujące wyroby na własne potrzeby"
+  },
+  {
+    "s": "98.10",
+    "n": "Gospodarstwa domowe produkujące wyroby na własne potrzeby"
+  },
+  {
+    "s": "98.10.Z",
+    "n": "Gospodarstwa domowe produkujące wyroby na własne potrzeby"
+  },
+  {
+    "s": "98.2",
+    "n": "Gospodarstwa domowe świadczące usługi na własne potrzeby"
+  },
+  {
+    "s": "98.20",
+    "n": "Gospodarstwa domowe świadczące usługi na własne potrzeby"
+  },
+  {
+    "s": "98.20.Z",
+    "n": "Gospodarstwa domowe świadczące usługi na własne potrzeby"
+  },
+  {
+    "s": "SEKCJA V",
+    "n": "ORGANIZACJE I ZESPOŁY EKSTERYTORIALNE"
+  },
+  {
+    "s": "99",
+    "n": "Organizacje i zespoły eksterytorialne"
+  },
+  {
+    "s": "99.0",
+    "n": "Organizacje i zespoły eksterytorialne"
+  },
+  {
+    "s": "99.00",
+    "n": "Organizacje i zespoły eksterytorialne"
+  },
+  {
+    "s": "99.00.Z",
+    "n": "Organizacje i zespoły eksterytorialne"
+  }
+]
