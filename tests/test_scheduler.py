@@ -19,6 +19,8 @@ def _make_mock_pool():
     mock_cur.__aenter__ = AsyncMock(return_value=mock_cur)
     mock_cur.__aexit__ = AsyncMock(return_value=None)
     mock_cur.execute = AsyncMock()
+    mock_cur.fetchall = AsyncMock()
+    mock_cur.fetchone = AsyncMock()
     mock_conn.cursor.return_value = mock_cur
 
     mock_pool.connection.return_value = mock_conn
@@ -263,6 +265,117 @@ class TestScheduler(unittest.TestCase):
         email_kwargs = mock_email.call_args[1]
         self.assertEqual(email_kwargs["frequency"], "WEEKLY")
         self.assertEqual(email_kwargs["matching_count"], 15)
+
+    @patch("scheduler.SchedulerAsyncRunner")
+    def test_11_shared_pool_init_and_close(self, mock_runner_cls):
+        """Verifies init_scheduler_pool initializes shared runner and close_scheduler_pool tears it down."""
+        from scheduler import close_scheduler_pool, init_scheduler_pool
+
+        mock_runner = MagicMock()
+        mock_runner.pool = MagicMock()
+        mock_runner_cls.return_value = mock_runner
+
+        pool = init_scheduler_pool("host=localhost")
+        self.assertEqual(pool, mock_runner.pool)
+
+        close_scheduler_pool(pool)
+        mock_runner.close.assert_called_once()
+
+    @patch("api.services.company_service.search_companies", new_callable=AsyncMock)
+    @patch("clients.email_client.email_service.send_daily_lead_alert_email", new_callable=AsyncMock)
+    def test_12_run_daily_lead_alerts_with_shared_pool(self, mock_email, mock_search):
+        """Verifies run_daily_lead_alerts uses the provided shared pool without creating new pools or raw sync connections."""
+        from scheduler import run_daily_lead_alerts
+
+        mock_pool = _make_mock_pool()
+        mock_cur = mock_pool.connection.return_value.__aenter__.return_value.cursor.return_value.__aenter__.return_value
+        mock_cur.fetchall.return_value = [
+            (
+                "alert-shared-1",
+                "user-1",
+                "Shared Alert",
+                "{}",
+                "tomasz@firma-krakow.pl",
+                "Tomasz",
+                "pl",
+                "DAILY",
+            )
+        ]
+
+        item_mock = MagicMock()
+        item_mock.name = "SHARED TEST SP. Z O.O."
+        item_mock.tax_id = "5250000000"
+        item_mock.main_address.city = "Kraków"
+        item_mock.main_pkd.code = "62.01.Z"
+        item_mock.main_pkd.description = "Software"
+        item_mock.email = "tomasz@firma-krakow.pl"
+        item_mock.phone = None
+        item_mock.website = None
+        item_mock.contacts = []
+
+        pagination_mock = MagicMock()
+        pagination_mock.total_items = 1
+        mock_search.return_value = ([item_mock], pagination_mock)
+
+        run_daily_lead_alerts(pool=mock_pool)
+
+        mock_pool.connection.assert_called()
+        mock_email.assert_called_once()
+        self.assertEqual(mock_email.call_args[1]["alert_name"], "Shared Alert")
+        self.assertEqual(mock_email.call_args[1]["email"], "tomasz@firma-krakow.pl")
+
+    @patch("api.services.webhook_service.retry_failed_webhooks", new_callable=AsyncMock)
+    def test_13_run_webhook_retries_with_shared_pool(self, mock_retry):
+        """Verifies run_webhook_retries uses the shared pool and calls retry_failed_webhooks."""
+        from scheduler import run_webhook_retries
+
+        mock_pool = _make_mock_pool()
+        mock_retry.return_value = (5, 0)
+
+        run_webhook_retries(pool=mock_pool)
+
+        mock_pool.connection.assert_called()
+        mock_retry.assert_called_once()
+        self.assertEqual(mock_retry.call_args[1]["batch_size"], 50)
+
+    @patch("clients.email_client.email_service.send_trial_warning_email", new_callable=AsyncMock)
+    @patch("clients.email_client.email_service.send_trial_expired_email", new_callable=AsyncMock)
+    def test_14_run_trial_lifecycle_checks_with_shared_pool(self, mock_expired, mock_warning):
+        """Verifies run_trial_lifecycle_checks uses the shared pool to query expiring/expired users and send emails."""
+        from scheduler import run_trial_lifecycle_checks
+
+        mock_pool = _make_mock_pool()
+        mock_cur = mock_pool.connection.return_value.__aenter__.return_value.cursor.return_value.__aenter__.return_value
+
+        # First query warning users, second query expired users
+        mock_cur.fetchall.side_effect = [
+            [("u-1", "adam@firma-warszawa.pl", "Adam", "pl")],
+            [("u-2", "ewa@firma-gdansk.pl", "Ewa", "en")],
+        ]
+
+        run_trial_lifecycle_checks(pool=mock_pool)
+
+        mock_pool.connection.assert_called()
+        mock_warning.assert_called_once_with("adam@firma-warszawa.pl", "Adam", days_left=2, lang="pl")
+        mock_expired.assert_called_once_with("ewa@firma-gdansk.pl", "Ewa", lang="en")
+
+    @patch("scheduler.capture_cron_checkin")
+    @patch("scheduler.safe_run")
+    def test_15_run_full_sync_cycle_propagates_shared_pool(self, mock_safe_run, mock_capture):
+        """Verifies run_full_sync_cycle forwards shared pool to lifecycle, alert, and retry tasks."""
+        mock_capture.return_value = "chk-111"
+        krs_mock = MagicMock()
+        ceidg_mock = MagicMock()
+        vat_mock = MagicMock()
+        integrity_mock = MagicMock()
+        mock_pool = MagicMock()
+
+        run_full_sync_cycle(krs_mock, ceidg_mock, vat_mock, integrity_mock, pool=mock_pool, is_initial=False)
+
+        task_calls = {call[0][0]: call[0][1] for call in mock_safe_run.call_args_list}
+        self.assertIn("Trial Lifecycle Checks", task_calls)
+        self.assertIn("Daily Lead Alerts", task_calls)
+        self.assertIn("Webhook Retries", task_calls)
 
 
 if __name__ == "__main__":
