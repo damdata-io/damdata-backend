@@ -1,8 +1,28 @@
 import unittest
-from datetime import datetime, timedelta
-from unittest.mock import MagicMock, patch
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from scheduler import calculate_next_run, capture_cron_checkin, run_full_sync_cycle
+
+
+def _make_mock_pool():
+    mock_pool = MagicMock()
+    mock_pool.__aenter__ = AsyncMock(return_value=mock_pool)
+    mock_pool.__aexit__ = AsyncMock(return_value=None)
+
+    mock_conn = MagicMock()
+    mock_conn.__aenter__ = AsyncMock(return_value=mock_conn)
+    mock_conn.__aexit__ = AsyncMock(return_value=None)
+    mock_conn.commit = AsyncMock()
+
+    mock_cur = MagicMock()
+    mock_cur.__aenter__ = AsyncMock(return_value=mock_cur)
+    mock_cur.__aexit__ = AsyncMock(return_value=None)
+    mock_cur.execute = AsyncMock()
+    mock_conn.cursor.return_value = mock_cur
+
+    mock_pool.connection.return_value = mock_conn
+    return mock_pool
 
 
 class TestScheduler(unittest.TestCase):
@@ -138,6 +158,111 @@ class TestScheduler(unittest.TestCase):
         run_webhook_retries()
         mock_retry.assert_called_once()
         self.assertEqual(mock_retry.call_args[1]["batch_size"], 50)
+
+    @patch("psycopg.connect")
+    @patch("psycopg_pool.AsyncConnectionPool")
+    @patch("api.services.company_service.search_companies")
+    @patch("clients.email_client.email_service.send_daily_lead_alert_email")
+    def test_09_run_daily_lead_alerts_skips_weekly_on_tuesday(
+        self, mock_email, mock_search, mock_pool_cls, mock_connect
+    ):
+        """Verifies that weekly alerts are skipped on non-Mondays."""
+
+        from scheduler import run_daily_lead_alerts
+
+        # Simulate Tuesday (weekday = 1)
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = [
+            (
+                "alert-1",
+                "user-1",
+                "Weekly Alert",
+                "{}",
+                "user@example.com",
+                "Jan",
+                "pl",
+                "WEEKLY",
+            )
+        ]
+        mock_connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value = mock_cursor
+
+        mock_pool_cls.return_value = _make_mock_pool()
+
+        tuesday = datetime(2026, 9, 8, 8, 0, 0, tzinfo=UTC)
+        with patch("scheduler.datetime") as mock_dt:
+            mock_dt.now.return_value = tuesday
+            mock_dt.side_effect = lambda *args, **kw: datetime(*args, **kw)
+            run_daily_lead_alerts()
+
+        # Query should pass is_monday=False
+        execute_args = mock_cursor.execute.call_args
+        self.assertFalse(execute_args[0][1]["is_monday"])
+        mock_email.assert_not_called()
+
+    @patch("psycopg.connect")
+    @patch("psycopg_pool.AsyncConnectionPool")
+    @patch("api.services.company_service.search_companies", new_callable=AsyncMock)
+    @patch("clients.email_client.email_service.send_daily_lead_alert_email", new_callable=AsyncMock)
+    def test_10_run_daily_lead_alerts_dispatches_weekly_on_monday(
+        self, mock_email, mock_search, mock_pool_cls, mock_connect
+    ):
+        """Verifies that weekly alerts are dispatched on Mondays with 7-day lookback and limit 10."""
+
+        from scheduler import run_daily_lead_alerts
+
+        mock_cursor = MagicMock()
+        mock_cursor.fetchall.return_value = [
+            (
+                "alert-2",
+                "user-2",
+                "Weekly Alert",
+                "{}",
+                "anna@firma-it.pl",
+                "Anna",
+                "pl",
+                "WEEKLY",
+            )
+        ]
+        mock_connect.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value = mock_cursor
+
+        # Mock search companies
+        item_mock = MagicMock()
+        item_mock.name = "FIRMA TESTOWA"
+        item_mock.tax_id = "1234567890"
+        item_mock.main_address.city = "Warszawa"
+        item_mock.main_pkd.code = "62.01.Z"
+        item_mock.main_pkd.description = "IT"
+        item_mock.email = "contact@firma.pl"
+        item_mock.phone = "+48123456789"
+        item_mock.website = "https://firma.pl"
+        item_mock.contacts = []
+
+        pagination_mock = MagicMock()
+        pagination_mock.total_items = 15
+        mock_search.return_value = ([item_mock], pagination_mock)
+
+        mock_pool_cls.return_value = _make_mock_pool()
+
+        monday = datetime(2026, 9, 7, 8, 0, 0, tzinfo=UTC)
+        with patch("scheduler.datetime") as mock_dt:
+            mock_dt.now.return_value = monday
+            mock_dt.side_effect = lambda *args, **kw: datetime(*args, **kw)
+            run_daily_lead_alerts()
+
+        execute_args = mock_cursor.execute.call_args
+        self.assertTrue(execute_args[0][1]["is_monday"])
+
+        # Check search parameters
+        search_call = mock_search.call_args[0]
+        filter_params = search_call[1]
+        self.assertEqual(filter_params.date_from, (monday - timedelta(days=7)).date())
+        self.assertEqual(filter_params.limit, 10)
+
+        # Check email call
+        mock_email.assert_called_once()
+        email_kwargs = mock_email.call_args[1]
+        self.assertEqual(email_kwargs["frequency"], "WEEKLY")
+        self.assertEqual(email_kwargs["matching_count"], 15)
 
 
 if __name__ == "__main__":

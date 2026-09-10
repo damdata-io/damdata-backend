@@ -1060,26 +1060,49 @@ class EmailClient:
         leads: list[dict[str, Any]],
         alert_id: str | None = None,
         lang: str = "pl",
+        frequency: str = "DAILY",
     ) -> dict[str, Any]:
-        """Sends daily 8:00 AM lead digest for a specific saved search alert."""
+        """Sends daily or weekly lead digest for a specific saved search alert."""
         is_en = lang == "en"
+        is_weekly = (frequency or "DAILY").strip().upper() == "WEEKLY"
         frontend_url = self.settings.FRONTEND_URL.rstrip("/")
         unsub_url = self.get_unsubscribe_url(email)
         dashboard_alert_url = f"{frontend_url}/dashboard/leads"
 
         greeting = f"Hello {html.escape(user_name)}!" if is_en else f"Cześć {html.escape(user_name)}!"
 
-        title = (
-            f"🔔 Daily Leads Alert: +{matching_count} new companies ({alert_name})"
-            if is_en
-            else f"🔔 Poranny Alert Leadów: +{matching_count} nowych firm ({alert_name})"
-        )
-
-        preheader = (
-            f"Your daily lead digest for '{alert_name}': +{matching_count} fresh registrations in CEIDG/KRS."
-            if is_en
-            else f"Twój poranny raport dla '{alert_name}': +{matching_count} nowych firm w rejestrach."
-        )
+        if is_weekly:
+            title = (
+                f"🔔 Weekly Leads Alert: +{matching_count} new companies ({alert_name})"
+                if is_en
+                else f"🔔 Tygodniowy Alert Leadów: +{matching_count} nowych firm ({alert_name})"
+            )
+            preheader = (
+                f"Your weekly lead digest for '{alert_name}': +{matching_count} fresh registrations in CEIDG/KRS."
+                if is_en
+                else f"Twój cotygodniowy raport dla '{alert_name}': +{matching_count} nowych firm w rejestrach."
+            )
+            subject = (
+                f"🔔 Weekly Lead Alert: +{matching_count} new companies for '{alert_name}'"
+                if is_en
+                else f"🔔 Tygodniowy Alert: +{matching_count} nowych firm dla '{alert_name}' (DamData)"
+            )
+        else:
+            title = (
+                f"🔔 Daily Leads Alert: +{matching_count} new companies ({alert_name})"
+                if is_en
+                else f"🔔 Poranny Alert Leadów: +{matching_count} nowych firm ({alert_name})"
+            )
+            preheader = (
+                f"Your daily lead digest for '{alert_name}': +{matching_count} fresh registrations in CEIDG/KRS."
+                if is_en
+                else f"Twój poranny raport dla '{alert_name}': +{matching_count} nowych firm w rejestrach."
+            )
+            subject = (
+                f"🔔 Daily Lead Alert: +{matching_count} new companies for '{alert_name}'"
+                if is_en
+                else f"🔔 Poranny Alert: +{matching_count} nowych firm dla '{alert_name}' (DamData)"
+            )
 
         # Build lead preview cards
         leads_rows = ""
@@ -1156,12 +1179,6 @@ class EmailClient:
             cta_url=dashboard_alert_url,
             unsubscribe_url=unsub_url,
             lang=lang,
-        )
-
-        subject = (
-            f"🔔 Daily Lead Alert: +{matching_count} new companies for '{alert_name}'"
-            if is_en
-            else f"🔔 Poranny Alert: +{matching_count} nowych firm dla '{alert_name}' (DamData)"
         )
 
         return await self.send_email(

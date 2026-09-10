@@ -320,3 +320,37 @@ class TestAlertsApi(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Daily Lead Alert", call_kwargs_en["subject"])
             self.assertIn("Address only", call_kwargs_en["html_content"])
             self.assertIn("Hello Peter!", call_kwargs_en["html_content"])
+
+    async def test_07_send_weekly_lead_alert_email_template(self):
+        """Verifies that send_daily_lead_alert_email renders accurate weekly branding when frequency='WEEKLY'."""
+        client = EmailClient()
+        sample_leads = [{"name": "TEST SP Z OO", "tax_id": "1234567890"}]
+
+        with patch.object(client, "send_email", new_callable=AsyncMock) as mock_send:
+            mock_send.return_value = {"id": "msg_weekly"}
+
+            await client.send_daily_lead_alert_email(
+                email="weekly@example.com",
+                user_name="Marek",
+                alert_name="Software Houses",
+                matching_count=42,
+                leads=sample_leads,
+                lang="pl",
+                frequency="WEEKLY",
+            )
+            call_kwargs_pl = mock_send.call_args[1]
+            self.assertIn("Tygodniowy Alert", call_kwargs_pl["subject"])
+            self.assertIn("Tygodniowy Alert Leadów", call_kwargs_pl["html_content"])
+
+            await client.send_daily_lead_alert_email(
+                email="weekly@example.com",
+                user_name="Mark",
+                alert_name="Software Houses",
+                matching_count=42,
+                leads=sample_leads,
+                lang="en",
+                frequency="WEEKLY",
+            )
+            call_kwargs_en = mock_send.call_args[1]
+            self.assertIn("Weekly Lead Alert", call_kwargs_en["subject"])
+            self.assertIn("Weekly Leads Alert", call_kwargs_en["html_content"])

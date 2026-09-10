@@ -264,7 +264,7 @@ async def trigger_test_alert_email(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT a.name, a.filters, u.email, u.full_name, COALESCE(u.preferred_language, 'pl')
+            SELECT a.name, a.filters, u.email, u.full_name, COALESCE(u.preferred_language, 'pl'), COALESCE(a.frequency, 'DAILY')
             FROM user_lead_alerts a
             JOIN users u ON u.id = a.user_id
             WHERE a.id = %(id)s AND a.user_id = %(user_id)s;
@@ -276,7 +276,11 @@ async def trigger_test_alert_email(
     if not row:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Alert nie został odnaleziony.")
 
-    alert_name, filters_json, email, full_name, pref_lang = row
+    if len(row) >= 6:
+        alert_name, filters_json, email, full_name, pref_lang, alert_freq = row[:6]
+    else:
+        alert_name, filters_json, email, full_name, pref_lang = row[:5]
+        alert_freq = "DAILY"
     filters_dict = filters_json if isinstance(filters_json, dict) else json.loads(filters_json or "{}")
 
     # Search for matching companies
@@ -325,6 +329,7 @@ async def trigger_test_alert_email(
         leads=leads_sample,
         alert_id=str(alert_id),
         lang=pref_lang,
+        frequency=alert_freq,
     )
 
     return {

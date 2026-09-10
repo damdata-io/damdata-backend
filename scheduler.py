@@ -6,7 +6,7 @@ Automated background task scheduler for DamData pipelines:
 
 import os
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from dotenv import load_dotenv
 
@@ -178,7 +178,11 @@ def run_trial_lifecycle_checks():
 
 
 def run_daily_lead_alerts():
-    """Checks for active saved search alerts and sends daily lead digests for registrations in the last 24-48h."""
+    """Checks for active saved search alerts and sends daily or weekly lead digests for fresh registrations.
+
+    - DAILY alerts: dispatched once every 24h (min 20h since last send) with leads from the last 24h.
+    - WEEKLY alerts: dispatched on Mondays (min 6 days since last send) with leads from the last 7 days.
+    """
     db_host = os.getenv("DB_HOST", "127.0.0.1")
     db_port = int(os.getenv("DB_PORT", "5432"))
     db_name = os.getenv("DB_NAME", "damdata")
@@ -196,25 +200,35 @@ def run_daily_lead_alerts():
         from api.services.company_service import CompanyFilterParams, search_companies
         from clients.email_client import email_service, is_dummy_test_email
 
+        now_utc = datetime.now(UTC)
+        is_monday = now_utc.weekday() == 0
+
         with psycopg.connect(conn_str) as conn, conn.cursor() as cur:
-            # Query active alerts for active users whose last_sent_at is NULL or older than 20 hours
+            # Query active alerts for active users:
+            # - DAILY: send if last_sent_at IS NULL or older than 20 hours
+            # - WEEKLY: send only on Mondays (is_monday = TRUE) if last_sent_at IS NULL or older than 6 days
             cur.execute(
                 """
-                SELECT a.id, a.user_id, a.name, a.filters, u.email, u.full_name, COALESCE(u.preferred_language, 'pl')
+                SELECT a.id, a.user_id, a.name, a.filters, u.email, u.full_name, COALESCE(u.preferred_language, 'pl'), COALESCE(a.frequency, 'DAILY')
                 FROM user_lead_alerts a
                 JOIN users u ON u.id = a.user_id
                 WHERE a.is_active = TRUE
                   AND u.is_active = TRUE
                   AND u.marketing_opt_in = TRUE
-                  AND (a.last_sent_at IS NULL OR a.last_sent_at <= CURRENT_TIMESTAMP - INTERVAL '20 hours');
-                """
+                  AND (
+                      (COALESCE(a.frequency, 'DAILY') = 'DAILY' AND (a.last_sent_at IS NULL OR a.last_sent_at <= CURRENT_TIMESTAMP - INTERVAL '20 hours'))
+                      OR
+                      (%(is_monday)s = TRUE AND COALESCE(a.frequency, 'DAILY') = 'WEEKLY' AND (a.last_sent_at IS NULL OR a.last_sent_at <= CURRENT_TIMESTAMP - INTERVAL '6 days'))
+                  );
+                """,
+                {"is_monday": is_monday},
             )
             alerts = cur.fetchall()
 
         if not alerts:
             return
 
-        print(f"🔔 [Daily Alerts] Found {len(alerts)} active lead alerts to process...")
+        print(f"🔔 [Lead Alerts] Found {len(alerts)} active lead alerts to process (is_monday={is_monday})...")
 
         async def process_alerts():
             async with (
@@ -222,15 +236,20 @@ def run_daily_lead_alerts():
                 pool.connection() as async_db,
             ):
                 for a_row in alerts:
-                    alert_id, user_id, alert_name, filters_json, email, full_name, pref_lang = a_row
+                    alert_id, user_id, alert_name, filters_json, email, full_name, pref_lang, frequency = a_row
                     if not email or is_dummy_test_email(email):
                         continue
 
+                    freq = (frequency or "DAILY").strip().upper()
+                    if freq == "WEEKLY" and not is_monday:
+                        continue
+
                     filters_dict = filters_json if isinstance(filters_json, dict) else json.loads(filters_json or "{}")
-                    yesterday = (datetime.now() - timedelta(days=1)).date()
+                    days_back = 7 if freq == "WEEKLY" else 1
+                    date_from = (now_utc - timedelta(days=days_back)).date()
 
                     filter_params = CompanyFilterParams(
-                        date_from=yesterday,
+                        date_from=date_from,
                         voivodeship=filters_dict.get("voivodeship"),
                         city=filters_dict.get("city"),
                         pkd=filters_dict.get("pkd"),
@@ -240,7 +259,7 @@ def run_daily_lead_alerts():
                         has_phone=filters_dict.get("has_phone"),
                         has_website=filters_dict.get("has_website"),
                         custom_domain_only=filters_dict.get("custom_domain_only"),
-                        limit=5,
+                        limit=10 if freq == "WEEKLY" else 5,
                     )
 
                     items, pagination = await search_companies(async_db, filter_params, is_guest=False)
@@ -248,10 +267,10 @@ def run_daily_lead_alerts():
 
                     if matching_count > 0:
                         print(
-                            f"📧 [Daily Alerts] Sending digest for '{alert_name}' (+{matching_count} leads) to {email}..."
+                            f"📧 [Lead Alerts] Sending {freq} digest for '{alert_name}' (+{matching_count} leads) to {email}..."
                         )
                         leads_sample = []
-                        for item in items:
+                        for item in items[: (10 if freq == "WEEKLY" else 5)]:
                             leads_sample.append(
                                 {
                                     "name": item.name,
@@ -287,6 +306,7 @@ def run_daily_lead_alerts():
                             leads=leads_sample,
                             alert_id=str(alert_id),
                             lang=pref_lang,
+                            frequency=freq,
                         )
 
                         async with async_db.cursor() as cur:
@@ -299,7 +319,7 @@ def run_daily_lead_alerts():
         asyncio.run(process_alerts())
 
     except Exception as err:
-        print(f"⚠️ [Daily Alerts] Error processing daily lead alerts: {err}")
+        print(f"⚠️ [Lead Alerts] Error processing lead alerts: {err}")
 
 
 def run_webhook_retries():
