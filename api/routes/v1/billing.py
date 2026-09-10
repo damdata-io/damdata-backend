@@ -8,6 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from psycopg import AsyncConnection
 
+from api.config import get_settings
 from api.database import get_db, get_db_context
 from api.dependencies import get_current_user
 from api.schemas.auth import TIER_CONFIG, PlanTier, UserProfileResponse
@@ -126,7 +127,15 @@ async def simulate_subscription_upgrade(
     """
     Instantly upgrades the user account and synchronizes API key limits.
     Useful for local testing, demoing features, and sandbox validation.
+    Disabled in production environments to prevent unauthorized privilege escalation.
     """
+    settings = get_settings()
+    if settings.ENVIRONMENT.lower() not in ("development", "test", "local"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Simulate upgrade endpoint is disabled in production environments.",
+        )
+
     target_tier = payload.plan
     config = TIER_CONFIG.get(target_tier, TIER_CONFIG[PlanTier.PRO])
 

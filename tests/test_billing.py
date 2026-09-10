@@ -20,6 +20,21 @@ from api.schemas.auth import PlanTier, UserProfileResponse
 class TestStripeBilling(unittest.TestCase):
     """Test suite for Stripe billing routes and webhooks."""
 
+    @classmethod
+    def setUpClass(cls):
+        cls.db_patcher = patch("api.main.init_db_pool", new_callable=AsyncMock)
+        cls.mig_patcher = patch("api.main.apply_migrations", new_callable=AsyncMock)
+        cls.close_patcher = patch("api.main.close_db_pool", new_callable=AsyncMock)
+        cls.db_patcher.start()
+        cls.mig_patcher.start()
+        cls.close_patcher.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.db_patcher.stop()
+        cls.mig_patcher.stop()
+        cls.close_patcher.stop()
+
     def setUp(self):
         self.client = TestClient(app)
         self.user_id = str(uuid4())
@@ -33,6 +48,15 @@ class TestStripeBilling(unittest.TestCase):
             exports_count=5,
             created_at=datetime.now(UTC),
         )
+        self.mock_cursor = AsyncMock()
+        self.mock_conn = MagicMock()
+        self.mock_conn.cursor.return_value.__aenter__.return_value = self.mock_cursor
+        self.mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield self.mock_conn
+
+        app.dependency_overrides[get_db] = override_db
         app.dependency_overrides[get_current_user] = lambda: self.mock_user
 
     def tearDown(self):
@@ -105,6 +129,21 @@ class TestStripeBilling(unittest.TestCase):
         self.assertEqual(data["status"], "success")
         self.assertEqual(data["tier"], "PRO")
         mock_conn.commit.assert_called_once()
+
+    @patch("api.routes.v1.billing.get_settings")
+    def test_03b_simulate_upgrade_forbidden_in_production(self, mock_get_settings):
+        """Verifies that simulate-upgrade is blocked with 403 Forbidden in production environments."""
+        mock_settings = MagicMock()
+        mock_settings.ENVIRONMENT = "production"
+        mock_get_settings.return_value = mock_settings
+
+        response = self.client.post(
+            "/api/v1/billing/simulate-upgrade",
+            json={"plan": "ENTERPRISE"},
+            headers={"Authorization": "Bearer mock_jwt_token"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("disabled in production", response.json()["detail"])
 
     def test_04_stripe_webhook_checkout_session_completed(self):
         """Verifies processing checkout.session.completed webhook event."""
