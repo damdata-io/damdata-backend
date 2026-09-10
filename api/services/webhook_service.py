@@ -48,6 +48,7 @@ async def register_webhook(
     api_key_id: UUID,
     request: WebhookCreateRequest,
     db: AsyncConnection,
+    user_id: UUID | None = None,
 ) -> WebhookResponse:
     """Registers a new customer webhook in PostgreSQL after SSRF validation."""
     validated_url = validate_safe_webhook_url(str(request.url))
@@ -58,13 +59,14 @@ async def register_webhook(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            INSERT INTO webhooks (id, api_key_id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active)
-            VALUES (%(id)s, %(api_key_id)s, %(name)s, %(url)s, %(secret)s, %(events)s, %(filter_pkd)s, %(filter_voivodeship)s, TRUE)
+            INSERT INTO webhooks (id, api_key_id, user_id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active)
+            VALUES (%(id)s, %(api_key_id)s, %(user_id)s, %(name)s, %(url)s, %(secret)s, %(events)s, %(filter_pkd)s, %(filter_voivodeship)s, TRUE)
             RETURNING created_at, updated_at;
             """,
             {
                 "id": webhook_id,
                 "api_key_id": api_key_id,
+                "user_id": user_id,
                 "name": request.name,
                 "url": validated_url,
                 "secret": secret,
@@ -85,23 +87,41 @@ async def register_webhook(
         filter_pkd=request.filter_pkd,
         filter_voivodeship=request.filter_voivodeship,
         is_active=True,
+        api_key_id=api_key_id,
+        user_id=user_id,
         created_at=row[0] if row else now,
         updated_at=row[1] if row else now,
     )
 
 
-async def list_webhooks(api_key_id: UUID, db: AsyncConnection) -> list[WebhookResponse]:
-    """Lists all active and registered webhooks for the calling API key."""
+async def list_webhooks(
+    db: AsyncConnection,
+    api_key_id: UUID | None = None,
+    user_id: UUID | None = None,
+) -> list[WebhookResponse]:
+    """Lists all active and registered webhooks for the calling API key or user session."""
     async with db.cursor() as cur:
-        await cur.execute(
-            """
-            SELECT id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active, created_at, updated_at
-            FROM webhooks
-            WHERE api_key_id = %(api_key_id)s
-            ORDER BY created_at DESC;
-            """,
-            {"api_key_id": api_key_id},
-        )
+        if user_id:
+            await cur.execute(
+                """
+                SELECT id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active, created_at, updated_at, api_key_id, user_id
+                FROM webhooks
+                WHERE user_id = %(user_id)s
+                   OR api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s)
+                ORDER BY created_at DESC;
+                """,
+                {"user_id": user_id},
+            )
+        else:
+            await cur.execute(
+                """
+                SELECT id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active, created_at, updated_at, api_key_id, user_id
+                FROM webhooks
+                WHERE api_key_id = %(api_key_id)s
+                ORDER BY created_at DESC;
+                """,
+                {"api_key_id": api_key_id},
+            )
         rows = await cur.fetchall()
 
     return [
@@ -116,22 +136,40 @@ async def list_webhooks(api_key_id: UUID, db: AsyncConnection) -> list[WebhookRe
             is_active=r[7],
             created_at=r[8],
             updated_at=r[9],
+            api_key_id=r[10] if len(r) > 10 else None,
+            user_id=r[11] if len(r) > 11 else None,
         )
         for r in rows
     ]
 
 
-async def delete_webhook(webhook_id: UUID, api_key_id: UUID, db: AsyncConnection) -> bool:
-    """Deletes/deactivates a webhook belonging to the authenticated client."""
+async def delete_webhook(
+    webhook_id: UUID,
+    db: AsyncConnection,
+    api_key_id: UUID | None = None,
+    user_id: UUID | None = None,
+) -> bool:
+    """Deletes/deactivates a webhook belonging to the authenticated client or user."""
     async with db.cursor() as cur:
-        await cur.execute(
-            """
-            DELETE FROM webhooks
-            WHERE id = %(id)s AND api_key_id = %(api_key_id)s
-            RETURNING id;
-            """,
-            {"id": webhook_id, "api_key_id": api_key_id},
-        )
+        if user_id:
+            await cur.execute(
+                """
+                DELETE FROM webhooks
+                WHERE id = %(id)s
+                  AND (user_id = %(user_id)s OR api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s))
+                RETURNING id;
+                """,
+                {"id": webhook_id, "user_id": user_id},
+            )
+        else:
+            await cur.execute(
+                """
+                DELETE FROM webhooks
+                WHERE id = %(id)s AND api_key_id = %(api_key_id)s
+                RETURNING id;
+                """,
+                {"id": webhook_id, "api_key_id": api_key_id},
+            )
         row = await cur.fetchone()
         await db.commit()
 
@@ -140,17 +178,28 @@ async def delete_webhook(webhook_id: UUID, api_key_id: UUID, db: AsyncConnection
 
 async def list_webhook_deliveries(
     webhook_id: UUID,
-    api_key_id: UUID,
     db: AsyncConnection,
+    api_key_id: UUID | None = None,
+    user_id: UUID | None = None,
     limit: int = 50,
 ) -> list[WebhookDeliveryResponse]:
     """Retrieves delivery attempt history and status codes for a given webhook."""
     async with db.cursor() as cur:
         # Verify ownership
-        await cur.execute(
-            "SELECT 1 FROM webhooks WHERE id = %(id)s AND api_key_id = %(api_key_id)s;",
-            {"id": webhook_id, "api_key_id": api_key_id},
-        )
+        if user_id:
+            await cur.execute(
+                """
+                SELECT 1 FROM webhooks
+                WHERE id = %(id)s
+                  AND (user_id = %(user_id)s OR api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s));
+                """,
+                {"id": webhook_id, "user_id": user_id},
+            )
+        else:
+            await cur.execute(
+                "SELECT 1 FROM webhooks WHERE id = %(id)s AND api_key_id = %(api_key_id)s;",
+                {"id": webhook_id, "api_key_id": api_key_id},
+            )
         if not await cur.fetchone():
             return []
 
@@ -227,15 +276,26 @@ async def send_webhook_http(
 
 async def test_webhook_delivery(
     webhook_id: UUID,
-    api_key_id: UUID,
     db: AsyncConnection,
+    api_key_id: UUID | None = None,
+    user_id: UUID | None = None,
 ) -> WebhookTestResponse:
     """Executes a real test ping to a customer-configured webhook URL."""
     async with db.cursor() as cur:
-        await cur.execute(
-            "SELECT url, secret FROM webhooks WHERE id = %(id)s AND api_key_id = %(api_key_id)s;",
-            {"id": webhook_id, "api_key_id": api_key_id},
-        )
+        if user_id:
+            await cur.execute(
+                """
+                SELECT url, secret FROM webhooks
+                WHERE id = %(id)s
+                  AND (user_id = %(user_id)s OR api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s));
+                """,
+                {"id": webhook_id, "user_id": user_id},
+            )
+        else:
+            await cur.execute(
+                "SELECT url, secret FROM webhooks WHERE id = %(id)s AND api_key_id = %(api_key_id)s;",
+                {"id": webhook_id, "api_key_id": api_key_id},
+            )
         row = await cur.fetchone()
 
     if not row:

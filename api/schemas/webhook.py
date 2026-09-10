@@ -33,6 +33,8 @@ class WebhookResponse(BaseModel):
     filter_pkd: list[str] | None = None
     filter_voivodeship: str | None = None
     is_active: bool
+    api_key_id: UUID | None = None
+    user_id: UUID | None = None
     created_at: datetime
     updated_at: datetime
 

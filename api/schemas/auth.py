@@ -73,6 +73,7 @@ class ApiKeyRecord(BaseModel):
     expires_at: datetime | None = None
     last_used_at: datetime | None = None
     created_at: datetime
+    user_id: UUID | None = None
 
 
 class ApiKeyInfoResponse(BaseModel):

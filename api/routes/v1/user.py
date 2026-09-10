@@ -2,7 +2,6 @@
 User Dashboard Management Endpoints: API Keys, Webhooks, Usage Metrics, and Quotas.
 """
 
-import secrets
 import time
 from datetime import UTC, datetime
 from uuid import UUID
@@ -29,6 +28,13 @@ from api.schemas.webhook import (
     WebhookTestResponse,
 )
 from api.security import generate_api_key, validate_safe_webhook_url
+from api.services.user_service import get_or_create_user_api_key
+from api.services.webhook_service import (
+    delete_webhook,
+    list_webhooks,
+    register_webhook,
+    test_webhook_delivery,
+)
 
 router = APIRouter(prefix="/user", tags=["User Dashboard"])
 
@@ -264,34 +270,7 @@ async def list_user_webhooks(
     current_user: UserProfileResponse = Depends(get_current_user),
     db=Depends(get_db),
 ) -> list[WebhookResponse]:
-    async with db.cursor() as cur:
-        await cur.execute(
-            """
-            SELECT w.id, w.api_key_id, w.name, w.url, w.events, w.filter_pkd, w.filter_voivodeship, w.is_active, w.created_at, w.updated_at
-            FROM webhooks w
-            JOIN api_keys k ON k.id = w.api_key_id
-            WHERE k.user_id = %(user_id)s
-            ORDER BY w.created_at DESC;
-            """,
-            {"user_id": current_user.id},
-        )
-        rows = await cur.fetchall()
-
-    return [
-        WebhookResponse(
-            id=r[0],
-            api_key_id=r[1],
-            name=r[2],
-            url=r[3],
-            events=r[4],
-            filter_pkd=r[5],
-            filter_voivodeship=r[6],
-            is_active=r[7],
-            created_at=r[8],
-            updated_at=r[9],
-        )
-        for r in rows
-    ]
+    return await list_webhooks(db=db, user_id=current_user.id)
 
 
 @router.post(
@@ -311,53 +290,12 @@ async def create_user_webhook(
             detail="Real-time Webhook dispatch requires a PRO or ENTERPRISE plan. Please upgrade at /dashboard/billing.",
         )
 
-    # Get primary API key of user
-    async with db.cursor() as cur:
-        await cur.execute(
-            "SELECT id FROM api_keys WHERE user_id = %(user_id)s AND is_active = TRUE ORDER BY created_at ASC LIMIT 1;",
-            {"user_id": current_user.id},
-        )
-        key_row = await cur.fetchone()
-        if not key_row:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST, detail="No active API key found for this user."
-            )
-
-        api_key_id = key_row[0]
-        validated_url = validate_safe_webhook_url(str(payload.url))
-        secret = secrets.token_hex(24)
-
-        await cur.execute(
-            """
-            INSERT INTO webhooks (api_key_id, name, url, secret, events, filter_pkd, filter_voivodeship)
-            VALUES (%(api_key_id)s, %(name)s, %(url)s, %(secret)s, %(events)s, %(filter_pkd)s, %(filter_voivodeship)s)
-            RETURNING id, api_key_id, name, url, secret, events, filter_pkd, filter_voivodeship, is_active, created_at, updated_at;
-            """,
-            {
-                "api_key_id": api_key_id,
-                "name": payload.name,
-                "url": validated_url,
-                "secret": secret,
-                "events": payload.events,
-                "filter_pkd": payload.filter_pkd,
-                "filter_voivodeship": payload.filter_voivodeship,
-            },
-        )
-        row = await cur.fetchone()
-        await db.commit()
-
-    return WebhookResponse(
-        id=row[0],
-        api_key_id=row[1],
-        name=row[2],
-        url=row[3],
-        secret=row[4],
-        events=row[5],
-        filter_pkd=row[6],
-        filter_voivodeship=row[7],
-        is_active=row[8],
-        created_at=row[9],
-        updated_at=row[10],
+    api_key_id = await get_or_create_user_api_key(db, user_id=current_user.id, tier=current_user.tier)
+    return await register_webhook(
+        api_key_id=api_key_id,
+        request=payload,
+        db=db,
+        user_id=current_user.id,
     )
 
 
@@ -371,18 +309,9 @@ async def delete_user_webhook(
     current_user: UserProfileResponse = Depends(get_current_user),
     db=Depends(get_db),
 ):
-    async with db.cursor() as cur:
-        await cur.execute(
-            """
-            DELETE FROM webhooks
-            WHERE id = %(id)s
-              AND api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s);
-            """,
-            {"id": webhook_id, "user_id": current_user.id},
-        )
-        if cur.rowcount == 0:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found.")
-        await db.commit()
+    deleted = await delete_webhook(webhook_id=webhook_id, db=db, user_id=current_user.id)
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found.")
 
 
 @router.post(
@@ -395,54 +324,7 @@ async def test_user_webhook(
     current_user: UserProfileResponse = Depends(get_current_user),
     db=Depends(get_db),
 ) -> WebhookTestResponse:
-    async with db.cursor() as cur:
-        await cur.execute(
-            """
-            SELECT id, url, secret
-            FROM webhooks
-            WHERE id = %(id)s
-              AND api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s);
-            """,
-            {"id": webhook_id, "user_id": current_user.id},
-        )
-        row = await cur.fetchone()
-        if not row:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Webhook not found.")
-
-        wh_id, url, secret = row
-
-    validate_safe_webhook_url(url)
-
-    payload = {
-        "event": "test.ping",
-        "timestamp": datetime.now(UTC).isoformat(),
-        "data": {
-            "message": "DamData Webhook delivery test from customer dashboard",
-            "user_id": current_user.id,
-            "status": "operational",
-        },
-    }
-
-    start_time = time.monotonic()
-    try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
-            resp = await client.post(url, json=payload, headers={"User-Agent": "DamData-Webhook-Dispatcher/1.0"})
-            duration_ms = round((time.monotonic() - start_time) * 1000, 2)
-            success = resp.status_code < 400
-            return WebhookTestResponse(
-                success=success,
-                status_code=resp.status_code,
-                response_time_ms=duration_ms,
-                message=f"Webhook responded with HTTP {resp.status_code}",
-            )
-    except Exception as e:
-        duration_ms = round((time.monotonic() - start_time) * 1000, 2)
-        return WebhookTestResponse(
-            success=False,
-            status_code=None,
-            response_time_ms=duration_ms,
-            message=f"Failed to reach webhook URL: {str(e)}",
-        )
+    return await test_webhook_delivery(webhook_id=webhook_id, db=db, user_id=current_user.id)
 
 
 @router.post(

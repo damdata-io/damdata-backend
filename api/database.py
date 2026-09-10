@@ -224,6 +224,10 @@ async def apply_migrations() -> None:
                 );
                 CREATE INDEX IF NOT EXISTS idx_user_lead_alerts_user ON user_lead_alerts(user_id);
                 CREATE INDEX IF NOT EXISTS idx_user_lead_alerts_active ON user_lead_alerts(is_active, frequency) WHERE is_active = TRUE;
+
+                -- 12. webhooks user_id column
+                ALTER TABLE webhooks ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+                CREATE INDEX IF NOT EXISTS idx_webhooks_user_id ON webhooks(user_id);
                 """
             )
             # 5. Automatic Backfill: Repair any existing companies whose company_industries or addresses are missing

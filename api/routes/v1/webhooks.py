@@ -9,7 +9,7 @@ from psycopg import AsyncConnection
 
 from api.database import get_db
 from api.dependencies import verify_api_key
-from api.schemas.auth import ApiKeyRecord
+from api.schemas.auth import TIER_CONFIG, ApiKeyRecord
 from api.schemas.webhook import (
     WebhookCreateRequest,
     WebhookDeliveryResponse,
@@ -17,6 +17,7 @@ from api.schemas.webhook import (
     WebhookTestResponse,
 )
 from api.security import validate_safe_webhook_url
+from api.services.user_service import get_or_create_user_api_key
 from api.services.webhook_service import (
     delete_webhook,
     list_webhook_deliveries,
@@ -41,11 +42,27 @@ async def create_webhook_subscription(
     db: AsyncConnection = Depends(get_db),
 ) -> WebhookResponse:
     """Registers a new customer webhook endpoint."""
+    tier_info = TIER_CONFIG.get(current_key.tier, {})
+    if not tier_info.get("has_webhooks", False):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Real-time Webhook dispatch requires a PRO or ENTERPRISE plan. Please upgrade at https://damdata.pl/pricing.",
+        )
+
     validate_safe_webhook_url(str(request.url))
+
+    if current_key.prefix == "dam_jwt_session":
+        user_id = current_key.user_id or current_key.id
+        api_key_id = await get_or_create_user_api_key(db, user_id=user_id, tier=current_key.tier)
+    else:
+        api_key_id = current_key.id
+        user_id = current_key.user_id
+
     return await register_webhook(
-        api_key_id=current_key.id,
+        api_key_id=api_key_id,
         request=request,
         db=db,
+        user_id=user_id,
     )
 
 
@@ -53,14 +70,17 @@ async def create_webhook_subscription(
     "",
     response_model=list[WebhookResponse],
     summary="List Registered Webhooks",
-    description="Returns all active and configured webhook endpoints for the authenticated API key.",
+    description="Returns all active and configured webhook endpoints for the authenticated API key or user session.",
 )
 async def get_all_webhooks(
     current_key: ApiKeyRecord = Depends(verify_api_key),
     db: AsyncConnection = Depends(get_db),
 ) -> list[WebhookResponse]:
     """Lists webhooks for caller."""
-    return await list_webhooks(api_key_id=current_key.id, db=db)
+    if current_key.prefix == "dam_jwt_session":
+        user_id = current_key.user_id or current_key.id
+        return await list_webhooks(db=db, user_id=user_id)
+    return await list_webhooks(db=db, api_key_id=current_key.id)
 
 
 @router.delete(
@@ -75,7 +95,12 @@ async def remove_webhook(
     db: AsyncConnection = Depends(get_db),
 ):
     """Deletes a webhook."""
-    deleted = await delete_webhook(webhook_id=webhook_id, api_key_id=current_key.id, db=db)
+    if current_key.prefix == "dam_jwt_session":
+        user_id = current_key.user_id or current_key.id
+        deleted = await delete_webhook(webhook_id=webhook_id, db=db, user_id=user_id)
+    else:
+        deleted = await delete_webhook(webhook_id=webhook_id, db=db, api_key_id=current_key.id)
+
     if not deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -96,10 +121,18 @@ async def get_webhook_deliveries(
     db: AsyncConnection = Depends(get_db),
 ) -> list[WebhookDeliveryResponse]:
     """Retrieves delivery logs for a specific webhook."""
+    if current_key.prefix == "dam_jwt_session":
+        user_id = current_key.user_id or current_key.id
+        return await list_webhook_deliveries(
+            webhook_id=webhook_id,
+            db=db,
+            user_id=user_id,
+            limit=limit,
+        )
     return await list_webhook_deliveries(
         webhook_id=webhook_id,
-        api_key_id=current_key.id,
         db=db,
+        api_key_id=current_key.id,
         limit=limit,
     )
 
@@ -116,8 +149,15 @@ async def test_webhook(
     db: AsyncConnection = Depends(get_db),
 ) -> WebhookTestResponse:
     """Dispatches a test event ping to target webhook URL."""
+    if current_key.prefix == "dam_jwt_session":
+        user_id = current_key.user_id or current_key.id
+        return await test_webhook_delivery(
+            webhook_id=webhook_id,
+            db=db,
+            user_id=user_id,
+        )
     return await test_webhook_delivery(
         webhook_id=webhook_id,
-        api_key_id=current_key.id,
         db=db,
+        api_key_id=current_key.id,
     )

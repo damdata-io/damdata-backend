@@ -432,6 +432,276 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Blocked by SSRF protection", error_snippet)
         self.assertEqual(latency, 0.0)
 
+    def test_13_register_webhook_via_jwt_session_resolves_existing_api_key(self):
+        """Verifies POST /api/v1/webhooks resolves existing api_key_id for JWT sessions, avoiding FK violation."""
+        user_id = uuid.uuid4()
+        existing_key_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        jwt_key = ApiKeyRecord(
+            id=user_id,
+            name="Web Session (test@example.com)",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=PlanTier.PRO,
+            rate_limit_per_minute=120,
+            monthly_quota=10000,
+            is_active=True,
+            expires_at=None,
+            last_used_at=now,
+            created_at=now,
+            user_id=user_id,
+        )
+        app.dependency_overrides[verify_api_key] = lambda: jwt_key
+
+        mock_cursor = AsyncMock()
+        # 1st fetchone: SELECT id FROM api_keys WHERE user_id = ... -> existing_key_id
+        # 2nd fetchone: INSERT INTO webhooks ... RETURNING created_at, updated_at -> (now, now)
+        mock_cursor.fetchone.side_effect = [(existing_key_id,), (now, now)]
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        payload = {
+            "name": "Production CRM",
+            "url": "https://api.hubspot.com/webhook",
+            "events": ["company.created"],
+        }
+        res = self.client.post("/api/v1/webhooks", json=payload, headers={"Authorization": "Bearer mock_jwt"})
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        data = res.json()
+        self.assertEqual(data["api_key_id"], str(existing_key_id))
+        self.assertEqual(data["user_id"], str(user_id))
+
+    def test_14_register_webhook_via_jwt_session_auto_generates_api_key_if_missing(self):
+        """Verifies POST /api/v1/webhooks auto-generates a primary API key if the JWT user has none."""
+        user_id = uuid.uuid4()
+        new_key_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        jwt_key = ApiKeyRecord(
+            id=user_id,
+            name="Web Session (newuser@example.com)",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=PlanTier.ENTERPRISE,
+            rate_limit_per_minute=600,
+            monthly_quota=None,
+            is_active=True,
+            expires_at=None,
+            last_used_at=now,
+            created_at=now,
+            user_id=user_id,
+        )
+        app.dependency_overrides[verify_api_key] = lambda: jwt_key
+
+        mock_cursor = AsyncMock()
+        # 1st fetchone: SELECT id FROM api_keys -> None (no active key)
+        # 2nd fetchone: INSERT INTO api_keys ... RETURNING id -> new_key_id
+        # 3rd fetchone: INSERT INTO webhooks ... RETURNING created_at, updated_at -> (now, now)
+        mock_cursor.fetchone.side_effect = [None, (new_key_id,), (now, now)]
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        payload = {
+            "name": "Auto Key Webhook",
+            "url": "https://api.hubspot.com/webhook",
+            "events": ["company.created"],
+        }
+        res = self.client.post("/api/v1/webhooks", json=payload, headers={"Authorization": "Bearer mock_jwt"})
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+        data = res.json()
+        self.assertEqual(data["api_key_id"], str(new_key_id))
+        self.assertEqual(data["user_id"], str(user_id))
+
+    def test_15_register_webhook_forbidden_for_trial_and_basic_tiers(self):
+        """Verifies POST /api/v1/webhooks rejects TRIAL and BASIC tier users with HTTP 403."""
+        trial_key = ApiKeyRecord(
+            id=uuid.uuid4(),
+            name="Trial Session",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=PlanTier.TRIAL,
+            rate_limit_per_minute=10,
+            monthly_quota=50,
+            is_active=True,
+            expires_at=None,
+            last_used_at=None,
+            created_at=datetime.now(UTC),
+            user_id=uuid.uuid4(),
+        )
+        app.dependency_overrides[verify_api_key] = lambda: trial_key
+
+        payload = {
+            "name": "Trial Hook",
+            "url": "https://api.hubspot.com/webhook",
+            "events": ["company.created"],
+        }
+        res = self.client.post("/api/v1/webhooks", json=payload)
+        self.assertEqual(res.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("requires a PRO or ENTERPRISE plan", res.json()["detail"])
+
+        # Also test BASIC
+        basic_key = ApiKeyRecord(
+            id=uuid.uuid4(),
+            name="Basic Session",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=PlanTier.BASIC,
+            rate_limit_per_minute=0,
+            monthly_quota=1000,
+            is_active=True,
+            expires_at=None,
+            last_used_at=None,
+            created_at=datetime.now(UTC),
+            user_id=uuid.uuid4(),
+        )
+        app.dependency_overrides[verify_api_key] = lambda: basic_key
+        res2 = self.client.post("/api/v1/webhooks", json=payload)
+        self.assertEqual(res2.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_16_list_and_delete_webhooks_via_jwt_session(self):
+        """Verifies GET and DELETE /api/v1/webhooks operate across user's keys when using JWT session."""
+        user_id = uuid.uuid4()
+        api_key_id = uuid.uuid4()
+        webhook_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        jwt_key = ApiKeyRecord(
+            id=user_id,
+            name="Web Session",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=PlanTier.PRO,
+            rate_limit_per_minute=120,
+            monthly_quota=10000,
+            is_active=True,
+            expires_at=None,
+            last_used_at=now,
+            created_at=now,
+            user_id=user_id,
+        )
+        app.dependency_overrides[verify_api_key] = lambda: jwt_key
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = [
+            (
+                webhook_id,
+                "CRM Webhook",
+                "https://api.hubspot.com/webhook",
+                "whsec_test",
+                ["company.created"],
+                None,
+                None,
+                True,
+                now,
+                now,
+                api_key_id,
+                user_id,
+            )
+        ]
+        mock_cursor.fetchone.return_value = (webhook_id,)
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        # 1. List
+        list_res = self.client.get("/api/v1/webhooks", headers={"Authorization": "Bearer mock_jwt"})
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        items = list_res.json()
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["id"], str(webhook_id))
+
+        # 2. Delete
+        del_res = self.client.delete(f"/api/v1/webhooks/{webhook_id}", headers={"Authorization": "Bearer mock_jwt"})
+        self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_17_user_webhooks_endpoints_auto_create_api_key_and_manage(self):
+        """Verifies /api/v1/user/webhooks endpoints successfully auto-create key and manage webhooks."""
+        user_id = uuid.uuid4()
+        api_key_id = uuid.uuid4()
+        webhook_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        user_profile = UserProfileResponse(
+            id=str(user_id),
+            email="owner@example.com",
+            full_name="Jan Kowalski",
+            company_name="Kowalski Tech",
+            tier="PRO",
+            exports_count=10,
+            monthly_quota=10000,
+            has_api_access=True,
+            trial_ends_at=None,
+            marketing_opt_in=True,
+            preferred_language="pl",
+            created_at=now,
+        )
+        app.dependency_overrides[get_current_user] = lambda: user_profile
+
+        mock_cursor = AsyncMock()
+        # Create webhook: get_or_create_user_api_key returns api_key_id, INSERT webhooks returns (now, now)
+        mock_cursor.fetchone.side_effect = [(api_key_id,), (now, now), (webhook_id,)]
+        mock_cursor.fetchall.return_value = [
+            (
+                webhook_id,
+                "Dashboard Hook",
+                "https://api.hubspot.com/webhook",
+                "whsec_test",
+                ["company.created"],
+                None,
+                None,
+                True,
+                now,
+                now,
+                api_key_id,
+                user_id,
+            )
+        ]
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        # 1. Create
+        payload = {
+            "name": "Dashboard Hook",
+            "url": "https://api.hubspot.com/webhook",
+            "events": ["company.created"],
+        }
+        create_res = self.client.post("/api/v1/user/webhooks", json=payload, headers={"Authorization": "Bearer mock"})
+        self.assertEqual(create_res.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(create_res.json()["name"], "Dashboard Hook")
+
+        # 2. List
+        list_res = self.client.get("/api/v1/user/webhooks", headers={"Authorization": "Bearer mock"})
+        self.assertEqual(list_res.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(list_res.json()), 1)
+
+        # 3. Delete
+        del_res = self.client.delete(f"/api/v1/user/webhooks/{webhook_id}", headers={"Authorization": "Bearer mock"})
+        self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
 
 if __name__ == "__main__":
     unittest.main()

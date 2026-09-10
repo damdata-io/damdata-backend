@@ -50,7 +50,7 @@ async def verify_api_key(
             await cur.execute(
                 """
                 SELECT id, name, prefix, key_hash, tier, rate_limit_per_minute,
-                       monthly_quota, is_active, expires_at, last_used_at, created_at
+                       monthly_quota, is_active, expires_at, last_used_at, created_at, user_id
                 FROM api_keys
                 WHERE key_hash = %(key_hash)s;
                 """,
@@ -76,6 +76,7 @@ async def verify_api_key(
             expires_at=row[8],
             last_used_at=row[9],
             created_at=row[10],
+            user_id=row[11] if len(row) > 11 else None,
         )
 
         if not key_record.is_active:
@@ -195,6 +196,7 @@ async def verify_api_key(
             expires_at=None,
             last_used_at=datetime.now(UTC),
             created_at=row[7],
+            user_id=row[0],
         )
 
     # 3. Neither header provided

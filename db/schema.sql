@@ -250,6 +250,7 @@ CREATE INDEX IF NOT EXISTS idx_api_usage_key_date ON api_usage_logs(api_key_id, 
 CREATE TABLE IF NOT EXISTS webhooks (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     api_key_id UUID NOT NULL REFERENCES api_keys(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
     name VARCHAR(100) NOT NULL,                        -- Nazwa integracji np. "HubSpot CRM Prod"
     url VARCHAR(500) NOT NULL,                         -- Zewnętrzny endpoint HTTPS klienta
     secret VARCHAR(64) NOT NULL,                       -- Sekretny klucz do generowania podpisu HMAC-SHA256
@@ -261,7 +262,10 @@ CREATE TABLE IF NOT EXISTS webhooks (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+ALTER TABLE webhooks ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
+
 CREATE INDEX IF NOT EXISTS idx_webhooks_api_key ON webhooks(api_key_id);
+CREATE INDEX IF NOT EXISTS idx_webhooks_user_id ON webhooks(user_id);
 CREATE INDEX IF NOT EXISTS idx_webhooks_active ON webhooks(is_active) WHERE is_active = TRUE;
 
 CREATE TABLE IF NOT EXISTS webhook_deliveries (
