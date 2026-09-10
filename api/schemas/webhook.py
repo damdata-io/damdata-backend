@@ -67,6 +67,10 @@ class DirectWebhookTestRequest(BaseModel):
     """Schema for triggering an ad-hoc test ping to an arbitrary webhook URL."""
 
     webhook_url: HttpUrl = Field(description="Docelowy adres URL webhooka do przetestowania")
+    secret: str | None = Field(
+        default=None,
+        description="Opcjonalny sekret do podpisu HMAC-SHA256. Jeśli nie podano, używany jest sekret zarejestrowanego webhooka lub generowany automatycznie.",
+    )
 
 
 class CompanyFeedResponse(BaseModel):

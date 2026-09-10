@@ -47,6 +47,21 @@ def compute_webhook_signature(payload_str: str, secret: str, timestamp: int | No
     return header_val, ts
 
 
+def generate_signature(payload: str | bytes | dict[str, Any], secret: str, timestamp: int | None = None) -> str:
+    """
+    Computes standard HMAC-SHA256 signature header matching Stripe/GitHub webhook standards.
+    Format: t=<timestamp>,v1=<signature_hex>
+    """
+    if isinstance(payload, bytes):
+        payload_str = payload.decode("utf-8")
+    elif isinstance(payload, dict):
+        payload_str = json.dumps(payload, default=str, ensure_ascii=False)
+    else:
+        payload_str = str(payload)
+    header_val, _ = compute_webhook_signature(payload_str, secret, timestamp)
+    return header_val
+
+
 async def register_webhook(
     api_key_id: UUID,
     request: WebhookCreateRequest,

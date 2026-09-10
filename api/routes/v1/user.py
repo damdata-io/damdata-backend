@@ -2,11 +2,10 @@
 User Dashboard Management Endpoints: API Keys, Webhooks, Usage Metrics, and Quotas.
 """
 
-import time
+import hashlib
 from datetime import UTC, datetime
 from uuid import UUID
 
-import httpx
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from api.database import get_db
@@ -33,6 +32,7 @@ from api.services.webhook_service import (
     delete_webhook,
     list_webhooks,
     register_webhook,
+    send_webhook_http,
     test_webhook_delivery,
 )
 
@@ -331,48 +331,79 @@ async def test_user_webhook(
     "/webhook/test",
     response_model=WebhookTestResponse,
     summary="Trigger Direct Test Webhook Ping",
-    description="Dispatches a test event ping to an arbitrary target URL directly. Strictly protected against SSRF.",
+    description="Dispatches a test event ping to an arbitrary target URL directly with HMAC-SHA256 signature. Strictly protected against SSRF.",
 )
 async def test_direct_webhook(
     payload: DirectWebhookTestRequest,
     current_user: UserProfileResponse = Depends(get_current_user),
+    db=Depends(get_db),
 ) -> WebhookTestResponse:
     target_url = validate_safe_webhook_url(str(payload.webhook_url))
+
+    # Resolve signing secret:
+    # 1. Explicit secret in payload
+    # 2. Secret of a matching registered webhook for this URL and user
+    # 3. Secret of any registered webhook belonging to this user
+    # 4. Deterministic fallback secret derived from user ID
+    secret = payload.secret.strip() if payload.secret else None
+    if not secret and db:
+        try:
+            async with db.cursor() as cur:
+                await cur.execute(
+                    """
+                    SELECT secret FROM webhooks
+                    WHERE url = %(url)s
+                      AND (user_id = %(user_id)s OR api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s))
+                    LIMIT 1;
+                    """,
+                    {"url": target_url, "user_id": current_user.id},
+                )
+                row = await cur.fetchone()
+                if row:
+                    secret = row[0]
+                else:
+                    await cur.execute(
+                        """
+                        SELECT secret FROM webhooks
+                        WHERE user_id = %(user_id)s OR api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s)
+                        ORDER BY created_at DESC
+                        LIMIT 1;
+                        """,
+                        {"user_id": current_user.id},
+                    )
+                    any_row = await cur.fetchone()
+                    if any_row:
+                        secret = any_row[0]
+        except Exception:
+            pass
+
+    if not secret:
+        secret = f"whsec_{hashlib.sha256(str(current_user.id).encode()).hexdigest()[:32]}"
 
     ping_payload = {
         "event": "test.ping",
         "timestamp": datetime.now(UTC).isoformat(),
         "data": {
             "message": "DamData Webhook delivery test from customer dashboard",
-            "user_id": current_user.id,
+            "user_id": str(current_user.id),
             "status": "operational",
         },
     }
 
-    start_time = time.monotonic()
-    try:
-        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
-            resp = await client.post(
-                target_url,
-                json=ping_payload,
-                headers={"User-Agent": "DamData-Webhook-Dispatcher/1.0"},
-            )
-            duration_ms = round((time.monotonic() - start_time) * 1000, 2)
-            success = resp.status_code < 400
-            return WebhookTestResponse(
-                success=success,
-                status_code=resp.status_code,
-                response_time_ms=duration_ms,
-                message=f"Webhook responded with HTTP {resp.status_code}",
-            )
-    except Exception as e:
-        duration_ms = round((time.monotonic() - start_time) * 1000, 2)
-        return WebhookTestResponse(
-            success=False,
-            status_code=None,
-            response_time_ms=duration_ms,
-            message=f"Failed to reach webhook URL: {str(e)}",
-        )
+    success, code, body, latency = await send_webhook_http(
+        url=target_url,
+        secret=secret,
+        event_type="test.ping",
+        payload=ping_payload,
+    )
+
+    msg = f"Webhook responded with HTTP {code}" if code else f"Failed to reach webhook URL: {body}"
+    return WebhookTestResponse(
+        success=success,
+        status_code=code,
+        response_time_ms=latency,
+        message=msg,
+    )
 
 
 @router.post(

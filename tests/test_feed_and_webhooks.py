@@ -22,6 +22,7 @@ from api.services.webhook_service import (
     dispatch_company_event,
     dispatch_company_events_batch,
     dispatch_company_events_sync,
+    generate_signature,
     generate_webhook_secret,
     retry_failed_webhooks,
     retry_failed_webhooks_sync,
@@ -411,8 +412,19 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res2.status_code, status.HTTP_400_BAD_REQUEST)
 
         # 3. Allowed: Public endpoint
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.return_value = None
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
         mock_resp = MagicMock()
         mock_resp.status_code = 200
+        mock_resp.text = "OK"
         mock_post.return_value = mock_resp
 
         res3 = self.client.post(
@@ -424,6 +436,12 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         data = res3.json()
         self.assertTrue(data["success"])
         self.assertEqual(data["status_code"], 200)
+
+        # Verify X-DamData-Signature is sent
+        sent_headers = mock_post.call_args[1]["headers"]
+        self.assertIn("X-DamData-Signature", sent_headers)
+        self.assertTrue(sent_headers["X-DamData-Signature"].startswith("t="))
+        self.assertIn(",v1=", sent_headers["X-DamData-Signature"])
 
     async def test_12_send_webhook_http_blocks_ssrf_safely(self):
         """Verifies send_webhook_http safely aborts when target URL points to loopback or private IP."""
@@ -993,6 +1011,103 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(mock_dispatch.call_args[0][1], "company.created")
         self.assertEqual(len(mock_dispatch.call_args[0][2]), 1)
         self.assertEqual(mock_dispatch.call_args[0][2][0]["id"], "comp-krs-123")
+
+    def test_28_generate_signature_utility(self):
+        """Verifies generate_signature helper with str, bytes, and dict payloads."""
+        secret = "whsec_testsecret123"
+        ts = 1700000000
+
+        # String payload
+        payload_str = '{"event":"test.ping"}'
+        sig_str = generate_signature(payload_str, secret, timestamp=ts)
+        self.assertTrue(sig_str.startswith(f"t={ts},v1="))
+
+        # Bytes payload
+        sig_bytes = generate_signature(payload_str.encode("utf-8"), secret, timestamp=ts)
+        self.assertEqual(sig_str, sig_bytes)
+
+        # Dict payload
+        payload_dict = {"event": "test.ping"}
+        sig_dict = generate_signature(payload_dict, secret, timestamp=ts)
+        self.assertTrue(sig_dict.startswith(f"t={ts},v1="))
+
+    @patch("httpx.AsyncClient.post")
+    def test_29_direct_webhook_test_with_explicit_and_db_secret(self, mock_post):
+        """Verifies POST /api/v1/user/webhook/test uses explicit secret or DB secret for HMAC signature."""
+        mock_user = UserProfileResponse(
+            id=str(uuid.uuid4()),
+            email="developer@example.com",
+            full_name="HMAC Developer",
+            company_name="HMAC Devs",
+            tier="ENTERPRISE",
+            rate_limit_per_minute=600,
+            monthly_quota=None,
+            is_active=True,
+            is_email_verified=True,
+            is_phone_verified=True,
+            created_at=datetime.now(UTC),
+            last_sign_in_at=datetime.now(UTC),
+            active_keys_count=1,
+            active_webhooks_count=1,
+            exports_count=0,
+        )
+        app.dependency_overrides[get_current_user] = lambda: mock_user
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.text = "OK"
+        mock_post.return_value = mock_resp
+
+        # 1. Test with explicit secret
+        explicit_secret = "whsec_explicit_custom_secret_999"
+        res1 = self.client.post(
+            "/api/v1/user/webhook/test",
+            json={
+                "webhook_url": "https://api.hubspot.com/webhook",
+                "secret": explicit_secret,
+            },
+            headers={"Authorization": "Bearer mock_token"},
+        )
+        self.assertEqual(res1.status_code, status.HTTP_200_OK)
+        sent_headers1 = mock_post.call_args[1]["headers"]
+        self.assertIn("X-DamData-Signature", sent_headers1)
+        sig1 = sent_headers1["X-DamData-Signature"]
+        self.assertTrue(sig1.startswith("t="))
+        self.assertIn(",v1=", sig1)
+        # Parse timestamp and verify HMAC
+        ts_part1, _ = sig1.split(",")
+        ts1 = int(ts_part1.split("=")[1])
+        raw_body1 = mock_post.call_args[1]["content"]
+        sent_body1 = raw_body1.decode("utf-8") if isinstance(raw_body1, bytes) else str(raw_body1)
+        expected_sig1, _ = compute_webhook_signature(sent_body1, explicit_secret, timestamp=ts1)
+        self.assertEqual(sig1, expected_sig1)
+
+        # 2. Test without secret - DB resolves registered secret
+        db_secret = "whsec_registered_db_secret_888"
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.return_value = (db_secret,)
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        res2 = self.client.post(
+            "/api/v1/user/webhook/test",
+            json={"webhook_url": "https://api.hubspot.com/webhook"},
+            headers={"Authorization": "Bearer mock_token"},
+        )
+        self.assertEqual(res2.status_code, status.HTTP_200_OK)
+        sent_headers2 = mock_post.call_args[1]["headers"]
+        sig2 = sent_headers2["X-DamData-Signature"]
+        ts_part2, _ = sig2.split(",")
+        ts2 = int(ts_part2.split("=")[1])
+        raw_body2 = mock_post.call_args[1]["content"]
+        sent_body2 = raw_body2.decode("utf-8") if isinstance(raw_body2, bytes) else str(raw_body2)
+        expected_sig2, _ = compute_webhook_signature(sent_body2, db_secret, timestamp=ts2)
+        self.assertEqual(sig2, expected_sig2)
 
 
 if __name__ == "__main__":
