@@ -162,6 +162,31 @@ class TestApiScaffold(unittest.TestCase):
         self.assertEqual(res_internal_redoc.status_code, 200)
         self.assertIn("redoc", res_internal_redoc.text)
 
+    def test_12_cors_allowed_origin(self):
+        """Verifies trusted origin receives valid CORS headers with credentials enabled."""
+        headers = {
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "GET",
+        }
+        response = self.client.options("/api/v1/", headers=headers)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers.get("access-control-allow-origin"), "http://localhost:3000")
+        self.assertEqual(response.headers.get("access-control-allow-credentials"), "true")
+
+    def test_13_cors_untrusted_origin_rejected(self):
+        """Verifies untrusted origin does NOT receive access-control-allow-origin header."""
+        headers = {
+            "Origin": "https://malicious-attacker.com",
+            "Access-Control-Request-Method": "GET",
+        }
+        response = self.client.options("/api/v1/", headers=headers)
+        self.assertNotIn("access-control-allow-origin", response.headers)
+
+    def test_14_cors_wildcard_not_present_in_settings(self):
+        """Verifies wildcard * is never allowed in CORS_ORIGINS settings."""
+        settings = get_settings()
+        self.assertNotIn("*", settings.CORS_ORIGINS)
+
 
 if __name__ == "__main__":
     unittest.main()

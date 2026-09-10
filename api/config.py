@@ -3,8 +3,9 @@ Application Configuration and Environment Settings using Pydantic Settings.
 """
 
 from functools import lru_cache
+from typing import Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -58,8 +59,39 @@ class Settings(BaseSettings):
         description="Password for /internal/docs and /admin/docs",
     )
 
-    # CORS Settings
-    CORS_ORIGINS: list[str] = ["*"]
+    # CORS Settings - Strictly whitelist trusted domain origins (never wildcard *)
+    CORS_ORIGINS: list[str] = [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "https://damdata.io",
+        "https://www.damdata.io",
+        "https://app.damdata.io",
+        "https://damdata.pl",
+        "https://www.damdata.pl",
+        "https://app.damdata.pl",
+    ]
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def assemble_cors_origins(cls, v: Any) -> list[str]:
+        """Ensures CORS origins are parsed cleanly and prevents wildcard * when credentials are enabled."""
+        if isinstance(v, str):
+            v_str = v.strip()
+            if v_str.startswith("[") and v_str.endswith("]"):
+                import json
+
+                try:
+                    parsed = json.loads(v_str)
+                    if isinstance(parsed, list):
+                        return [str(i).strip() for i in parsed if str(i).strip() != "*"]
+                except Exception:
+                    pass
+            return [i.strip() for i in v_str.split(",") if i.strip() and i.strip() != "*"]
+        elif isinstance(v, (list, tuple)):
+            return [str(i).strip() for i in v if str(i).strip() != "*"]
+        return v
 
     # Stripe Payments & Invoicing Settings
     STRIPE_SECRET_KEY: str | None = None

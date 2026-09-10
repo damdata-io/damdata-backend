@@ -117,12 +117,13 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Configure Cross-Origin Resource Sharing (CORS)
+    # Configure Cross-Origin Resource Sharing (CORS) - strictly whitelist trusted origins
+    trusted_origins = [o for o in settings.CORS_ORIGINS if o != "*"]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.CORS_ORIGINS,
+        allow_origins=trusted_origins,
         allow_credentials=True,
-        allow_methods=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["*"],
     )
 
