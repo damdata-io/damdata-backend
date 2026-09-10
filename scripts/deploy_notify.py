@@ -41,11 +41,11 @@ def send_deployment_notifications() -> None:
 
     is_success = job_status == "success"
     if is_success:
-        title = f"🚀 Backend Deployed to Hetzner VPS ({env_label})"
+        title = f"⚙️ Backend Deployed to Hetzner VPS ({env_label})"
         status_badge_slack = "✅ `Deployed Successfully`"
         slack_color = "#10B981"
     else:
-        title = f"❌ Backend Deployment FAILED ({env_label})"
+        title = f"⚙️❌ Backend Deployment FAILED ({env_label})"
         status_badge_slack = "🚨 `Deployment Failed`"
         slack_color = "#EF4444"
 

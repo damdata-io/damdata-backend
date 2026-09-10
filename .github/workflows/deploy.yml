@@ -91,7 +91,7 @@ jobs:
           port: ${{ secrets.SERVER_PORT || 22 }}
           script_stop: true
           script: |
-            echo "🚀 [Deploy] Navigating to project directory..."
+            echo "⚙️ [Backend Deploy] Navigating to project directory..."
             cd ${{ secrets.SERVER_PROJECT_PATH || '/root/damdata' }}
 
             echo "📥 [Deploy] Pulling latest changes from main branch..."
@@ -109,7 +109,7 @@ jobs:
             docker compose ps
             docker exec damdata_db pg_isready
 
-            echo "✅ [Deploy] Production deployment & smoke tests PASSED!"
+            echo "✅ [Backend Deploy] Production deployment & smoke tests PASSED!"
 
       # ------------------------------------------------------------------------
       # 3. Slack Deployment Status Notification
