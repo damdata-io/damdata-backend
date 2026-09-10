@@ -6,6 +6,7 @@ Support Ticket Confirmations, Helpdesk Alerts, and Password Resets.
 
 import html
 import logging
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -92,10 +93,11 @@ class EmailClient:
             </div>
             """
 
+        current_year = datetime.now(UTC).year
         rights_text = (
-            f"© {html.escape(str(self.settings.VERSION))} DamData (damdata.io). All rights reserved."
+            f"© {current_year} DamData (damdata.io). All rights reserved."
             if is_en
-            else f"© {html.escape(str(self.settings.VERSION))} DamData (damdata.io). Wszelkie prawa zastrzeżone."
+            else f"© {current_year} DamData (damdata.io). Wszelkie prawa zastrzeżone."
         )
         questions_text = (
             f'Questions? Write to us: <a href="mailto:{html.escape(self.settings.ADMIN_NOTIFICATION_EMAIL)}" style="color: #2dd4bf; text-decoration: none;">{html.escape(self.settings.ADMIN_NOTIFICATION_EMAIL)}</a>'

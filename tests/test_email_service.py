@@ -4,6 +4,7 @@ Unit and Integration Tests for Transactional Email Service and Password Reset Fl
 
 import unittest
 import uuid
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
@@ -308,6 +309,30 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
             en_exp = mock_send.call_args.kwargs
             self.assertIn("Trial has expired", en_exp["subject"])
             self.assertIn("Activate Subscription", en_exp["html_content"])
+
+    async def test_10_footer_copyright_renders_current_year(self):
+        """Verifies that the HTML base template renders the current year copyright notice instead of VERSION."""
+        current_year = datetime.now(UTC).year
+
+        # Polish footer template
+        pl_html = self.email_client._get_base_template(
+            title="Tytuł",
+            preheader="Preheader",
+            body_html="<p>Treść</p>",
+            lang="pl",
+        )
+        self.assertIn(f"© {current_year} DamData (damdata.io). Wszelkie prawa zastrzeżone.", pl_html)
+        self.assertNotIn(f"© {self.email_client.settings.VERSION} DamData", pl_html)
+
+        # English footer template
+        en_html = self.email_client._get_base_template(
+            title="Title",
+            preheader="Preheader",
+            body_html="<p>Body</p>",
+            lang="en",
+        )
+        self.assertIn(f"© {current_year} DamData (damdata.io). All rights reserved.", en_html)
+        self.assertNotIn(f"© {self.email_client.settings.VERSION} DamData", en_html)
 
 
 if __name__ == "__main__":
