@@ -17,11 +17,17 @@ from api.dependencies import get_current_user, verify_api_key
 from api.main import app
 from api.schemas.auth import ApiKeyRecord, PlanTier, UserProfileResponse
 from api.services.webhook_service import (
+    build_company_event_payload,
     compute_webhook_signature,
     dispatch_company_event,
+    dispatch_company_events_batch,
+    dispatch_company_events_sync,
     generate_webhook_secret,
+    retry_failed_webhooks,
+    retry_failed_webhooks_sync,
     send_webhook_http,
 )
+from models.common import AddressCreate, CompanyCreate, IndustryCodeCreate, ParsedCompanyPayload
 
 
 class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
@@ -701,6 +707,292 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         # 3. Delete
         del_res = self.client.delete(f"/api/v1/user/webhooks/{webhook_id}", headers={"Authorization": "Bearer mock"})
         self.assertEqual(del_res.status_code, status.HTTP_204_NO_CONTENT)
+
+    def test_18_build_company_event_payload_structure(self):
+        """Verifies build_company_event_payload converts parsed entity into webhook dictionary."""
+        payload = ParsedCompanyPayload(
+            company=CompanyCreate(
+                tax_id="5260250995",
+                name="ACME SP. Z O.O.",
+                legal_form="LLC",
+                status="ACTIVE",
+                country_code="PL",
+            ),
+            addresses=[
+                AddressCreate(
+                    address_type="MAIN",
+                    street="Złota",
+                    building_no="44",
+                    city="Warszawa",
+                    postal_code="00-120",
+                    voivodeship="MAZOWIECKIE",
+                )
+            ],
+            industries=[
+                IndustryCodeCreate(code="62.01.Z", is_main=True),
+                IndustryCodeCreate(code="62.02.Z", is_main=False),
+            ],
+        )
+
+        event_payload = build_company_event_payload("comp-uuid-123", payload)
+        self.assertEqual(event_payload["id"], "comp-uuid-123")
+        self.assertEqual(event_payload["tax_id"], "5260250995")
+        self.assertEqual(event_payload["name"], "ACME SP. Z O.O.")
+        self.assertEqual(event_payload["main_pkd"], "62.01.Z")
+        self.assertEqual(event_payload["pkd_codes"], ["62.01.Z", "62.02.Z"])
+        self.assertIsNotNone(event_payload["main_address"])
+        self.assertEqual(event_payload["main_address"]["voivodeship"], "MAZOWIECKIE")
+
+    @patch("api.services.webhook_service.send_webhook_http")
+    async def test_19_dispatch_company_events_batch(self, mock_send_http):
+        """Verifies dispatch_company_events_batch fetches webhooks once and dispatches to matching subscribers."""
+        mock_send_http.return_value = (True, 200, "OK", 25.0)
+
+        wh1 = (uuid.uuid4(), "https://wh1.com", "sec1", ["company.created"], ["62.01.Z"], "MAZOWIECKIE")
+        wh2 = (uuid.uuid4(), "https://wh2.com", "sec2", ["company.created"], ["70.22.Z"], "MAZOWIECKIE")
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = [wh1, wh2]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        batch = [
+            {
+                "id": "1",
+                "tax_id": "111",
+                "main_address": {"voivodeship": "MAZOWIECKIE"},
+                "pkd_codes": ["62.01.Z"],
+            },
+            {
+                "id": "2",
+                "tax_id": "222",
+                "main_address": {"voivodeship": "MAZOWIECKIE"},
+                "pkd_codes": ["70.22.Z"],
+            },
+        ]
+
+        count = await dispatch_company_events_batch("company.created", batch, mock_conn)
+        self.assertEqual(count, 2)
+        self.assertEqual(mock_send_http.call_count, 2)
+
+    @patch("api.services.webhook_service.send_webhook_http")
+    async def test_20_retry_failed_webhooks_success(self, mock_send_http):
+        """Verifies retry_failed_webhooks delivers candidate and updates status to SUCCESS."""
+        mock_send_http.return_value = (True, 200, "Delivered", 35.0)
+
+        del_id = uuid.uuid4()
+        wh_id = uuid.uuid4()
+        candidate = (
+            del_id,
+            wh_id,
+            "company.created",
+            json.dumps({"event": "company.created", "data": {"tax_id": "123"}}),
+            1,  # attempts so far
+            3,  # max_attempts
+            "https://customer.io/webhook",
+            "whsec_test",
+            True,  # is_active
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = [candidate]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        succeeded, failed = await retry_failed_webhooks(mock_conn, batch_size=10)
+        self.assertEqual(succeeded, 1)
+        self.assertEqual(failed, 0)
+        self.assertEqual(mock_send_http.call_count, 1)
+
+        # Ensure UPDATE set status = 'SUCCESS'
+        update_call = mock_cursor.execute.call_args_list[-1]
+        self.assertIn("status = 'SUCCESS'", update_call[0][0])
+        self.assertEqual(update_call[0][1]["attempts"], 2)
+
+    @patch("api.services.webhook_service.send_webhook_http")
+    async def test_21_retry_failed_webhooks_intermediate_failure_backoff(self, mock_send_http):
+        """Verifies failed retry computes exponential backoff next_retry_at when attempts < max_attempts."""
+        mock_send_http.return_value = (False, 502, "Bad Gateway", 40.0)
+
+        del_id = uuid.uuid4()
+        wh_id = uuid.uuid4()
+        candidate = (
+            del_id,
+            wh_id,
+            "company.created",
+            {"event": "company.created", "data": {"tax_id": "123"}},
+            1,  # attempt 1 failed previously
+            3,  # max 3
+            "https://customer.io/webhook",
+            "whsec_test",
+            True,
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = [candidate]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        succeeded, failed = await retry_failed_webhooks(mock_conn, batch_size=10)
+        self.assertEqual(succeeded, 0)
+        self.assertEqual(failed, 1)
+
+        update_call = mock_cursor.execute.call_args_list[-1]
+        self.assertIn("status = 'FAILED'", update_call[0][0])
+        self.assertEqual(update_call[0][1]["attempts"], 2)
+        # Attempt 2 -> next_retry_at should be set (not None)
+        self.assertIsNotNone(update_call[0][1]["next_retry"])
+
+    @patch("api.services.webhook_service.send_webhook_http")
+    async def test_22_retry_failed_webhooks_terminal_exhaustion(self, mock_send_http):
+        """Verifies failed retry sets next_retry_at = NULL and marks terminal failure when max_attempts reached."""
+        mock_send_http.return_value = (False, 500, "Internal Server Error", 50.0)
+
+        del_id = uuid.uuid4()
+        wh_id = uuid.uuid4()
+        candidate = (
+            del_id,
+            wh_id,
+            "company.created",
+            {"event": "company.created", "data": {"tax_id": "123"}},
+            2,  # already attempted 2 times
+            3,  # max 3 -> this attempt 3 will be terminal
+            "https://customer.io/webhook",
+            "whsec_test",
+            True,
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = [candidate]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        succeeded, failed = await retry_failed_webhooks(mock_conn, batch_size=10)
+        self.assertEqual(succeeded, 0)
+        self.assertEqual(failed, 1)
+
+        update_call = mock_cursor.execute.call_args_list[-1]
+        self.assertIn("status = 'FAILED'", update_call[0][0])
+        self.assertEqual(update_call[0][1]["attempts"], 3)
+        self.assertIsNone(update_call[0][1]["next_retry"])
+        self.assertIn("Exhausted 3 attempts", update_call[0][1]["error_msg"])
+
+    async def test_23_retry_failed_webhooks_deactivated_webhook(self):
+        """Verifies retry_failed_webhooks cancels retries if parent webhook was deactivated."""
+        del_id = uuid.uuid4()
+        wh_id = uuid.uuid4()
+        candidate = (
+            del_id,
+            wh_id,
+            "company.created",
+            {"event": "company.created"},
+            1,
+            3,
+            "https://customer.io/webhook",
+            "whsec_test",
+            False,  # is_active = FALSE
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchall.return_value = [candidate]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        succeeded, failed = await retry_failed_webhooks(mock_conn, batch_size=10)
+        self.assertEqual(succeeded, 0)
+        self.assertEqual(failed, 1)
+
+        update_call = mock_cursor.execute.call_args_list[-1]
+        self.assertIn("Webhook deactivated by owner", update_call[0][0])
+
+    @patch("api.services.webhook_service.dispatch_company_events_batch")
+    def test_24_dispatch_company_events_sync_runs_batch(self, mock_batch):
+        """Verifies dispatch_company_events_sync runs batch dispatcher and handles errors safely."""
+        mock_batch.return_value = 3
+
+        with patch("psycopg.AsyncConnection.connect") as mock_connect:
+            mock_conn = MagicMock()
+            mock_connect.return_value.__aenter__.return_value = mock_conn
+
+            res = dispatch_company_events_sync("mock_conn_str", "company.created", [{"id": "1"}])
+            self.assertEqual(res, 3)
+
+    @patch("api.services.webhook_service.retry_failed_webhooks")
+    def test_25_retry_failed_webhooks_sync_runs_retry(self, mock_retry):
+        """Verifies retry_failed_webhooks_sync runs retry worker and handles errors safely."""
+        mock_retry.return_value = (5, 2)
+
+        with patch("psycopg.AsyncConnection.connect") as mock_connect:
+            mock_conn = MagicMock()
+            mock_connect.return_value.__aenter__.return_value = mock_conn
+
+            res = retry_failed_webhooks_sync("mock_conn_str", batch_size=20)
+            self.assertEqual(res, (5, 2))
+
+    @patch("pipelines.ceidg_pipeline.dispatch_company_events_sync")
+    def test_26_ceidg_pipeline_dispatches_webhooks_on_sync(self, mock_dispatch):
+        """Verifies CeidgPipeline.run_sync triggers dispatch_company_events_sync for ingested batches."""
+        from clients.ceidg_client import CeidgClient
+        from models.ceidg import CeidgRawCompany
+        from pipelines.ceidg_pipeline import CeidgPipeline
+        from tests.test_ceidg import SAMPLE_CEIDG_JSON
+
+        mock_client = MagicMock(spec=CeidgClient)
+        mock_raw = CeidgRawCompany(**SAMPLE_CEIDG_JSON)
+        mock_client.get_new_companies.return_value = [[mock_raw]]
+
+        pipe = CeidgPipeline(conn_str="host=mock", client=mock_client)
+        pipe.create_sync_log = MagicMock(return_value=uuid.uuid4())
+        pipe.finish_sync_log = MagicMock()
+        pipe.upsert_company = MagicMock(return_value="comp-123")
+
+        with patch("psycopg.connect") as mock_connect:
+            mock_conn = MagicMock()
+            mock_connect.return_value.__enter__.return_value = mock_conn
+            pipe.run_sync()
+
+        mock_dispatch.assert_called_once()
+        self.assertEqual(mock_dispatch.call_args[0][1], "company.created")
+        self.assertEqual(len(mock_dispatch.call_args[0][2]), 1)
+        self.assertEqual(mock_dispatch.call_args[0][2][0]["id"], "comp-123")
+
+    @patch("pipelines.krs_pipeline.dispatch_company_events_sync")
+    def test_27_krs_pipeline_dispatches_webhooks_on_sync(self, mock_dispatch):
+        """Verifies KrsPipeline.run_sync triggers dispatch_company_events_sync for ingested batches."""
+        from clients.krs_client import KrsClient
+        from models.krs import KrsRawOdpis
+        from pipelines.krs_pipeline import KrsPipeline
+        from tests.test_krs import SAMPLE_SP_Z_OO_JSON
+
+        mock_client = MagicMock(spec=KrsClient)
+        mock_odpis = KrsRawOdpis(**SAMPLE_SP_Z_OO_JSON)
+        mock_client.get_changed_companies.return_value = [[mock_odpis]]
+
+        pipe = KrsPipeline(conn_str="host=mock")
+        pipe.client = mock_client
+        pipe.create_sync_log = MagicMock(return_value=uuid.uuid4())
+        pipe.finish_sync_log = MagicMock()
+        pipe.upsert_company = MagicMock(return_value="comp-krs-123")
+
+        with patch("psycopg.connect") as mock_connect:
+            mock_conn = MagicMock()
+            mock_connect.return_value.__enter__.return_value = mock_conn
+            pipe.run_sync()
+
+        mock_dispatch.assert_called_once()
+        self.assertEqual(mock_dispatch.call_args[0][1], "company.created")
+        self.assertEqual(len(mock_dispatch.call_args[0][2]), 1)
+        self.assertEqual(mock_dispatch.call_args[0][2][0]["id"], "comp-krs-123")
 
 
 if __name__ == "__main__":

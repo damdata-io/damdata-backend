@@ -302,6 +302,22 @@ def run_daily_lead_alerts():
         print(f"⚠️ [Daily Alerts] Error processing daily lead alerts: {err}")
 
 
+def run_webhook_retries():
+    """Polls for pending or failed webhook deliveries and re-attempts delivery with exponential backoff."""
+    db_host = os.getenv("DB_HOST", "127.0.0.1")
+    db_port = int(os.getenv("DB_PORT", "5432"))
+    db_name = os.getenv("DB_NAME", "damdata")
+    db_user = os.getenv("DB_USER", "postgres")
+    db_pass = os.getenv("DB_PASS", "")
+    conn_str = f"host={db_host} port={db_port} dbname={db_name} user={db_user} password={db_pass}"
+
+    from api.services.webhook_service import retry_failed_webhooks_sync
+
+    succeeded, failed = retry_failed_webhooks_sync(conn_str, batch_size=50)
+    if succeeded > 0 or failed > 0:
+        print(f"🔄 [Webhook Retries] Processed retries: {succeeded} succeeded, {failed} failed/re-queued.")
+
+
 def run_full_sync_cycle(
     krs_pipeline: KrsPipeline,
     ceidg_pipeline: CeidgPipeline,
@@ -339,6 +355,7 @@ def run_full_sync_cycle(
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
             safe_run("Daily Lead Alerts", run_daily_lead_alerts)
+            safe_run("Webhook Retries", run_webhook_retries)
         else:
             safe_run(
                 "KRS Incremental Sync",
@@ -362,6 +379,7 @@ def run_full_sync_cycle(
                 )
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
             safe_run("Daily Lead Alerts", run_daily_lead_alerts)
+            safe_run("Webhook Retries", run_webhook_retries)
     except Exception as exc:
         print(f"❌ [Scheduler] Unexpected error during sync cycle: {exc}")
         cycle_success = False
@@ -394,6 +412,7 @@ def main():
     enrichment_pipeline = EnrichmentPipeline()
 
     last_audit_run = datetime.now()
+    last_webhook_retry_run = datetime.now()
 
     if RUN_ON_STARTUP:
         run_full_sync_cycle(
@@ -424,7 +443,12 @@ def main():
             next_cycle_run = calculate_next_run(SYNC_INTERVAL_MINUTES)
             print(f"⏳ Next scheduled cycle at: {next_cycle_run.strftime('%Y-%m-%d %H:%M:%S')}")
 
-        # 2. Weekly Audit Check
+        # 2. Frequent Webhook Retry Check (Every 1 minute)
+        if now - last_webhook_retry_run >= timedelta(minutes=1):
+            safe_run("Webhook Retries", run_webhook_retries)
+            last_webhook_retry_run = datetime.now()
+
+        # 3. Weekly Audit Check
         if now - last_audit_run >= timedelta(days=7):
             safe_run("Weekly Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             last_audit_run = datetime.now()

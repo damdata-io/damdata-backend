@@ -8,8 +8,11 @@ import json
 import secrets
 import time
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
+
+if TYPE_CHECKING:
+    from models.common import ParsedCompanyPayload
 
 import httpx
 from psycopg import AsyncConnection
@@ -336,78 +339,348 @@ async def test_webhook_delivery(
     )
 
 
+def build_company_event_payload(
+    company_id: str,
+    payload: "ParsedCompanyPayload",
+) -> dict[str, Any]:
+    """Formats normalized pipeline entity into webhook-ready event payload."""
+    c = payload.company
+    main_addr = next((a for a in payload.addresses if a.address_type == "MAIN"), None)
+    if not main_addr and payload.addresses:
+        main_addr = payload.addresses[0]
+
+    pkd_codes = [ind.code for ind in payload.industries]
+    main_pkd = next((ind.code for ind in payload.industries if ind.is_main), None) or (
+        pkd_codes[0] if pkd_codes else None
+    )
+
+    return {
+        "id": str(company_id),
+        "tax_id": c.tax_id,
+        "vat_id": c.vat_id,
+        "reg_id": c.reg_id,
+        "court_id": c.court_id,
+        "name": c.name,
+        "short_name": c.short_name,
+        "legal_form": c.legal_form,
+        "status": c.status,
+        "country_code": c.country_code,
+        "registration_date": str(c.registration_date) if c.registration_date else None,
+        "start_date": str(c.start_date) if c.start_date else None,
+        "main_pkd": main_pkd,
+        "pkd_codes": pkd_codes,
+        "main_address": (
+            {
+                "street": main_addr.street,
+                "building_no": main_addr.building_no,
+                "apartment_no": main_addr.apartment_no,
+                "city": main_addr.city,
+                "postal_code": main_addr.postal_code,
+                "voivodeship": main_addr.voivodeship,
+                "country_code": main_addr.country_code or "PL",
+            }
+            if main_addr
+            else None
+        ),
+    }
+
+
+async def dispatch_company_events_batch(
+    event_type: str,
+    company_payloads: list[dict[str, Any]],
+    db: AsyncConnection,
+) -> int:
+    """
+    Finds all active webhooks matching the event and filters, logs delivery records,
+    and dispatches notifications asynchronously with exponential backoff handling.
+    Fetches active webhooks once per batch to avoid unnecessary DB queries.
+    Returns the total number of deliveries dispatched.
+    """
+    if not company_payloads:
+        return 0
+
+    async with db.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT id, url, secret, events, filter_pkd, filter_voivodeship
+            FROM webhooks
+            WHERE is_active = TRUE;
+            """
+        )
+        webhooks = await cur.fetchall()
+
+    if not webhooks:
+        return 0
+
+    deliveries_count = 0
+
+    for company_payload in company_payloads:
+        company_voivodeship = (company_payload.get("main_address") or {}).get("voivodeship")
+        company_pkds = company_payload.get("pkd_codes") or []
+
+        for wh in webhooks:
+            wh_id, url, secret, events, filter_pkd, filter_voiv = wh
+
+            # 1. Event subscription check
+            if event_type not in (events or []):
+                continue
+
+            # 2. Voivodeship filter check
+            if filter_voiv and company_voivodeship and filter_voiv.upper() != company_voivodeship.upper():
+                continue
+
+            # 3. PKD filter check
+            if filter_pkd:
+                matching_pkd = set(filter_pkd).intersection(set(company_pkds))
+                if not matching_pkd:
+                    continue
+
+            # 4. Record initial delivery in PostgreSQL
+            delivery_id = uuid4()
+            full_event_payload = {
+                "event": event_type,
+                "event_id": str(delivery_id),
+                "timestamp": datetime.now(UTC).isoformat(),
+                "data": company_payload,
+            }
+
+            success, code, body, _ = await send_webhook_http(url, secret, event_type, full_event_payload)
+
+            status_str = "SUCCESS" if success else "FAILED"
+            now = datetime.now(UTC)
+            next_retry = now + timedelta(minutes=1) if not success else None
+
+            async with db.cursor() as cur:
+                await cur.execute(
+                    """
+                    INSERT INTO webhook_deliveries (
+                        id, webhook_id, event_type, payload, status, status_code,
+                        response_body, attempts, max_attempts, next_retry_at,
+                        error_message, delivered_at
+                    )
+                    VALUES (
+                        %(id)s, %(webhook_id)s, %(event_type)s, %(payload)s, %(status)s, %(status_code)s,
+                        %(response_body)s, 1, 3, %(next_retry_at)s, %(error_message)s, %(delivered_at)s
+                    );
+                    """,
+                    {
+                        "id": delivery_id,
+                        "webhook_id": wh_id,
+                        "event_type": event_type,
+                        "payload": json.dumps(full_event_payload, default=str),
+                        "status": status_str,
+                        "status_code": code,
+                        "response_body": body[:500] if body else None,
+                        "next_retry_at": next_retry,
+                        "error_message": body if not success else None,
+                        "delivered_at": now if success else None,
+                    },
+                )
+                await db.commit()
+
+            deliveries_count += 1
+
+    return deliveries_count
+
+
 async def dispatch_company_event(
     event_type: str,
     company_payload: dict[str, Any],
     db: AsyncConnection,
-):
+) -> int:
     """
     Finds all active webhooks matching the event and filters, logs delivery records,
     and dispatches notifications asynchronously with exponential backoff handling.
     """
-    company_voivodeship = (company_payload.get("main_address") or {}).get("voivodeship")
-    company_pkds = company_payload.get("pkd_codes") or []
+    return await dispatch_company_events_batch(event_type, [company_payload], db)
 
+
+def dispatch_company_events_sync(
+    conn_str: str,
+    event_type: str,
+    company_payloads: list[dict[str, Any]],
+) -> int:
+    """
+    Synchronous bridge for background ETL pipelines to dispatch webhook events.
+    Creates an ephemeral async connection and runs dispatch_company_events_batch.
+    Ensures pipeline never crashes if webhook dispatch or network fails.
+    """
+    if not company_payloads:
+        return 0
+
+    import asyncio
+    import concurrent.futures
+
+    import psycopg
+
+    async def _runner() -> int:
+        async with await psycopg.AsyncConnection.connect(conn_str) as async_conn:
+            return await dispatch_company_events_batch(event_type, company_payloads, async_conn)
+
+    try:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+
+        if loop and loop.is_running():
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(lambda: asyncio.run(_runner()))
+                return future.result()
+        else:
+            return asyncio.run(_runner())
+    except Exception as exc:
+        print(f"⚠️ [Webhook Dispatcher] Failed to dispatch {len(company_payloads)} {event_type} events: {exc}")
+        return 0
+
+
+async def retry_failed_webhooks(
+    db: AsyncConnection,
+    batch_size: int = 50,
+) -> tuple[int, int]:
+    """
+    Finds failed webhook deliveries where attempts < max_attempts and next_retry_at <= NOW(),
+    re-attempts delivery, and updates delivery records with exponential backoff or terminal failure.
+    Returns: (successful_retries, failed_retries)
+    """
     async with db.cursor() as cur:
-        await cur.execute("""
-            SELECT id, url, secret, events, filter_pkd, filter_voivodeship
-            FROM webhooks
-            WHERE is_active = TRUE;
-        """)
-        webhooks = await cur.fetchall()
+        await cur.execute(
+            """
+            SELECT d.id, d.webhook_id, d.event_type, d.payload, d.attempts, d.max_attempts,
+                   w.url, w.secret, w.is_active
+            FROM webhook_deliveries d
+            JOIN webhooks w ON w.id = d.webhook_id
+            WHERE d.status IN ('FAILED', 'PENDING')
+              AND d.attempts < d.max_attempts
+              AND d.next_retry_at IS NOT NULL
+              AND d.next_retry_at <= CURRENT_TIMESTAMP
+            ORDER BY d.next_retry_at ASC
+            LIMIT %(limit)s;
+            """,
+            {"limit": batch_size},
+        )
+        retry_candidates = await cur.fetchall()
 
-    for wh in webhooks:
-        wh_id, url, secret, events, filter_pkd, filter_voiv = wh
+    if not retry_candidates:
+        return 0, 0
 
-        # 1. Event subscription check
-        if event_type not in (events or []):
+    succeeded = 0
+    failed = 0
+
+    for row in retry_candidates:
+        d_id, wh_id, event_type, payload_raw, attempts, max_attempts, url, secret, is_active = row
+
+        if not is_active:
+            async with db.cursor() as cur:
+                await cur.execute(
+                    """
+                    UPDATE webhook_deliveries
+                    SET status = 'FAILED',
+                        error_message = 'Webhook deactivated by owner',
+                        next_retry_at = NULL
+                    WHERE id = %(id)s;
+                    """,
+                    {"id": d_id},
+                )
+                await db.commit()
+            failed += 1
             continue
 
-        # 2. Voivodeship filter check
-        if filter_voiv and company_voivodeship and filter_voiv.upper() != company_voivodeship.upper():
-            continue
+        payload_dict = json.loads(payload_raw) if isinstance(payload_raw, str) else payload_raw
+        if not isinstance(payload_dict, dict):
+            payload_dict = {"event": event_type, "data": payload_raw}
 
-        # 3. PKD filter check
-        if filter_pkd:
-            matching_pkd = set(filter_pkd).intersection(set(company_pkds))
-            if not matching_pkd:
-                continue
+        new_attempts = attempts + 1
+        success, code, body, _ = await send_webhook_http(url, secret, event_type, payload_dict)
 
-        # 4. Record initial delivery in PostgreSQL
-        delivery_id = uuid4()
-        full_event_payload = {
-            "event": event_type,
-            "event_id": str(delivery_id),
-            "timestamp": datetime.now(UTC).isoformat(),
-            "data": company_payload,
-        }
-
-        success, code, body, _ = await send_webhook_http(url, secret, event_type, full_event_payload)
-
-        status_str = "SUCCESS" if success else "FAILED"
-        now = datetime.now(UTC)
-        next_retry = now + timedelta(minutes=1) if not success else None
-
-        async with db.cursor() as cur:
-            await cur.execute(
-                """
-                INSERT INTO webhook_deliveries (id, webhook_id, event_type, payload, status, status_code,
-                                                response_body, attempts, max_attempts, next_retry_at,
-                                                error_message, delivered_at)
-                VALUES (%(id)s, %(webhook_id)s, %(event_type)s, %(payload)s, %(status)s, %(status_code)s,
-                        %(response_body)s, 1, 3, %(next_retry_at)s, %(error_message)s, %(delivered_at)s);
-                """,
-                {
-                    "id": delivery_id,
-                    "webhook_id": wh_id,
-                    "event_type": event_type,
-                    "payload": json.dumps(full_event_payload, default=str),
-                    "status": status_str,
-                    "status_code": code,
-                    "response_body": body[:500] if body else None,
-                    "next_retry_at": next_retry,
-                    "error_message": body if not success else None,
-                    "delivered_at": now if success else None,
-                },
+        now_dt = datetime.now(UTC)
+        if success:
+            async with db.cursor() as cur:
+                await cur.execute(
+                    """
+                    UPDATE webhook_deliveries
+                    SET status = 'SUCCESS',
+                        status_code = %(code)s,
+                        response_body = %(body)s,
+                        attempts = %(attempts)s,
+                        error_message = NULL,
+                        next_retry_at = NULL,
+                        delivered_at = %(delivered_at)s
+                    WHERE id = %(id)s;
+                    """,
+                    {
+                        "id": d_id,
+                        "code": code,
+                        "body": body[:500] if body else None,
+                        "attempts": new_attempts,
+                        "delivered_at": now_dt,
+                    },
+                )
+                await db.commit()
+            succeeded += 1
+        else:
+            is_terminal = new_attempts >= max_attempts
+            backoff_minutes = 2 ** (new_attempts - 1)
+            next_retry = None if is_terminal else now_dt + timedelta(minutes=backoff_minutes)
+            err_msg = (
+                f"Exhausted {max_attempts} attempts. Last error: {body}"
+                if is_terminal
+                else (body or f"HTTP {code} delivery failed")
             )
-            await db.commit()
+
+            async with db.cursor() as cur:
+                await cur.execute(
+                    """
+                    UPDATE webhook_deliveries
+                    SET status = 'FAILED',
+                        status_code = %(code)s,
+                        response_body = %(body)s,
+                        attempts = %(attempts)s,
+                        error_message = %(error_msg)s,
+                        next_retry_at = %(next_retry)s
+                    WHERE id = %(id)s;
+                    """,
+                    {
+                        "id": d_id,
+                        "code": code,
+                        "body": body[:500] if body else None,
+                        "attempts": new_attempts,
+                        "error_msg": err_msg[:500] if err_msg else None,
+                        "next_retry": next_retry,
+                    },
+                )
+                await db.commit()
+            failed += 1
+
+    return succeeded, failed
+
+
+def retry_failed_webhooks_sync(
+    conn_str: str,
+    batch_size: int = 50,
+) -> tuple[int, int]:
+    """Synchronous runner for background scheduler to retry failed webhooks."""
+    import asyncio
+    import concurrent.futures
+
+    import psycopg
+
+    async def _runner() -> tuple[int, int]:
+        async with await psycopg.AsyncConnection.connect(conn_str) as async_conn:
+            return await retry_failed_webhooks(async_conn, batch_size=batch_size)
+
+    try:
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            loop = None
+
+        if loop and loop.is_running():
+            with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
+                future = executor.submit(lambda: asyncio.run(_runner()))
+                return future.result()
+        else:
+            return asyncio.run(_runner())
+    except Exception as exc:
+        print(f"⚠️ [Webhook Retry] Error retrying failed webhooks: {exc}")
+        return 0, 0

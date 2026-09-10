@@ -7,6 +7,7 @@ import psycopg
 from dotenv import load_dotenv
 from psycopg import sql
 
+from api.services.webhook_service import build_company_event_payload, dispatch_company_events_sync
 from clients.krs_client import KrsClient
 from models.common import ParsedCompanyPayload
 
@@ -289,6 +290,7 @@ class KrsPipeline:
         """
         print(f"🚀 Starting direct KRS sync for {len(krs_numbers)} entities...")
         total_upserted = 0
+        batch_events: list[dict[str, Any]] = []
 
         with psycopg.connect(self.conn_str) as conn:
             with conn.cursor() as cur:
@@ -310,10 +312,14 @@ class KrsPipeline:
 
                     payload = odpis.to_normalized_payload(odpis.model_dump())
                     comp_id = self.upsert_company(cur, payload)
+                    batch_events.append(build_company_event_payload(comp_id, payload))
                     total_upserted += 1
                     print(f"✅ Upserted: {payload.company.name} (ID: {comp_id})")
 
             conn.commit()
+
+        if batch_events:
+            dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
 
         print(f"\n🎉 Direct KRS sync completed. Upserted: {total_upserted}")
         return total_upserted
@@ -361,10 +367,12 @@ class KrsPipeline:
                 ):
                     total_fetched += len(raw_batch)
 
+                    batch_events: list[dict[str, Any]] = []
                     with conn.cursor() as cur:
                         for odpis in raw_batch:
                             payload = odpis.to_normalized_payload(odpis.model_dump())
-                            self.upsert_company(cur, payload)
+                            comp_id = self.upsert_company(cur, payload)
+                            batch_events.append(build_company_event_payload(comp_id, payload))
                             total_upserted += 1
 
                             if limit and total_upserted >= limit:
@@ -372,6 +380,9 @@ class KrsPipeline:
 
                         conn.commit()
                         print(f"💾 Persisted batch to DB. Total upserted: {total_upserted}")
+
+                    if batch_events:
+                        dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
 
                     if limit and total_upserted >= limit:
                         print(f"🏁 Reached record limit ({limit}). Stopping sync.")

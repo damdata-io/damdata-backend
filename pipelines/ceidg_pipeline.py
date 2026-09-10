@@ -7,6 +7,7 @@ import psycopg
 from dotenv import load_dotenv
 from psycopg import sql
 
+from api.services.webhook_service import build_company_event_payload, dispatch_company_events_sync
 from clients.ceidg_client import CeidgClient
 from models.common import ParsedCompanyPayload
 
@@ -319,14 +320,19 @@ class CeidgPipeline:
                 ):
                     total_fetched += len(raw_batch)
 
+                    batch_events: list[dict[str, Any]] = []
                     with conn.cursor() as cur:
                         for raw_model in raw_batch:
                             payload = raw_model.to_normalized_payload(raw_model.model_dump())
-                            self.upsert_company(cur, payload)
+                            comp_id = self.upsert_company(cur, payload)
+                            batch_events.append(build_company_event_payload(comp_id, payload))
                             total_upserted += 1
 
                         conn.commit()
                         print(f"💾 Persisted batch to DB. Total upserted: {total_upserted}")
+
+                    if batch_events:
+                        dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
 
                 self.finish_sync_log(conn, log_id, "SUCCESS", total_fetched, total_upserted)
                 print(f"\n🎉 CEIDG Sync completed successfully! Fetched: {total_fetched}, Upserted: {total_upserted}")

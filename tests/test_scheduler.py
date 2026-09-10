@@ -112,6 +112,33 @@ class TestScheduler(unittest.TestCase):
         task_names = [call[0][0] for call in mock_safe_run.call_args_list]
         self.assertIn("Digital Footprint & Web Enrichment", task_names)
 
+    @patch("scheduler.capture_cron_checkin")
+    @patch("scheduler.safe_run")
+    def test_07_run_full_sync_cycle_runs_webhook_retries(self, mock_safe_run, mock_capture):
+        """Verifies run_full_sync_cycle includes Webhook Retries task."""
+        mock_capture.side_effect = ["chk-999", "chk-999"]
+
+        krs_mock = MagicMock()
+        ceidg_mock = MagicMock()
+        vat_mock = MagicMock()
+        integrity_mock = MagicMock()
+
+        run_full_sync_cycle(krs_mock, ceidg_mock, vat_mock, integrity_mock, is_initial=False)
+
+        task_names = [call[0][0] for call in mock_safe_run.call_args_list]
+        self.assertIn("Webhook Retries", task_names)
+
+    @patch("api.services.webhook_service.retry_failed_webhooks_sync")
+    def test_08_run_webhook_retries_invokes_service(self, mock_retry):
+        """Verifies run_webhook_retries delegates to retry_failed_webhooks_sync."""
+        mock_retry.return_value = (3, 1)
+
+        from scheduler import run_webhook_retries
+
+        run_webhook_retries()
+        mock_retry.assert_called_once()
+        self.assertEqual(mock_retry.call_args[1]["batch_size"], 50)
+
 
 if __name__ == "__main__":
     unittest.main()
