@@ -3,7 +3,7 @@ Integration Tests for Enrichment Pipeline and Multi-contact API Endpoints.
 """
 
 import unittest
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi.testclient import TestClient
 
@@ -157,6 +157,124 @@ class TestEnrichmentPipeline(unittest.TestCase):
         self.assertEqual(data["contacts"][0]["value"], "biuro@novatech.pl")
         self.assertEqual(len(data["socials"]), 2)
         self.assertEqual(data["socials"][0]["platform"], "LINKEDIN")
+
+    def test_04_get_companies_to_enrich_sync(self):
+        """Verifies sync get_companies_to_enrich query and row structure."""
+        mock_conn = MagicMock()
+        mock_cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+        mock_cur.fetchall.return_value = [
+            (
+                "11111111-1111-1111-1111-111111111111",
+                "TEST SP. Z O.O.",
+                "5252812345",
+                "PL",
+                "Warszawa",
+                "https://test.pl",
+            )
+        ]
+
+        items = self.pipeline.get_companies_to_enrich(mock_conn, limit=10)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["name"], "TEST SP. Z O.O.")
+        self.assertEqual(items[0]["city"], "Warszawa")
+        self.assertEqual(items[0]["website_hint"], "https://test.pl")
+        self.assertEqual(items[0]["tax_id"], "5252812345")
+
+    def test_05_get_companies_to_enrich_async(self):
+        """Verifies async get_companies_to_enrich_async row parsing."""
+        import asyncio
+
+        async def _test():
+            mock_conn = MagicMock()
+            mock_cur = AsyncMock()
+            mock_conn.cursor.return_value.__aenter__.return_value = mock_cur
+            mock_cur.fetchall.return_value = [
+                (
+                    "22222222-2222-2222-2222-222222222222",
+                    "ASYNC SP. Z O.O.",
+                    "1234567890",
+                    "PL",
+                    "Kraków",
+                    None,
+                )
+            ]
+            items = await self.pipeline.get_companies_to_enrich_async(mock_conn, limit=5)
+            self.assertEqual(len(items), 1)
+            self.assertEqual(items[0]["name"], "ASYNC SP. Z O.O.")
+            self.assertEqual(items[0]["city"], "Kraków")
+            self.assertIsNone(items[0]["website_hint"])
+
+        asyncio.run(_test())
+
+    @patch("psycopg.AsyncConnection.connect")
+    def test_06_run_batch_enrichment_mocked(self, mock_connect):
+        """Verifies run_batch_enrichment orchestrates concurrent enrichment."""
+        import asyncio
+
+        mock_main_conn = AsyncMock()
+        mock_comp_conn = AsyncMock()
+        mock_connect.return_value.__aenter__.side_effect = [
+            mock_main_conn,
+            mock_comp_conn,
+            mock_comp_conn,
+        ]
+
+        fake_companies = [
+            {
+                "company_id": "c-1",
+                "name": "Firma 1",
+                "tax_id": "1111111111",
+                "country_code": "PL",
+                "city": "Poznań",
+                "website_hint": None,
+            },
+            {
+                "company_id": "c-2",
+                "name": "Firma 2",
+                "tax_id": "2222222222",
+                "country_code": "PL",
+                "city": "Wrocław",
+                "website_hint": "https://firma2.pl",
+            },
+        ]
+
+        with patch.object(self.pipeline, "get_companies_to_enrich_async", new_callable=AsyncMock) as mock_get:
+            mock_get.return_value = fake_companies
+            with patch.object(self.pipeline, "enrich_company_online", new_callable=AsyncMock) as mock_enrich:
+                mock_enrich.side_effect = [
+                    {
+                        "status": "ENRICHED",
+                        "website": "https://firma1.pl",
+                        "emails": [{"value": "a@f1.pl"}],
+                        "phones": [{"value": "+48600100200"}],
+                    },
+                    {
+                        "status": "NOT_FOUND",
+                        "website": None,
+                        "emails": [],
+                        "phones": [],
+                    },
+                ]
+
+                stats = asyncio.run(self.pipeline.run_batch_enrichment(limit=2, concurrency=2))
+
+                self.assertEqual(stats["processed"], 2)
+                self.assertEqual(stats["enriched"], 1)
+                self.assertEqual(stats["not_found"], 1)
+                self.assertEqual(stats["websites_found"], 1)
+                self.assertEqual(stats["emails_found"], 1)
+                self.assertEqual(stats["phones_found"], 1)
+                self.assertEqual(mock_enrich.call_count, 2)
+
+    @patch.object(EnrichmentPipeline, "run_batch_enrichment", new_callable=AsyncMock)
+    def test_07_run_sync_batch(self, mock_run_batch):
+        """Verifies run_sync_batch runs asyncio event loop wrapper."""
+        mock_run_batch.return_value = {"processed": 5, "enriched": 3}
+        stats = self.pipeline.run_sync_batch(limit=5, concurrency=2)
+        self.assertEqual(stats["processed"], 5)
+        self.assertEqual(stats["enriched"], 3)
+        mock_run_batch.assert_called_once_with(limit=5, concurrency=2, days_max=14)
 
 
 if __name__ == "__main__":

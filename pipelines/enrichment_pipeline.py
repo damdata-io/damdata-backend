@@ -3,6 +3,7 @@ Data Enrichment Pipeline for Captured Business Entities.
 Handles Register Contact Extraction, Web Crawler Execution, and Relational Database Upserts.
 """
 
+import asyncio
 import os
 from typing import Any
 
@@ -626,3 +627,150 @@ class EnrichmentPipeline:
             "phones": phones,
             "socials": socials,
         }
+
+    def get_companies_to_enrich(
+        self,
+        conn: psycopg.Connection,
+        limit: int = 25,
+        days_max: int = 14,
+    ) -> list[dict[str, Any]]:
+        """
+        Synchronously retrieves newest companies needing digital footprint and contact enrichment.
+        Pre-fetches city for targeted web discovery.
+        """
+        query = """
+            SELECT c.id, c.name, c.tax_id, c.country_code,
+                   (SELECT a.city FROM addresses a WHERE a.company_id = c.id AND a.address_type = 'MAIN' LIMIT 1) AS city,
+                   (SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE' LIMIT 1) AS website_hint
+            FROM companies c
+            LEFT JOIN company_enrichment_state s ON s.company_id = c.id
+            WHERE c.country_code = 'PL'
+              AND (s.id IS NULL OR (s.status NOT IN ('ENRICHED', 'NOT_FOUND') AND s.last_enriched_at < NOW() - INTERVAL '7 days'))
+            ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC
+            LIMIT %(limit)s;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, {"limit": int(limit)})
+            rows = cur.fetchall()
+            return [
+                {
+                    "company_id": str(r[0]),
+                    "name": r[1],
+                    "tax_id": r[2],
+                    "country_code": r[3] or "PL",
+                    "city": r[4],
+                    "website_hint": r[5],
+                }
+                for r in rows
+            ]
+
+    async def get_companies_to_enrich_async(
+        self,
+        conn: psycopg.AsyncConnection,
+        limit: int = 25,
+        days_max: int = 14,
+    ) -> list[dict[str, Any]]:
+        """
+        Asynchronously retrieves newest companies needing digital footprint and contact enrichment.
+        """
+        query = """
+            SELECT c.id, c.name, c.tax_id, c.country_code,
+                   (SELECT a.city FROM addresses a WHERE a.company_id = c.id AND a.address_type = 'MAIN' LIMIT 1) AS city,
+                   (SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE' LIMIT 1) AS website_hint
+            FROM companies c
+            LEFT JOIN company_enrichment_state s ON s.company_id = c.id
+            WHERE c.country_code = 'PL'
+              AND (s.id IS NULL OR (s.status NOT IN ('ENRICHED', 'NOT_FOUND') AND s.last_enriched_at < NOW() - INTERVAL '7 days'))
+            ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC
+            LIMIT %(limit)s;
+        """
+        async with conn.cursor() as cur:
+            await cur.execute(query, {"limit": int(limit)})
+            rows = await cur.fetchall()
+            return [
+                {
+                    "company_id": str(r[0]),
+                    "name": r[1],
+                    "tax_id": r[2],
+                    "country_code": r[3] or "PL",
+                    "city": r[4],
+                    "website_hint": r[5],
+                }
+                for r in rows
+            ]
+
+    async def run_batch_enrichment(
+        self,
+        limit: int = 25,
+        concurrency: int = 3,
+        days_max: int = 14,
+    ) -> dict[str, Any]:
+        """
+        Asynchronously enriches a batch of fresh companies with polite concurrency.
+        """
+        stats = {
+            "processed": 0,
+            "enriched": 0,
+            "not_found": 0,
+            "websites_found": 0,
+            "emails_found": 0,
+            "phones_found": 0,
+        }
+
+        try:
+            async with await psycopg.AsyncConnection.connect(self.conn_str) as main_conn:
+                companies = await self.get_companies_to_enrich_async(main_conn, limit=limit, days_max=days_max)
+
+            if not companies:
+                print("ℹ️ [Enrichment Worker] No pending companies found for enrichment.")
+                return stats
+
+            print(
+                f"🚀 [Enrichment Worker] Starting background enrichment for {len(companies)} fresh companies (concurrency={concurrency})..."
+            )
+            sem = asyncio.Semaphore(concurrency)
+
+            async def enrich_one(comp: dict[str, Any]):
+                async with sem:
+                    try:
+                        async with await psycopg.AsyncConnection.connect(self.conn_str) as comp_conn:
+                            res = await self.enrich_company_online(
+                                conn=comp_conn,
+                                company_id=comp["company_id"],
+                                name=comp["name"],
+                                tax_id=comp["tax_id"],
+                                city=comp["city"],
+                                website_hint=comp["website_hint"],
+                                country_code=comp["country_code"],
+                            )
+                        stats["processed"] += 1
+                        if res.get("status") == "ENRICHED":
+                            stats["enriched"] += 1
+                            if res.get("website"):
+                                stats["websites_found"] += 1
+                            stats["emails_found"] += len(res.get("emails", []))
+                            stats["phones_found"] += len(res.get("phones", []))
+                        else:
+                            stats["not_found"] += 1
+                        await asyncio.sleep(0.3)
+                    except Exception as e:
+                        print(f"⚠️ [Enrichment Worker] Error enriching {comp.get('name')}: {e}")
+                        stats["processed"] += 1
+                        stats["not_found"] += 1
+
+            await asyncio.gather(*(enrich_one(c) for c in companies))
+            print(
+                f"✅ [Enrichment Worker] Batch finished: {stats['processed']} processed, "
+                f"{stats['enriched']} enriched ({stats['websites_found']} websites, {stats['emails_found']} emails, {stats['phones_found']} phones), "
+                f"{stats['not_found']} not found."
+            )
+            return stats
+        except Exception as e:
+            print(f"❌ [Enrichment Worker] Database connection error during batch: {e}")
+            return stats
+
+    def run_sync_batch(self, limit: int = 25, concurrency: int = 3, days_max: int = 14) -> dict[str, Any]:
+        """
+        Synchronous entrypoint for scheduler execution.
+        """
+        return asyncio.run(self.run_batch_enrichment(limit=limit, concurrency=concurrency, days_max=days_max))

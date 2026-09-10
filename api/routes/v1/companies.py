@@ -302,15 +302,16 @@ async def enrich_company(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT id, name, tax_id, country_code
-            FROM companies
-            WHERE tax_id = %(raw_id)s
-               OR tax_id = %(clean_id)s
-               OR reg_id = %(raw_id)s
-               OR reg_id = %(clean_id)s
-               OR court_id = %(raw_id)s
-               OR court_id = %(clean_id)s
-               OR id::text = %(raw_id)s
+            SELECT c.id, c.name, c.tax_id, c.country_code,
+                   (SELECT a.city FROM addresses a WHERE a.company_id = c.id AND a.address_type = 'MAIN' LIMIT 1) AS city
+            FROM companies c
+            WHERE c.tax_id = %(raw_id)s
+               OR c.tax_id = %(clean_id)s
+               OR c.reg_id = %(raw_id)s
+               OR c.reg_id = %(clean_id)s
+               OR c.court_id = %(raw_id)s
+               OR c.court_id = %(clean_id)s
+               OR c.id::text = %(raw_id)s
             LIMIT 1;
             """,
             {"raw_id": raw_id, "clean_id": clean_id},
@@ -321,7 +322,7 @@ async def enrich_company(
                 status_code=http_status.HTTP_404_NOT_FOUND,
                 detail=f"Company with identifier '{tax_id}' was not found in register.",
             )
-        comp_id, comp_name, comp_tax_id, comp_country = row
+        comp_id, comp_name, comp_tax_id, comp_country, comp_city = row
 
     from pipelines.enrichment_pipeline import EnrichmentPipeline
 
@@ -331,6 +332,7 @@ async def enrich_company(
         company_id=str(comp_id),
         name=comp_name,
         tax_id=comp_tax_id,
+        city=comp_city,
         website_hint=website_hint,
         country_code=comp_country or "PL",
     )

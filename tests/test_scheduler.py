@@ -88,6 +88,30 @@ class TestScheduler(unittest.TestCase):
         self.assertEqual(second_call.kwargs["check_in_id"], "chk-999")
         self.assertIsInstance(second_call.kwargs["duration"], float)
 
+    @patch("scheduler.capture_cron_checkin")
+    @patch("scheduler.safe_run")
+    def test_06_run_full_sync_cycle_runs_enrichment_pipeline(self, mock_safe_run, mock_capture):
+        """Verifies run_full_sync_cycle triggers enrichment_pipeline if passed."""
+        mock_capture.side_effect = ["chk-999", "chk-999"]
+
+        krs_mock = MagicMock()
+        ceidg_mock = MagicMock()
+        vat_mock = MagicMock()
+        integrity_mock = MagicMock()
+        enrichment_mock = MagicMock()
+
+        run_full_sync_cycle(
+            krs_mock,
+            ceidg_mock,
+            vat_mock,
+            integrity_mock,
+            enrichment_pipeline=enrichment_mock,
+            is_initial=False,
+        )
+
+        task_names = [call[0][0] for call in mock_safe_run.call_args_list]
+        self.assertIn("Digital Footprint & Web Enrichment", task_names)
+
 
 if __name__ == "__main__":
     unittest.main()

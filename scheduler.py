@@ -13,6 +13,7 @@ from dotenv import load_dotenv
 from clients.monitoring import init_sentry
 from db.deduplicate import DataIntegrityManager
 from pipelines.ceidg_pipeline import CeidgPipeline
+from pipelines.enrichment_pipeline import EnrichmentPipeline
 from pipelines.krs_pipeline import KrsPipeline
 from pipelines.vat_enricher import VatEnricher
 
@@ -24,6 +25,8 @@ CEIDG_PAGE_SIZE = int(os.getenv("CEIDG_PAGE_SIZE", "25"))
 CEIDG_MAX_PAGES = int(os.getenv("CEIDG_MAX_PAGES", "4"))
 KRS_BATCH_LIMIT = int(os.getenv("KRS_BATCH_LIMIT", "100"))
 VAT_BATCH_LIMIT = int(os.getenv("VAT_BATCH_LIMIT", "60"))
+ENRICHMENT_BATCH_LIMIT = int(os.getenv("ENRICHMENT_BATCH_LIMIT", "25"))
+ENRICHMENT_CONCURRENCY = int(os.getenv("ENRICHMENT_CONCURRENCY", "3"))
 RUN_ON_STARTUP = os.getenv("RUN_ON_STARTUP", "true").lower() in ("true", "1", "yes")
 SENTRY_CRON_SLUG = os.getenv("SENTRY_CRON_SLUG", "damdata-scheduler")
 
@@ -304,6 +307,7 @@ def run_full_sync_cycle(
     ceidg_pipeline: CeidgPipeline,
     vat_enricher: VatEnricher,
     integrity_mgr: DataIntegrityManager,
+    enrichment_pipeline: EnrichmentPipeline | None = None,
     is_initial: bool = False,
 ):
     """Executes a full synchronization cycle and reports a single heartbeat check-in to Sentry Crons."""
@@ -324,6 +328,14 @@ def run_full_sync_cycle(
             )
             safe_run("Deduplication Auto-Fix", lambda: integrity_mgr.auto_fix())
             safe_run("VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT))
+            if enrichment_pipeline:
+                safe_run(
+                    "Digital Footprint & Web Enrichment",
+                    lambda: enrichment_pipeline.run_sync_batch(
+                        limit=ENRICHMENT_BATCH_LIMIT,
+                        concurrency=ENRICHMENT_CONCURRENCY,
+                    ),
+                )
             safe_run("Deduplication Audit", lambda: integrity_mgr.scan_and_report())
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
             safe_run("Daily Lead Alerts", run_daily_lead_alerts)
@@ -340,6 +352,14 @@ def run_full_sync_cycle(
             safe_run(
                 "VAT Whitelist Enrichment", lambda: vat_enricher.run_enrichment(limit=VAT_BATCH_LIMIT, batch_size=30)
             )
+            if enrichment_pipeline:
+                safe_run(
+                    "Digital Footprint & Web Enrichment",
+                    lambda: enrichment_pipeline.run_sync_batch(
+                        limit=ENRICHMENT_BATCH_LIMIT,
+                        concurrency=ENRICHMENT_CONCURRENCY,
+                    ),
+                )
             safe_run("Trial Lifecycle Checks", run_trial_lifecycle_checks)
             safe_run("Daily Lead Alerts", run_daily_lead_alerts)
     except Exception as exc:
@@ -360,7 +380,7 @@ def run_full_sync_cycle(
 
 def main():
     print("🚀 === DAMDATA AUTOMATED PIPELINE SCHEDULER STARTED ===")
-    print(f"⚙️ Cadence: Primary Sync Every {SYNC_INTERVAL_MINUTES} minutes (CEIDG + KRS Biuletyn + VAT)")
+    print(f"⚙️ Cadence: Primary Sync Every {SYNC_INTERVAL_MINUTES} minutes (CEIDG + KRS Biuletyn + VAT + Web)")
     print(f"⚙️ Sentry Crons Monitor: {SENTRY_CRON_SLUG}")
     print(f"⚙️ Run on startup: {RUN_ON_STARTUP}")
 
@@ -371,11 +391,19 @@ def main():
     krs_pipeline = KrsPipeline()
     vat_enricher = VatEnricher()
     integrity_mgr = DataIntegrityManager()
+    enrichment_pipeline = EnrichmentPipeline()
 
     last_audit_run = datetime.now()
 
     if RUN_ON_STARTUP:
-        run_full_sync_cycle(krs_pipeline, ceidg_pipeline, vat_enricher, integrity_mgr, is_initial=True)
+        run_full_sync_cycle(
+            krs_pipeline,
+            ceidg_pipeline,
+            vat_enricher,
+            integrity_mgr,
+            enrichment_pipeline=enrichment_pipeline,
+            is_initial=True,
+        )
 
     next_cycle_run = calculate_next_run(SYNC_INTERVAL_MINUTES)
     print(f"\n⏳ Entering zero-drift scheduled loop. Next cycle at: {next_cycle_run.strftime('%Y-%m-%d %H:%M:%S')}")
@@ -385,7 +413,14 @@ def main():
 
         # 1. Main Sync Cycle Check
         if now >= next_cycle_run:
-            run_full_sync_cycle(krs_pipeline, ceidg_pipeline, vat_enricher, integrity_mgr, is_initial=False)
+            run_full_sync_cycle(
+                krs_pipeline,
+                ceidg_pipeline,
+                vat_enricher,
+                integrity_mgr,
+                enrichment_pipeline=enrichment_pipeline,
+                is_initial=False,
+            )
             next_cycle_run = calculate_next_run(SYNC_INTERVAL_MINUTES)
             print(f"⏳ Next scheduled cycle at: {next_cycle_run.strftime('%Y-%m-%d %H:%M:%S')}")
 
