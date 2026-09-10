@@ -14,6 +14,7 @@ from api.database import get_db
 from api.dependencies import get_optional_auth_or_guest, verify_api_key
 from api.main import app
 from api.schemas.auth import ApiKeyRecord, PlanTier
+from api.services.company_service import mask_iban
 
 
 class TestCompaniesAndLeadsApi(unittest.TestCase):
@@ -283,6 +284,251 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         data = response.json()
         self.assertEqual(data["tax_id"], ceidg_tax_id)
         self.assertEqual(data["name"], "NOWA FIRMA CEIDG")
+
+    def test_03c_get_company_masks_iban_for_guest(self):
+        """Verifies GET /api/v1/companies/{tax_id} masks IBAN accounts for anonymous guests."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            now,
+            now,
+            {},
+        )
+        vat_row = ("ACTIVE", True, ["PL61109010140000071219812874"], False, date(2026, 8, 20), "req-1", now)
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, vat_row, None]
+        mock_cursor.fetchall.side_effect = [[], [], [], []]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+        guest_key = ApiKeyRecord(
+            id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
+            name="Guest Explorer",
+            prefix="guest_preview",
+            key_hash="",
+            tier=PlanTier.TRIAL,
+            rate_limit_per_minute=30,
+            monthly_quota=100,
+            is_active=True,
+            expires_at=None,
+            last_used_at=now,
+            created_at=now,
+        )
+        app.dependency_overrides[get_optional_auth_or_guest] = lambda: guest_key
+
+        response = self.client.get("/api/v1/companies/5260250995")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["vat_enrichment"]["bank_accounts"], ["PL61********************2874"])
+
+    def test_03d_get_company_masks_iban_for_basic_tier(self):
+        """Verifies GET /api/v1/companies/{tax_id} masks IBAN accounts for BASIC tier users."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            now,
+            now,
+            {},
+        )
+        vat_row = (
+            "ACTIVE",
+            True,
+            ["PL61109010140000071219812874", "27114011110000206349001001"],
+            False,
+            date(2026, 8, 20),
+            "req-1",
+            now,
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, vat_row, None]
+        mock_cursor.fetchall.side_effect = [[], [], [], []]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+        basic_key = ApiKeyRecord(
+            id=uuid.uuid4(),
+            name="Basic User Session",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=PlanTier.BASIC,
+            rate_limit_per_minute=60,
+            monthly_quota=1000,
+            is_active=True,
+            expires_at=None,
+            last_used_at=now,
+            created_at=now,
+        )
+        app.dependency_overrides[get_optional_auth_or_guest] = lambda: basic_key
+
+        response = self.client.get("/api/v1/companies/5260250995")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(
+            data["vat_enrichment"]["bank_accounts"],
+            ["PL61********************2874", "2711******************1001"],
+        )
+
+    def test_03e_get_company_masks_iban_for_trial_tier(self):
+        """Verifies GET /api/v1/companies/{tax_id} masks IBAN accounts for TRIAL tier users."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            now,
+            now,
+            {},
+        )
+        vat_row = ("ACTIVE", True, ["PL61109010140000071219812874"], False, date(2026, 8, 20), "req-1", now)
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, vat_row, None]
+        mock_cursor.fetchall.side_effect = [[], [], [], []]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+        trial_key = ApiKeyRecord(
+            id=uuid.uuid4(),
+            name="Trial User",
+            prefix="dam_jwt_session",
+            key_hash="",
+            tier=PlanTier.TRIAL,
+            rate_limit_per_minute=10,
+            monthly_quota=50,
+            is_active=True,
+            expires_at=None,
+            last_used_at=now,
+            created_at=now,
+        )
+        app.dependency_overrides[get_optional_auth_or_guest] = lambda: trial_key
+
+        response = self.client.get("/api/v1/companies/5260250995")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["vat_enrichment"]["bank_accounts"], ["PL61********************2874"])
+
+    def test_03f_get_company_unmasked_for_enterprise_tier(self):
+        """Verifies GET /api/v1/companies/{tax_id} returns unmasked IBAN accounts for ENTERPRISE tier users."""
+        comp_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "KOWALSKI IT",
+            "SOLE_PROPRIETORSHIP",
+            "ACTIVE",
+            date(2026, 8, 20),
+            date(2026, 8, 20),
+            "kontakt@kowalski.pl",
+            "+48123456789",
+            "https://kowalski.pl",
+            now,
+            now,
+            {},
+        )
+        vat_row = ("ACTIVE", True, ["PL61109010140000071219812874"], False, date(2026, 8, 20), "req-1", now)
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, vat_row, None]
+        mock_cursor.fetchall.side_effect = [[], [], [], []]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+        ent_key = ApiKeyRecord(
+            id=uuid.uuid4(),
+            name="Enterprise Client",
+            prefix="dam_live_ent",
+            key_hash="",
+            tier=PlanTier.ENTERPRISE,
+            rate_limit_per_minute=600,
+            monthly_quota=None,
+            is_active=True,
+            expires_at=None,
+            last_used_at=now,
+            created_at=now,
+        )
+        app.dependency_overrides[get_optional_auth_or_guest] = lambda: ent_key
+
+        response = self.client.get("/api/v1/companies/5260250995")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["vat_enrichment"]["bank_accounts"], ["PL61109010140000071219812874"])
+
+    def test_03g_mask_iban_helper(self):
+        """Verifies mask_iban accurately masks IBANs and handles edge cases."""
+        self.assertEqual(mask_iban("PL61109010140000071219812874"), "PL61********************2874")
+        self.assertEqual(mask_iban("27114011110000206349001001"), "2711******************1001")
+        self.assertEqual(mask_iban("12345678"), "12345678")
+        self.assertEqual(mask_iban("123456789"), "1234*6789")
+        self.assertEqual(mask_iban("1234"), "****")
+        self.assertIsNone(mask_iban(None))
+        self.assertIsNone(mask_iban(""))
 
     @patch("api.services.on_demand_service.lookup_and_persist_company_on_demand", new_callable=AsyncMock)
     def test_04_get_company_by_tax_id_not_found(self, mock_lookup):

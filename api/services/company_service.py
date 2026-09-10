@@ -12,6 +12,7 @@ from typing import Any
 from psycopg import AsyncConnection, sql
 from pydantic import BaseModel
 
+from api.schemas.auth import PlanTier
 from api.schemas.company import (
     AddressSummary,
     CompanyContactSummary,
@@ -40,6 +41,20 @@ def mask_contact_info(value: str | None, is_email: bool = False) -> str | None:
     if len(value) > 6:
         return value[:4] + " *** *** " + value[-2:]
     return "+48 *** *** ***"
+
+
+def mask_iban(iban: str | None) -> str | None:
+    """
+    Masks sensitive financial IBAN bank account numbers for guests, trial, and basic tier users.
+    Example: 'PL61109010140000071219812874' -> 'PL61******************2874'
+             '27114011110000206349001001'   -> '2711******************1001'
+    """
+    if not iban:
+        return None
+    clean = iban.strip().replace(" ", "")
+    if len(clean) >= 8:
+        return f"{clean[:4]}{'*' * (len(clean) - 8)}{clean[-4:]}"
+    return "****"
 
 
 class CompanyFilterParams(BaseModel):
@@ -467,13 +482,23 @@ async def search_companies(
 
 
 async def get_company_by_tax_id(
-    tax_id: str, db: AsyncConnection, is_guest: bool = False
+    tax_id: str,
+    db: AsyncConnection,
+    is_guest: bool = False,
+    tier: PlanTier | str | None = None,
 ) -> CompanyDetailResponse | None:
     """Retrieves full company profile including all addresses, industries, contacts, socials, and VAT history."""
     raw_id = tax_id.strip()
     clean_id = raw_id.replace("-", "")
     krs_padded = clean_id.zfill(10) if clean_id.isdigit() else clean_id
     krs_unpadded = clean_id.lstrip("0") if clean_id.isdigit() else clean_id
+
+    tier_str = str(getattr(tier, "value", tier) or "").upper()
+    # Mask IBANs for guests, trial, and basic tier; unmasked only for PRO and ENTERPRISE
+    is_privileged = not is_guest and tier_str in ("PRO", "ENTERPRISE")
+    should_mask_iban = not is_privileged
+    # Mask crawler contacts for guests and BASIC/TRIAL tiers (AGENTS.md 2.D)
+    should_mask_crawler_contacts = is_guest or tier_str in ("TRIAL", "BASIC")
 
     async with db.cursor() as cur:
         # 1. Base company details
@@ -578,10 +603,16 @@ async def get_company_by_tax_id(
         vat_row = await cur.fetchone()
         vat_enrichment = None
         if vat_row:
+            raw_bank_accounts = vat_row[2] or []
+            if should_mask_iban:
+                bank_accounts = [mask_iban(acc) for acc in raw_bank_accounts if acc]
+            else:
+                bank_accounts = raw_bank_accounts
+
             vat_enrichment = VatEnrichmentSummary(
                 vat_status=vat_row[0],
                 is_vat_active=vat_row[1],
-                bank_accounts=vat_row[2] or [],
+                bank_accounts=bank_accounts,
                 has_virtual_accounts=vat_row[3],
                 registration_legal_date=vat_row[4],
                 request_id=vat_row[5],
@@ -613,22 +644,40 @@ async def get_company_by_tax_id(
             is_aggregator_or_directory_domain,
         )
 
-        contacts = [
-            CompanyContactSummary(
-                type=cr[0],
-                value=mask_contact_info(cr[1], is_email=(cr[0] == "EMAIL")) if is_guest else cr[1],
-                label=cr[2],
-                source=cr[3],
-                is_verified=cr[4],
-                is_primary=cr[5],
-                is_custom_domain=cr[6],
-                confidence_score=float(cr[7]),
+        contacts = []
+        for cr in contact_rows:
+            c_type = cr[0]
+            c_val = cr[1]
+            c_source = cr[3]
+
+            if c_type == "EMAIL" and not EnrichmentExtractor.clean_and_classify_email(c_val):
+                continue
+            if c_type == "WEBSITE" and is_aggregator_or_directory_domain(c_val):
+                continue
+            if c_type in ("PHONE", "MOBILE") and not EnrichmentExtractor.is_valid_phone_contact(c_val):
+                continue
+
+            # Masking rule:
+            # - Guests have all contacts masked
+            # - BASIC & TRIAL have crawler contacts masked (AGENTS.md 2.D)
+            # - PRO & ENTERPRISE have unmasked crawler and register contacts
+            if is_guest or (c_source == "CRAWLER" and should_mask_crawler_contacts):
+                masked_val = mask_contact_info(c_val, is_email=(c_type == "EMAIL"))
+            else:
+                masked_val = c_val
+
+            contacts.append(
+                CompanyContactSummary(
+                    type=c_type,
+                    value=masked_val,
+                    label=cr[2],
+                    source=c_source,
+                    is_verified=cr[4],
+                    is_primary=cr[5],
+                    is_custom_domain=cr[6],
+                    confidence_score=float(cr[7]),
+                )
             )
-            for cr in contact_rows
-            if not (cr[0] == "EMAIL" and not EnrichmentExtractor.clean_and_classify_email(cr[1]))
-            and not (cr[0] == "WEBSITE" and is_aggregator_or_directory_domain(cr[1]))
-            and not (cr[0] in ("PHONE", "MOBILE") and not EnrichmentExtractor.is_valid_phone_contact(cr[1]))
-        ]
 
         # 6. Socials
         await cur.execute(

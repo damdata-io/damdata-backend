@@ -210,14 +210,14 @@ async def get_company(
 ) -> CompanyDetailResponse:
     """Retrieves full company profile."""
     is_guest = current_key.prefix == "guest_preview"
-    company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest)
+    company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest, tier=current_key.tier)
     if not company or (company.legal_form == "OTHER" and not is_guest):
         # Trigger on-demand live lookup across official public registers (CEIDG / KRS / MF White List)
         from api.services.on_demand_service import lookup_and_persist_company_on_demand
 
         discovered = await lookup_and_persist_company_on_demand(tax_id, db)
         if discovered:
-            company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest)
+            company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest, tier=current_key.tier)
 
     if not company:
         raise HTTPException(
@@ -292,7 +292,7 @@ async def enrich_company(
         country_code=comp_country or "PL",
     )
 
-    enriched_comp = await get_company_by_tax_id(raw_id, db, is_guest=False)
+    enriched_comp = await get_company_by_tax_id(raw_id, db, is_guest=False, tier=current_key.tier)
     if not enriched_comp:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
