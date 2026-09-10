@@ -107,7 +107,7 @@ class Settings(BaseSettings):
 
     # AI Support Copilot & Models Configuration
     AI_PROVIDER: str = "gemini"  # "gemini", "deepseek", "openai", "mock"
-    AI_MODEL: str = "gemini-3.5-flash-lite"
+    AI_MODEL: str = "gemini-2.0-flash"
     GEMINI_API_KEY: str | None = None
     DEEPSEEK_API_KEY: str | None = None
     OPENAI_API_KEY: str | None = None

@@ -267,6 +267,92 @@ class TestSupportApi(unittest.TestCase):
         )
         self.assertEqual(resp.status_code, 422)  # Unprocessable Entity
 
+    @patch("httpx.AsyncClient.post")
+    def test_06_gemini_api_call_success(self, mock_post):
+        """Verifies successful Gemini API dispatch with gemini-2.0-flash and valid payload parsing."""
+        from api.services.ai_service import ai_support_service
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "Witaj! DamData to największy rejestr firm w CEE."}]}}]
+        }
+        mock_resp.raise_for_status = MagicMock()
+        mock_post.return_value = mock_resp
+
+        with (
+            patch.object(ai_support_service.settings, "AI_PROVIDER", "gemini"),
+            patch.object(ai_support_service.settings, "GEMINI_API_KEY", "test_gemini_secret_key"),
+            patch.object(ai_support_service.settings, "AI_MODEL", "gemini-2.0-flash"),
+        ):
+            resp = self.client.post(
+                "/api/v1/support/chat",
+                json={"messages": [{"role": "user", "content": "Czym jest DamData?"}]},
+            )
+            self.assertEqual(resp.status_code, 200)
+            data = resp.json()
+            self.assertEqual(data["provider"], "gemini")
+            self.assertEqual(data["model"], "gemini-2.0-flash")
+            self.assertEqual(data["reply"], "Witaj! DamData to największy rejestr firm w CEE.")
+
+            # Verify endpoint URL called by httpx
+            called_url = mock_post.call_args[0][0]
+            self.assertIn("models/gemini-2.0-flash:generateContent", called_url)
+            self.assertIn("key=test_gemini_secret_key", called_url)
+
+    @patch("httpx.AsyncClient.post")
+    def test_07_gemini_api_call_custom_model_not_overridden(self, mock_post):
+        """Verifies Gemini does not override configured models (e.g. gemini-1.5-flash) to nonexistent models."""
+        from api.services.ai_service import ai_support_service
+
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "Odpowiedź z modelu 1.5 Flash."}]}}]
+        }
+        mock_resp.raise_for_status = MagicMock()
+        mock_post.return_value = mock_resp
+
+        with (
+            patch.object(ai_support_service.settings, "AI_PROVIDER", "gemini"),
+            patch.object(ai_support_service.settings, "GEMINI_API_KEY", "test_gemini_secret_key"),
+            patch.object(ai_support_service.settings, "AI_MODEL", "gemini-1.5-flash"),
+        ):
+            resp = self.client.post(
+                "/api/v1/support/chat",
+                json={"messages": [{"role": "user", "content": "Jaki masz model?"}]},
+            )
+            self.assertEqual(resp.status_code, 200)
+            data = resp.json()
+            self.assertEqual(data["provider"], "gemini")
+            self.assertEqual(data["model"], "gemini-1.5-flash")
+
+            called_url = mock_post.call_args[0][0]
+            self.assertIn("models/gemini-1.5-flash:generateContent", called_url)
+            self.assertNotIn("gemini-3.5-flash-lite", called_url)
+
+    @patch("httpx.AsyncClient.post")
+    def test_08_gemini_api_call_failure_fallback(self, mock_post):
+        """Verifies that API error in Gemini gracefully falls back to smart rule engine."""
+        import httpx
+
+        from api.services.ai_service import ai_support_service
+
+        mock_post.side_effect = httpx.HTTPStatusError("404 Not Found", request=MagicMock(), response=MagicMock())
+
+        with (
+            patch.object(ai_support_service.settings, "AI_PROVIDER", "gemini"),
+            patch.object(ai_support_service.settings, "GEMINI_API_KEY", "test_gemini_secret_key"),
+        ):
+            resp = self.client.post(
+                "/api/v1/support/chat",
+                json={"messages": [{"role": "user", "content": "Ile kosztuje dostęp do bazy?"}]},
+            )
+            self.assertEqual(resp.status_code, 200)
+            data = resp.json()
+            self.assertEqual(data["provider"], "smart_rules")
+            self.assertTrue(any(w in data["reply"].lower() for w in ("trial", "basic", "pro", "enterprise")))
+
 
 if __name__ == "__main__":
     unittest.main()
