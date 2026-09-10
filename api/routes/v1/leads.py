@@ -21,6 +21,7 @@ from api.services.company_service import (
     get_incremental_feed,
     search_companies,
 )
+from api.services.user_service import check_and_increment_export_quota
 
 router = APIRouter(prefix="/leads", tags=["B2B Leads Feed"])
 
@@ -147,9 +148,16 @@ async def export_b2b_leads(
         search=search,
     )
 
+    # 1. Enforce tier export limits and track monthly quota
+    max_export_rows = await check_and_increment_export_quota(
+        db=db,
+        current_key=current_key,
+        requested_limit=limit,
+    )
+
     filename = f"damdata_leads_{date.today().strftime('%Y%m%d')}.csv"
     return StreamingResponse(
-        export_companies_csv(db, filters, max_records=limit or 50),
+        export_companies_csv(db, filters, max_records=max_export_rows),
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

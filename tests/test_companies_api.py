@@ -561,6 +561,88 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.headers["content-type"], "text/csv; charset=utf-8")
 
+    def test_06b_export_leads_csv_respects_quota_and_increments(self):
+        """Verifies GET /api/v1/leads/export enforces and tracks quota in users table."""
+        mock_row = (
+            uuid.uuid4(),
+            "PL",
+            "5260250995",
+            "012345678",
+            None,
+            "LEAD TEST SP. Z O.O.",
+            "LLC",
+            "ACTIVE",
+            date(2026, 8, 20),
+            "kontakt@leadtest.pl",
+            "+48123456789",
+            "https://leadtest.pl",
+            datetime.now(UTC),
+            True,
+            "ACTIVE",
+            {
+                "voivodeship": "MAZOWIECKIE",
+                "county": "m.st. Warszawa",
+                "city": "Warszawa",
+                "postal_code": "00-001",
+                "street": "Marszałkowska",
+                "building_number": "10",
+            },
+            {"code": "62.01.Z", "description": "Oprogramowanie"},
+            ["62.01.Z"],
+            [],
+            [],
+            "ENRICHED",
+        )
+
+        async def mock_async_iter(self):
+            yield mock_row
+
+        mock_cursor = AsyncMock()
+        mock_cursor.__aiter__ = mock_async_iter
+        user_uuid = uuid.uuid4()
+        mock_cursor.fetchone.side_effect = [(user_uuid,), (0, "ENTERPRISE")]
+
+        mock_conn = MagicMock()
+        mock_conn.commit = AsyncMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/leads/export?limit=50",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.headers["content-type"], "text/csv; charset=utf-8")
+        mock_conn.commit.assert_called_once()
+
+    def test_06c_export_leads_csv_quota_exceeded_forbidden(self):
+        """Verifies GET /api/v1/leads/export rejects request with HTTP 403 when quota is exceeded."""
+        mock_cursor = AsyncMock()
+        user_uuid = uuid.uuid4()
+        # Mock user having already reached 50 exports on TRIAL tier
+        mock_cursor.fetchone.side_effect = [(user_uuid,), (50, "TRIAL")]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/leads/export?limit=50",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertIn("Wykorzystano limit pobranych leadów", response.json()["detail"])
+
     def test_07_get_company_by_krs_and_regon(self):
         """Verifies GET /api/v1/companies/{tax_id} resolves company by KRS (padded & unpadded) and REGON."""
         comp_id = uuid.uuid4()
