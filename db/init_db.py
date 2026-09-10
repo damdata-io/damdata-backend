@@ -3,6 +3,7 @@ from pathlib import Path
 
 import psycopg
 from dotenv import load_dotenv
+from psycopg import sql
 
 load_dotenv()
 
@@ -14,8 +15,29 @@ DB_PASS = os.getenv("DB_PASS", "")
 
 SCHEMA_PATH = Path(__file__).parent / "schema.sql"
 
+ALL_TABLES: list[str] = [
+    "user_lead_alerts",
+    "company_enrichment_state",
+    "company_socials",
+    "company_contacts",
+    "newsletter_subscribers",
+    "support_tickets",
+    "webhook_deliveries",
+    "webhooks",
+    "api_usage_logs",
+    "refresh_tokens",
+    "api_keys",
+    "users",
+    "company_vat_enrichment",
+    "company_industries",
+    "pkd_codes",
+    "addresses",
+    "companies",
+    "sync_logs",
+]
 
-def init_database(drop_existing: bool = False, conn_str: str = None):
+
+def init_database(drop_existing: bool = False, conn_str: str | None = None):
     """Initializes the database schema from schema.sql."""
     if not conn_str:
         conn_str = f"host={DB_HOST} port={DB_PORT} dbname={DB_NAME} user={DB_USER} password={DB_PASS}"
@@ -26,22 +48,11 @@ def init_database(drop_existing: bool = False, conn_str: str = None):
     print(f"Connecting to database {DB_NAME} at {DB_HOST}:{DB_PORT}...")
     with psycopg.connect(conn_str) as conn, conn.cursor() as cur:
         if drop_existing:
-            print("⚠️ Dropping old tables...")
-            cur.execute("""
-                    DROP TABLE IF EXISTS support_tickets CASCADE;
-                    DROP TABLE IF EXISTS webhook_deliveries CASCADE;
-                    DROP TABLE IF EXISTS webhooks CASCADE;
-                    DROP TABLE IF EXISTS api_usage_logs CASCADE;
-                    DROP TABLE IF EXISTS refresh_tokens CASCADE;
-                    DROP TABLE IF EXISTS api_keys CASCADE;
-                    DROP TABLE IF EXISTS users CASCADE;
-                    DROP TABLE IF EXISTS company_vat_enrichment CASCADE;
-                    DROP TABLE IF EXISTS company_industries CASCADE;
-                    DROP TABLE IF EXISTS pkd_codes CASCADE;
-                    DROP TABLE IF EXISTS addresses CASCADE;
-                    DROP TABLE IF EXISTS companies CASCADE;
-                    DROP TABLE IF EXISTS sync_logs CASCADE;
-                """)
+            print(f"⚠️ Dropping all {len(ALL_TABLES)} tables...")
+            drop_query = sql.SQL("DROP TABLE IF EXISTS {} CASCADE;").format(
+                sql.SQL(", ").join([sql.Identifier(table_name) for table_name in ALL_TABLES])
+            )
+            cur.execute(drop_query)
 
         print("Creating normalized tables, extensions, and indexes...")
         cur.execute(schema_sql)
