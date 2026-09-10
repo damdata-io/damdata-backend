@@ -20,6 +20,7 @@ from api.schemas.webhook import (
     WebhookResponse,
     WebhookTestResponse,
 )
+from api.security import check_safe_webhook_url, validate_safe_webhook_url
 
 
 def generate_webhook_secret() -> str:
@@ -48,7 +49,8 @@ async def register_webhook(
     request: WebhookCreateRequest,
     db: AsyncConnection,
 ) -> WebhookResponse:
-    """Registers a new customer webhook in PostgreSQL."""
+    """Registers a new customer webhook in PostgreSQL after SSRF validation."""
+    validated_url = validate_safe_webhook_url(str(request.url))
     secret = generate_webhook_secret()
     webhook_id = uuid4()
     now = datetime.now(UTC)
@@ -64,7 +66,7 @@ async def register_webhook(
                 "id": webhook_id,
                 "api_key_id": api_key_id,
                 "name": request.name,
-                "url": str(request.url),
+                "url": validated_url,
                 "secret": secret,
                 "events": request.events,
                 "filter_pkd": request.filter_pkd,
@@ -77,7 +79,7 @@ async def register_webhook(
     return WebhookResponse(
         id=webhook_id,
         name=request.name,
-        url=str(request.url),
+        url=validated_url,
         secret=secret,
         events=request.events,
         filter_pkd=request.filter_pkd,
@@ -192,6 +194,11 @@ async def send_webhook_http(
     Sends an HTTP POST webhook request with HMAC-SHA256 signature headers.
     Returns: (is_success, status_code, response_body_snippet, latency_ms)
     """
+    # Verify SSRF safety before dispatching
+    is_safe, ssrf_error = check_safe_webhook_url(url)
+    if not is_safe:
+        return False, None, f"Blocked by SSRF protection: {ssrf_error}", 0.0
+
     payload_str = json.dumps(payload, default=str, ensure_ascii=False)
     signature_header, _ = compute_webhook_signature(payload_str, secret)
 
@@ -204,7 +211,7 @@ async def send_webhook_http(
 
     start_time = time.perf_counter()
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
             resp = await client.post(url, content=payload_str, headers=headers)
             latency_ms = round((time.perf_counter() - start_time) * 1000, 2)
             is_success = 200 <= resp.status_code < 300
@@ -240,6 +247,7 @@ async def test_webhook_delivery(
         )
 
     url, secret = row
+    validate_safe_webhook_url(url)
     test_payload = {
         "event": "company.test",
         "timestamp": datetime.now(UTC).isoformat(),

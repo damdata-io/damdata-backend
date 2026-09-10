@@ -16,6 +16,7 @@ from api.schemas.webhook import (
     WebhookResponse,
     WebhookTestResponse,
 )
+from api.security import validate_safe_webhook_url
 from api.services.webhook_service import (
     delete_webhook,
     list_webhook_deliveries,
@@ -40,6 +41,7 @@ async def create_webhook_subscription(
     db: AsyncConnection = Depends(get_db),
 ) -> WebhookResponse:
     """Registers a new customer webhook endpoint."""
+    validate_safe_webhook_url(str(request.url))
     return await register_webhook(
         api_key_id=current_key.id,
         request=request,

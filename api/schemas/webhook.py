@@ -61,6 +61,12 @@ class WebhookTestResponse(BaseModel):
     message: str
 
 
+class DirectWebhookTestRequest(BaseModel):
+    """Schema for triggering an ad-hoc test ping to an arbitrary webhook URL."""
+
+    webhook_url: HttpUrl = Field(description="Docelowy adres URL webhooka do przetestowania")
+
+
 class CompanyFeedResponse(BaseModel):
     """Response returned by incremental change data capture (CDC) feed."""
 

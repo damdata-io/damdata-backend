@@ -22,8 +22,13 @@ from api.schemas.auth import (
     UserApiKeyResponse,
     UserProfileResponse,
 )
-from api.schemas.webhook import WebhookCreateRequest, WebhookResponse, WebhookTestResponse
-from api.security import generate_api_key
+from api.schemas.webhook import (
+    DirectWebhookTestRequest,
+    WebhookCreateRequest,
+    WebhookResponse,
+    WebhookTestResponse,
+)
+from api.security import generate_api_key, validate_safe_webhook_url
 
 router = APIRouter(prefix="/user", tags=["User Dashboard"])
 
@@ -319,6 +324,7 @@ async def create_user_webhook(
             )
 
         api_key_id = key_row[0]
+        validated_url = validate_safe_webhook_url(str(payload.url))
         secret = secrets.token_hex(24)
 
         await cur.execute(
@@ -330,7 +336,7 @@ async def create_user_webhook(
             {
                 "api_key_id": api_key_id,
                 "name": payload.name,
-                "url": str(payload.url),
+                "url": validated_url,
                 "secret": secret,
                 "events": payload.events,
                 "filter_pkd": payload.filter_pkd,
@@ -405,6 +411,8 @@ async def test_user_webhook(
 
         wh_id, url, secret = row
 
+    validate_safe_webhook_url(url)
+
     payload = {
         "event": "test.ping",
         "timestamp": datetime.now(UTC).isoformat(),
@@ -417,8 +425,56 @@ async def test_user_webhook(
 
     start_time = time.monotonic()
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
             resp = await client.post(url, json=payload, headers={"User-Agent": "DamData-Webhook-Dispatcher/1.0"})
+            duration_ms = round((time.monotonic() - start_time) * 1000, 2)
+            success = resp.status_code < 400
+            return WebhookTestResponse(
+                success=success,
+                status_code=resp.status_code,
+                response_time_ms=duration_ms,
+                message=f"Webhook responded with HTTP {resp.status_code}",
+            )
+    except Exception as e:
+        duration_ms = round((time.monotonic() - start_time) * 1000, 2)
+        return WebhookTestResponse(
+            success=False,
+            status_code=None,
+            response_time_ms=duration_ms,
+            message=f"Failed to reach webhook URL: {str(e)}",
+        )
+
+
+@router.post(
+    "/webhook/test",
+    response_model=WebhookTestResponse,
+    summary="Trigger Direct Test Webhook Ping",
+    description="Dispatches a test event ping to an arbitrary target URL directly. Strictly protected against SSRF.",
+)
+async def test_direct_webhook(
+    payload: DirectWebhookTestRequest,
+    current_user: UserProfileResponse = Depends(get_current_user),
+) -> WebhookTestResponse:
+    target_url = validate_safe_webhook_url(str(payload.webhook_url))
+
+    ping_payload = {
+        "event": "test.ping",
+        "timestamp": datetime.now(UTC).isoformat(),
+        "data": {
+            "message": "DamData Webhook delivery test from customer dashboard",
+            "user_id": current_user.id,
+            "status": "operational",
+        },
+    }
+
+    start_time = time.monotonic()
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=False) as client:
+            resp = await client.post(
+                target_url,
+                json=ping_payload,
+                headers={"User-Agent": "DamData-Webhook-Dispatcher/1.0"},
+            )
             duration_ms = round((time.monotonic() - start_time) * 1000, 2)
             success = resp.status_code < 400
             return WebhookTestResponse(

@@ -3,6 +3,7 @@ Unit & Integration Tests for Incremental Feed (CDC) and Webhooks Dispatcher.
 """
 
 import json
+import socket
 import unittest
 import uuid
 from datetime import UTC, date, datetime
@@ -12,9 +13,9 @@ from fastapi import status
 from fastapi.testclient import TestClient
 
 from api.database import get_db
-from api.dependencies import verify_api_key
+from api.dependencies import get_current_user, verify_api_key
 from api.main import app
-from api.schemas.auth import ApiKeyRecord, PlanTier
+from api.schemas.auth import ApiKeyRecord, PlanTier, UserProfileResponse
 from api.services.webhook_service import (
     compute_webhook_signature,
     dispatch_company_event,
@@ -43,8 +44,31 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         )
         app.dependency_overrides[verify_api_key] = lambda: self.mock_key
 
+        self.real_getaddrinfo = socket.getaddrinfo
+
+        def safe_mock_getaddrinfo(host, port, *args, **kwargs):
+            if host in ("api.hubspot.com", "client.com", "api.crm.com", "crm1.com", "crm2.com"):
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+            return self.real_getaddrinfo(host, port, *args, **kwargs)
+
+        self.dns_patcher = patch("socket.getaddrinfo", side_effect=safe_mock_getaddrinfo)
+        self.dns_patcher.start()
+
+        # Mock DB dependency
+        mock_cursor = AsyncMock()
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def default_override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = default_override_db
+
     def tearDown(self):
+        self.dns_patcher.stop()
         app.dependency_overrides.pop(verify_api_key, None)
+        app.dependency_overrides.pop(get_current_user, None)
         app.dependency_overrides.pop(get_db, None)
 
     def test_01_webhook_signature_generation_and_verification(self):
@@ -274,6 +298,139 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
 
         # Only wh_id1 should have received the HTTP call
         self.assertEqual(mock_send_http.call_count, 1)
+
+    def test_08_ssrf_protection_blocks_localhost_and_private_ips(self):
+        """Verifies registering a webhook pointing to localhost or RFC1918 private IPs is rejected with 400."""
+        malicious_urls = [
+            "http://127.0.0.1:8000/webhook",
+            "http://localhost:5432/webhook",
+            "http://10.0.0.1/hook",
+            "http://172.16.0.1/hook",
+            "http://192.168.1.1/hook",
+            "http://[::1]:8080/hook",
+            "http://0.0.0.0:8000/hook",
+            "http://2130706433:8000/hook",
+            "http://0x7f000001:8000/hook",
+            "http://company.internal/hook",
+            "http://router.local/hook",
+        ]
+
+        for bad_url in malicious_urls:
+            res = self.client.post(
+                "/api/v1/webhooks",
+                json={
+                    "name": "Malicious Webhook",
+                    "url": bad_url,
+                    "events": ["company.created"],
+                },
+                headers={"X-API-Key": "dam_live_testkey"},
+            )
+            self.assertEqual(
+                res.status_code,
+                status.HTTP_400_BAD_REQUEST,
+                f"Expected 400 for {bad_url}, got {res.status_code}: {res.text}",
+            )
+            self.assertIn("SSRF Protection", res.json()["detail"])
+
+    def test_09_ssrf_protection_blocks_cloud_metadata_ip(self):
+        """Verifies registering a webhook pointing to cloud instance metadata endpoint (169.254.169.254) is rejected with 400."""
+        res = self.client.post(
+            "/api/v1/webhooks",
+            json={
+                "name": "Cloud Metadata Exfiltration Attack",
+                "url": "http://169.254.169.254/latest/meta-data/",
+                "events": ["company.created"],
+            },
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("SSRF Protection", res.json()["detail"])
+
+    def test_10_ssrf_protection_blocks_dns_rebinding_to_local_ip(self):
+        """Verifies domain names resolving to loopback/private IPs via DNS are rejected with 400."""
+        # Custom DNS mock returning loopback IP for a custom domain
+        with patch(
+            "socket.getaddrinfo",
+            return_value=[(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", 80))],
+        ):
+            res = self.client.post(
+                "/api/v1/webhooks",
+                json={
+                    "name": "DNS Rebinding Attack",
+                    "url": "http://evil-rebind.domain.com/webhook",
+                    "events": ["company.created"],
+                },
+                headers={"X-API-Key": "dam_live_testkey"},
+            )
+            self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertIn("SSRF Protection", res.json()["detail"])
+
+    @patch("httpx.AsyncClient.post")
+    def test_11_user_direct_webhook_test_endpoint_blocks_ssrf(self, mock_post):
+        """Verifies POST /api/v1/user/webhook/test validates URL and prevents SSRF."""
+        mock_user = UserProfileResponse(
+            id=str(uuid.uuid4()),
+            email="enterprise@example.com",
+            full_name="Enterprise User",
+            company_name="Enterprise Co",
+            tier="ENTERPRISE",
+            rate_limit_per_minute=600,
+            monthly_quota=None,
+            is_active=True,
+            is_email_verified=True,
+            is_phone_verified=True,
+            created_at=datetime.now(UTC),
+            last_sign_in_at=datetime.now(UTC),
+            active_keys_count=1,
+            active_webhooks_count=0,
+            exports_count=0,
+        )
+        app.dependency_overrides[get_current_user] = lambda: mock_user
+
+        # 1. Blocked: 127.0.0.1
+        res1 = self.client.post(
+            "/api/v1/user/webhook/test",
+            json={"webhook_url": "http://127.0.0.1:8000/callback"},
+            headers={"Authorization": "Bearer mock_token"},
+        )
+        self.assertEqual(res1.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("SSRF Protection", res1.json()["detail"])
+
+        # 2. Blocked: 169.254.169.254
+        res2 = self.client.post(
+            "/api/v1/user/webhook/test",
+            json={"webhook_url": "http://169.254.169.254/latest/meta-data"},
+            headers={"Authorization": "Bearer mock_token"},
+        )
+        self.assertEqual(res2.status_code, status.HTTP_400_BAD_REQUEST)
+
+        # 3. Allowed: Public endpoint
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_post.return_value = mock_resp
+
+        res3 = self.client.post(
+            "/api/v1/user/webhook/test",
+            json={"webhook_url": "https://api.hubspot.com/webhook"},
+            headers={"Authorization": "Bearer mock_token"},
+        )
+        self.assertEqual(res3.status_code, status.HTTP_200_OK)
+        data = res3.json()
+        self.assertTrue(data["success"])
+        self.assertEqual(data["status_code"], 200)
+
+    async def test_12_send_webhook_http_blocks_ssrf_safely(self):
+        """Verifies send_webhook_http safely aborts when target URL points to loopback or private IP."""
+        success, status_code, error_snippet, latency = await send_webhook_http(
+            url="http://127.0.0.1:5432/hook",
+            secret="whsec_test123",
+            event_type="company.created",
+            payload={"tax_id": "5260250995"},
+        )
+        self.assertFalse(success)
+        self.assertIsNone(status_code)
+        self.assertIn("Blocked by SSRF protection", error_snippet)
+        self.assertEqual(latency, 0.0)
 
 
 if __name__ == "__main__":

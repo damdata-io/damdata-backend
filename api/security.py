@@ -3,13 +3,18 @@ Security and Cryptographic Utilities for API Key & JWT Session Management.
 """
 
 import base64
+import contextlib
 import datetime
 import hashlib
 import hmac
+import ipaddress
 import json
 import secrets
+import socket
+import urllib.parse
 
 import bcrypt
+from fastapi import HTTPException, status
 
 from api.config import get_settings
 
@@ -194,3 +199,172 @@ def generate_unsubscribe_token(email: str) -> str:
         data={"sub": email.lower().strip(), "type": "unsubscribe"},
         expires_delta=datetime.timedelta(days=365 * 5),
     )
+
+
+# ------------------------------------------------------------------------------
+# 5. SSRF (Server-Side Request Forgery) Prevention & Safe URL Validation
+# ------------------------------------------------------------------------------
+def is_safe_webhook_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """
+    Evaluates whether an IP address is a safe public endpoint for outbound webhooks.
+    Blocks:
+    - Loopback (127.0.0.0/8, ::1)
+    - Private addresses (RFC 1918: 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, fc00::/7)
+    - Link-local (169.254.0.0/16, fe80::/10)
+    - Multicast (224.0.0.0/4, ff00::/8)
+    - Reserved (240.0.0.0/4)
+    - Unspecified (0.0.0.0, ::)
+    - Carrier-Grade NAT (100.64.0.0/10)
+    - Current network (0.0.0.0/8)
+    - Cloud instance metadata service (169.254.169.254)
+    - Any non-global IP address
+    """
+    if not ip.is_global:
+        return False
+    if ip.is_loopback or ip.is_private or ip.is_link_local or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+        return False
+
+    # Explicit subnet filters for defense-in-depth
+    cgnat_network = ipaddress.ip_network("100.64.0.0/10")
+    if ip.version == 4 and ip in cgnat_network:
+        return False
+
+    current_network = ipaddress.ip_network("0.0.0.0/8")
+    if ip.version == 4 and ip in current_network:
+        return False
+
+    # Block AWS/GCP/Azure/OpenStack link-local metadata endpoints explicitly
+    metadata_network = ipaddress.ip_network("169.254.0.0/16")
+    return not (ip.version == 4 and ip in metadata_network)
+
+
+def validate_safe_webhook_url(url: str) -> str:
+    """
+    Validates that a webhook URL is safe against Server-Side Request Forgery (SSRF).
+    Resolves hostname to IP addresses and rejects private, loopback, link-local,
+    multicast, and cloud metadata destinations.
+
+    Raises:
+        HTTPException(status_code=400): If URL format is invalid, protocol is not HTTP/HTTPS,
+        domain resolution fails, or destination points to an internal/private resource.
+
+    Returns:
+        str: Cleaned and validated URL.
+    """
+    if not url or not isinstance(url, str):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Adres URL webhooka jest wymagany.",
+        )
+
+    clean_url = url.strip()
+    try:
+        parsed = urllib.parse.urlsplit(clean_url)
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Niepoprawny format adresu URL: {e}",
+        ) from e
+
+    scheme = (parsed.scheme or "").lower()
+    if scheme not in ("http", "https"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Adres webhooka musi używać protokołu HTTP lub HTTPS.",
+        )
+
+    hostname = parsed.hostname
+    if not hostname:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Niepoprawny adres URL: brak poprawnej nazwy hosta.",
+        )
+
+    hostname_lower = hostname.lower().strip("[]")
+
+    # Fast reject known local / private hostnames and pseudo-domains
+    if hostname_lower in ("localhost", "localhost.localdomain") or hostname_lower.endswith(
+        (".local", ".internal", ".lan", ".home.arpa")
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Adres webhooka nie może wskazywać na zasoby sieci lokalnej, pętli zwrotnej ani metadanych chmurowych (SSRF Protection).",
+        )
+
+    # Check if hostname is an IP address directly (dotted decimal, integer, or hex)
+    direct_ip: ipaddress.IPv4Address | ipaddress.IPv6Address | None = None
+    try:
+        if hostname_lower.isdigit():
+            direct_ip = ipaddress.ip_address(int(hostname_lower))
+        elif hostname_lower.startswith("0x") and len(hostname_lower) <= 10:
+            with contextlib.suppress(ValueError):
+                direct_ip = ipaddress.ip_address(int(hostname_lower, 16))
+        else:
+            direct_ip = ipaddress.ip_address(hostname_lower)
+    except ValueError:
+        direct_ip = None
+
+    if direct_ip is not None:
+        if not is_safe_webhook_ip(direct_ip):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Adres webhooka nie może wskazywać na zasoby sieci lokalnej, pętli zwrotnej ani metadanych chmurowych (SSRF Protection).",
+            )
+        return clean_url
+
+    # Resolve domain via DNS
+    target_port = parsed.port or (443 if scheme == "https" else 80)
+    try:
+        addr_info = socket.getaddrinfo(hostname_lower, target_port, proto=socket.IPPROTO_TCP)
+    except socket.gaierror as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Nie można rozwiązać podanego adresu URL (błąd rozpoznawania nazwy DNS hosta). Upewnij się, że domena istnieje i jest dostępna w internecie.",
+        ) from e
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Błąd podczas sprawdzania adresu hosta docelowego: {e}",
+        ) from e
+
+    if not addr_info:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Brak przypisanych adresów IP dla podanej domeny webhooka.",
+        )
+
+    # Verify all resolved IPs
+    for entry in addr_info:
+        sockaddr = entry[4]
+        ip_str = sockaddr[0]
+        try:
+            resolved_ip = ipaddress.ip_address(ip_str)
+            if not is_safe_webhook_ip(resolved_ip):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Adres webhooka nie może wskazywać na zasoby sieci lokalnej, pętli zwrotnej ani metadanych chmurowych (SSRF Protection).",
+                )
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Wykryto nieprawidłowy adres IP podczas rozpoznawania domeny webhooka.",
+            ) from e
+
+    return clean_url
+
+
+def check_safe_webhook_url(url: str) -> tuple[bool, str | None]:
+    """
+    Non-raising helper that validates a webhook URL against SSRF vulnerabilities.
+    Useful for background delivery dispatchers and asynchronous queues.
+
+    Returns:
+        tuple[bool, str | None]: (is_safe, error_message)
+    """
+    try:
+        validate_safe_webhook_url(url)
+        return True, None
+    except HTTPException as exc:
+        return False, str(exc.detail)
+    except Exception as exc:
+        return False, str(exc)
