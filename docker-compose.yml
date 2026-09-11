@@ -56,7 +56,27 @@ services:
       - damdata_net
 
   # ----------------------------------------------------------------------------
-  # 3. Continuous Background Scheduler (CEIDG, KRS, VAT)
+  # 3. Redis Cache & Distributed Rate Limiter
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: damdata_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - damdata_net
+
+  # ----------------------------------------------------------------------------
+  # 4. Continuous Background Scheduler (CEIDG, KRS, VAT)
   # ----------------------------------------------------------------------------
   scheduler:
     build: .
@@ -79,7 +99,7 @@ services:
       - damdata_net
 
   # ----------------------------------------------------------------------------
-  # 4. FastAPI REST API Server
+  # 5. FastAPI REST API Server
   # ----------------------------------------------------------------------------
   api:
     build: .
@@ -96,6 +116,7 @@ services:
       - DB_NAME=${DB_NAME:-damdata}
       - DB_USER=${DB_USER:-postgres}
       - DB_PASS=${DB_PASS:-postgres}
+      - REDIS_URL=${REDIS_URL:-}
     ports:
       - "127.0.0.1:8000:8000"
     command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2"]
@@ -208,6 +229,7 @@ services:
 volumes:
   pgdata:
   pgbackup:
+  redisdata:
 
 networks:
   damdata_net:

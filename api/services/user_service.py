@@ -80,7 +80,13 @@ async def check_and_increment_export_quota(
 
     if user_id:
         async with db.cursor() as cur:
-            await cur.execute("SELECT exports_count, tier FROM users WHERE id = %(id)s;", {"id": user_id})
+            # SELECT ... FOR UPDATE acquires a row-level lock so that two concurrent
+            # export requests cannot both read the same initial exports_count and
+            # independently pass the quota check (TOCTOU race condition prevention).
+            await cur.execute(
+                "SELECT exports_count, tier FROM users WHERE id = %(id)s FOR UPDATE;",
+                {"id": user_id},
+            )
             user_row = await cur.fetchone()
             if user_row:
                 exports_count, tier = user_row

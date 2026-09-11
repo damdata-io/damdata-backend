@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse
 from api.config import get_settings
 from api.database import apply_migrations, close_db_pool, init_db_pool
 from api.dependencies import verify_docs_basic_auth
+from api.limiter import rate_limiter
 from api.routes.health import router as health_router
 from api.routes.v1 import api_v1_router
 from clients.monitoring import init_sentry
@@ -24,12 +25,17 @@ async def lifespan(app: FastAPI):
     """
     Application lifespan context manager:
     - Sets up Sentry error & performance monitoring.
+    - Initializes optional Redis distributed rate limiter.
     - Initializes the PostgreSQL async connection pool.
     - Runs non-destructive schema migrations (ensuring tables/columns exist).
-    - Closes connection pool gracefully on shutdown.
+    - Gracefully closes Redis & connection pool on shutdown.
     """
     # 1. Startup
     init_sentry()
+    settings = get_settings()
+    if settings.REDIS_URL and settings.REDIS_RATE_LIMIT_ENABLED:
+        await rate_limiter.init_redis(settings.REDIS_URL)
+
     try:
         await init_db_pool()
         await apply_migrations()
@@ -39,6 +45,7 @@ async def lifespan(app: FastAPI):
     yield
 
     # 2. Shutdown
+    await rate_limiter.close_redis()
     await close_db_pool()
 
 

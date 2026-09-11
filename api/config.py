@@ -36,6 +36,13 @@ class Settings(BaseSettings):
     DB_MAX_CONNECTIONS: int = 20
     DB_TIMEOUT: float = 10.0
 
+    # Redis Configuration for Distributed Rate Limiting & Caching (Optional)
+    REDIS_URL: str | None = Field(
+        default=None,
+        description="Optional Redis URL for distributed rate limiting & caching (e.g. redis://127.0.0.1:6379/0). If omitted, rate limiting runs in-memory.",
+    )
+    REDIS_RATE_LIMIT_ENABLED: bool = True
+
     # Sentry Error Tracking & Performance Monitoring
     SENTRY_DSN: str | None = None
     SENTRY_TRACES_SAMPLE_RATE: float = 0.2

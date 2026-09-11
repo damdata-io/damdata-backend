@@ -301,6 +301,87 @@ class TestApiKeyAuthenticationAndLimiter(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res3.headers.get("X-RateLimit-Remaining"), "0")
         self.assertIn("Rate limit exceeded", res3.json()["detail"])
 
+    async def test_10_sliding_window_rate_limiter_redis_backend(self):
+        """Verifies distributed Redis rate limiting backend executes Lua script and formats response correctly."""
+        limiter = SlidingWindowRateLimiter(window_seconds=60.0)
+
+        mock_redis = AsyncMock()
+        mock_script = AsyncMock()
+        mock_redis.register_script = MagicMock(return_value=mock_script)
+
+        await limiter.init_redis(mock_redis)
+        self.assertTrue(limiter.is_redis_active)
+
+        # Call 1: Allowed by Redis Lua script
+        mock_script.return_value = [1, 10, 9, 1726050060, 0]
+        allowed, limit, rem, reset_epoch, retry_after = await limiter.check_rate_limit("test-key", 10)
+        self.assertTrue(allowed)
+        self.assertEqual(limit, 10)
+        self.assertEqual(rem, 9)
+        self.assertEqual(reset_epoch, 1726050060)
+        self.assertEqual(retry_after, 0)
+
+        # Call 2: Blocked by Redis Lua script (limit reached)
+        mock_script.return_value = [0, 10, 0, 1726050060, 42]
+        allowed, limit, rem, reset_epoch, retry_after = await limiter.check_rate_limit("test-key", 10)
+        self.assertFalse(allowed)
+        self.assertEqual(limit, 10)
+        self.assertEqual(rem, 0)
+        self.assertEqual(reset_epoch, 1726050060)
+        self.assertEqual(retry_after, 42)
+
+        await limiter.close_redis()
+        self.assertFalse(limiter.is_redis_active)
+
+    async def test_11_sliding_window_redis_failure_fallback_to_memory(self):
+        """Verifies that Redis exceptions trigger seamless fallback to in-memory limiting without raising errors."""
+        import redis.exceptions
+
+        limiter = SlidingWindowRateLimiter(window_seconds=60.0)
+        mock_redis = AsyncMock()
+        mock_script = AsyncMock()
+        mock_script.side_effect = redis.exceptions.ConnectionError("Redis connection lost")
+        mock_redis.register_script = MagicMock(return_value=mock_script)
+
+        await limiter.init_redis(mock_redis)
+        self.assertTrue(limiter.is_redis_active)
+
+        # check_rate_limit catches Redis error, logs warning, and falls back to memory
+        allowed, limit, rem, reset_epoch, retry_after = await limiter.check_rate_limit("fallback-key", 5)
+        self.assertTrue(allowed)
+        self.assertEqual(limit, 5)
+        self.assertEqual(rem, 4)
+        self.assertEqual(retry_after, 0)
+
+        await limiter.close_redis()
+
+    async def test_12_sliding_window_reset_clears_memory_and_redis(self):
+        """Verifies reset() purges keys from both in-memory deque and Redis."""
+        limiter = SlidingWindowRateLimiter(window_seconds=60.0)
+
+        # Populate in-memory
+        await limiter.check_rate_limit("key1", 5)
+        self.assertIn("key1", limiter._history)
+
+        mock_redis = AsyncMock()
+        mock_redis.register_script = MagicMock(return_value=AsyncMock())
+        mock_redis.keys = AsyncMock(return_value=["rate_limit:key1"])
+        mock_redis.delete = AsyncMock()
+
+        await limiter.init_redis(mock_redis)
+
+        # Reset single key
+        await limiter.reset("key1")
+        self.assertNotIn("key1", limiter._history)
+        mock_redis.delete.assert_awaited_with("rate_limit:key1")
+
+        # Reset all keys
+        mock_redis.delete.reset_mock()
+        await limiter.reset()
+        mock_redis.delete.assert_awaited_with("rate_limit:key1")
+
+        await limiter.close_redis()
+
 
 if __name__ == "__main__":
     unittest.main()

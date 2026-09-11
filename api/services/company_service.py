@@ -78,6 +78,12 @@ class CompanyFilterParams(BaseModel):
     limit: int = 25
 
 
+def _escape_like(value: str) -> str:
+    """Escapes LIKE/ILIKE metacharacters (\\, %, _) in user input to prevent
+    Slow Query DoS attacks through crafted wildcard patterns on large tables."""
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def build_company_query(
     filters: CompanyFilterParams,
     for_export: bool = False,
@@ -191,14 +197,14 @@ def build_company_query(
         conditions.append(
             sql.SQL("EXISTS (SELECT 1 FROM addresses a WHERE a.company_id = c.id AND a.city ILIKE %(city)s)")
         )
-        params["city"] = f"%{filters.city}%"
+        params["city"] = f"%{_escape_like(filters.city)}%"
         has_custom_filters = True
 
     if filters.county:
         conditions.append(
             sql.SQL("EXISTS (SELECT 1 FROM addresses a WHERE a.company_id = c.id AND a.county ILIKE %(county)s)")
         )
-        params["county"] = f"%{filters.county}%"
+        params["county"] = f"%{_escape_like(filters.county)}%"
         has_custom_filters = True
 
     if filters.pkd:
@@ -222,7 +228,7 @@ def build_company_query(
         )
         params["raw_search"] = raw_search
         params["clean_search"] = clean_search
-        params["search_like"] = f"%{raw_search}%"
+        params["search_like"] = f"%{_escape_like(raw_search)}%"
         has_custom_filters = True
 
     where_clause = sql.SQL(" AND ").join(conditions)
