@@ -4,6 +4,7 @@ Supports both In-Memory (collections.deque) and Distributed Redis (Lua Script) e
 """
 
 import asyncio
+import inspect
 import logging
 import time
 import uuid
@@ -232,13 +233,9 @@ class SlidingWindowRateLimiter:
                     await self._redis.delete(f"rate_limit:{key_id}")
                 else:
                     keys_to_delete = []
-                    if hasattr(self._redis, "scan_iter"):
-                        try:
-                            async for key in self._redis.scan_iter("rate_limit:*"):
-                                keys_to_delete.append(key)
-                        except TypeError:
-                            if hasattr(self._redis, "keys"):
-                                keys_to_delete = await self._redis.keys("rate_limit:*")
+                    if hasattr(self._redis, "scan_iter") and inspect.isasyncgenfunction(self._redis.scan_iter):
+                        async for key in self._redis.scan_iter("rate_limit:*"):
+                            keys_to_delete.append(key)
                     elif hasattr(self._redis, "keys"):
                         keys_to_delete = await self._redis.keys("rate_limit:*")
 

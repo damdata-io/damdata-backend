@@ -36,16 +36,17 @@
 - **NEVER** use string formatting (`f"SELECT ... {var}"`) for SQL queries with variable parameters.
 - **ALWAYS** use `psycopg.sql.SQL` for dynamic composable queries, and pass values via placeholders (`%(param_name)s`).
 
-### C. FastAPI & Database Connection Pooling Pattern
-- Use `psycopg_pool.AsyncConnectionPool` with startup pre-warming.
-- Never use ORMs (SQLAlchemy, Tortoise). Stick to raw, high-performance async psycopg 3.
-- In endpoints, inject database via `db: AsyncConnection = Depends(get_db)`.
-- For internal authorization dependencies, use `get_db_context()` to prevent checking out connections before API key validation.
+### C. FastAPI & Background Scheduler Connection Pooling Pattern
+- **FastAPI Backend:** Use `psycopg_pool.AsyncConnectionPool` with startup pre-warming in `lifespan`. Never use ORMs (SQLAlchemy, Tortoise). Stick to raw, high-performance async psycopg 3. In endpoints, inject database via `db: AsyncConnection = Depends(get_db)`. For internal authorization dependencies, use `get_db_context()` to prevent checking out connections before API key validation.
+- **Background Scheduler (`scheduler.py`):** Use a single shared `AsyncConnectionPool` managed by `SchedulerAsyncRunner` initialized once in `main()` via `init_scheduler_pool()`. All cyclic sub-tasks (`run_daily_lead_alerts`, `run_webhook_retries`, `run_trial_lifecycle_checks`, `run_full_sync_cycle`) must reuse this pre-warmed shared pool. **Never instantiate new pools or unpooled sync connections per task execution cycle.**
 
-### D. Authentication, Security & Rate Limiting Standard
+### D. Authentication, Security & Hybrid Rate Limiting Standard
 - Authenticate via `X-API-Key: dam_live_<secret>`.
 - Store only cryptographic SHA-256 hashes (`key_hash`) in the database.
-- Enforce per-tier sliding window rate limiting via `api/limiter.py` (< 0.05ms latency).
+- **Hybrid Rate Limiter Engine (`api/limiter.py`):**
+  - **In-Memory (Default):** Ultra-low latency (<0.05ms) sliding window via `collections.deque` when `REDIS_URL` is omitted.
+  - **Distributed Redis (Multi-Worker):** When `REDIS_URL` is configured, automatically switches to an atomic Lua script on Redis sorted sets (`ZSET`), eliminating TOCTOU race conditions across multi-worker Uvicorn configurations.
+  - **Fail-Safe Fallback:** If Redis encounters errors, automatically falls back to in-memory mode without interrupting traffic (zero 500 errors).
 - Return standard headers on every request:
   - `X-RateLimit-Limit`
   - `X-RateLimit-Remaining`
@@ -60,7 +61,8 @@
 ### E. Webhook Standards & Cryptography
 - Webhook signature header format: `X-DamData-Signature: t=<timestamp>,v1=<hmac_sha256_hex>`.
 - Custom User-Agent: `DamData-Webhook-Dispatcher/1.0`.
-- All outgoing webhooks must be delivered asynchronously with exponential backoff (3 attempts).
+- Outgoing webhooks must be delivered asynchronously with exponential backoff (3 attempts).
+- Test webhooks (`/api/v1/user/webhook/test`) must include standard HMAC signatures matching the user's registered webhook secret or deterministic fallback.
 
 ### F. Digital Footprint & Live Web Enrichment Standard
 1. **Domain Candidate Probing:** Remove legal suffixes (`SP. Z O.O.`, `S.A.`, etc.), strip diacritics, and probe `.pl`, `.com.pl`, `.eu`, `.com`.
@@ -79,6 +81,16 @@ When adding new registers (e.g. ARES for CZ, RPO for SK, NAV for HU, Sudski for 
    - `PARTNERSHIP` (Sp. j., Sp. k., v.o.s., k.s., Bt., Kkt., k.d., j.t.d.)
 4. **Universal Industry Codes:** Normalize to European **NACE Rev. 2** (PKD in PL, CZ-NACE, SK-NACE, CAEN in RO, TEÁOR'08 in HU, NKD 2007 in HR).
 
+### H. Lead Alerts & Notification Frequency Standard
+- Support two distinct dispatch cadences in [`scheduler.py`](file:///Users/koloseki/PycharmProjects/damdata/scheduler.py):
+  - `DAILY`: Dispatched once per 24 hours (if >= 20h since last run), looking back 1 day with up to 5 lead previews.
+  - `WEEKLY`: Dispatched **strictly on Mondays** (`weekday() == 0`) (if >= 6 days since last run), looking back 7 days with up to 10 lead previews.
+- Dynamic email templates must adapt branding, subject, and copy depending on frequency (`send_daily_lead_alert_email(frequency="DAILY"|"WEEKLY")`).
+
+### I. Concurrency & Anti-DoS Invariants
+- **Row-Level Locking (`FOR UPDATE`):** When checking and updating usage quotas (e.g. `check_and_increment_export_quota`), always use `SELECT ... FOR UPDATE` to avoid concurrent TOCTOU race conditions.
+- **Wildcard DoS Protection:** Always escape `LIKE` / `ILIKE` metacharacters (`\`, `%`, `_`) via `_escape_like()` for any user-provided string filter on large database tables.
+
 ---
 
 ## 📂 3. Directory Layout & Responsibilities
@@ -91,16 +103,23 @@ damdata/
 │   ├── database.py          # Asynchronous PostgreSQL pool (psycopg-pool) & health probe
 │   ├── security.py          # API key generator & SHA-256 cryptographic hashing
 │   ├── dependencies.py      # X-API-Key verification & tier-based access guard
-│   ├── limiter.py           # In-Memory sliding-window rate limiter (<0.05ms)
+│   ├── limiter.py           # Hybrid Sliding-Window Rate Limiter (In-Memory + Redis Lua)
 │   ├── schemas/             # Pydantic Request/Response DTO models
 │   ├── services/            # Business logic & SQL query builders (psycopg.sql)
-│   └── routes/v1/           # API v1 Versioned Endpoints (companies, leads, webhooks, auth, support, newsletter)
+│   │   ├── company_service.py # Search, filtering, CDC feed, CSV streaming, contacts
+│   │   ├── webhook_service.py # HMAC-SHA256 signer, async dispatcher & retry worker
+│   │   ├── support_service.py # AI support chat & ticket processing
+│   │   ├── email_service.py   # Resend transactional & lifecycle email engine
+│   │   ├── alert_service.py   # Saved search lead alerts & digest generator
+│   │   └── user_service.py    # User profile, API keys & export quota manager (row-locked)
+│   └── routes/v1/           # API v1 Versioned Endpoints (companies, leads, webhooks, auth, user, billing, support, newsletter)
 │
 ├── clients/                 # HTTP clients for external registers, crawlers & monitoring
 │   ├── ceidg_client.py      # CEIDG v3 client (Sole Proprietorships)
 │   ├── krs_client.py        # KRS API & Hourly Bulletin client (Commercial Companies)
 │   ├── vat_client.py        # MF VAT White List batch verification client
 │   ├── enrichment_client.py # Live Web Crawler, Domain Discovery, Cloudflare & Contact extractor
+│   ├── email_client.py      # Resend API transactional emails & HTML templates
 │   └── monitoring.py        # Sentry & Error Tracking integration
 │
 ├── pipelines/               # Ingestion pipelines & DB persistence logic
@@ -111,15 +130,16 @@ damdata/
 │
 ├── models/                  # Pydantic data schemas & normalization logic
 ├── db/                      # Database schemas, migrations, deduplication
-│   ├── schema.sql           # Canonical PostgreSQL schema & indexes
+│   ├── schema.sql           # Canonical PostgreSQL schema & indexes (18 normalized tables)
 │   ├── init_db.py           # Database schema initialization script
 │   └── deduplicate.py       # Cross-register entity resolution & deduplication
 │
-├── tests/                   # Complete automated test suite (75+ tests)
+├── tests/                   # Complete automated test suite (175 tests)
+├── scripts/                 # CI/CD & Deployment automations (Slack deploy notifier)
 ├── .github/workflows/       # CI/CD Workflows (Lint, Security, DB Tests, CD Deploy)
-├── scheduler.py             # 24/7 background scheduler with Sentry Crons heartbeats
+├── scheduler.py             # 24/7 background scheduler with shared async connection pool
 ├── manage_keys.py           # CLI tool for managing API keys (create, list, revoke)
-└── docker-compose.yml       # PostgreSQL 18, FastAPI, Daily Backups, Background Scheduler
+└── docker-compose.yml       # Production stack: PostgreSQL 18, Redis 7, FastAPI (2 workers), Backups, Scheduler
 ```
 
 ---
@@ -136,7 +156,7 @@ Before committing or concluding any AI task, **ALL of the following checks must 
 # 2. Static Application Security Testing (SAST)
 .venv/bin/bandit -r . -x ./tests,./.venv -ll
 
-# 3. Complete Test Suite (Unit, Integration & API)
+# 3. Complete Test Suite (Unit, Integration & API - 175 tests)
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
@@ -145,4 +165,4 @@ Before committing or concluding any AI task, **ALL of the following checks must 
 ## 🔒 5. Security & Privacy Rules for AI Assistants
 1. **Never read, output, or modify `.env` secrets in conversation transcripts.**
 2. **Never expose database credentials, API tokens, or SSH keys.**
-3. **Database port 5432 must always remain bound to `127.0.0.1:5432` in `docker-compose.yml`.**
+3. **Database port 5432 and Redis port 6379 must always remain bound to `127.0.0.1` in `docker-compose.yml`.**
