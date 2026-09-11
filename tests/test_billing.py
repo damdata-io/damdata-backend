@@ -84,6 +84,16 @@ class TestStripeBilling(unittest.TestCase):
         self.assertIn("checkout_url", data)
         self.assertTrue(len(data["checkout_url"]) > 10)
 
+    def test_01b_create_checkout_session_enterprise_rejected(self):
+        """Verifies creating checkout session for ENTERPRISE returns 400 Bad Request."""
+        response = self.client.post(
+            "/api/v1/billing/checkout",
+            json={"plan": "ENTERPRISE", "interval": "monthly"},
+            headers={"Authorization": "Bearer mock_jwt_token"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("custom agreement", response.json()["detail"])
+
     def test_02_get_billing_status(self):
         """Verifies retrieving current user subscription status and rate limits."""
         mock_cursor = AsyncMock()

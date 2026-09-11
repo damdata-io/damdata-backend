@@ -37,9 +37,15 @@ async def create_checkout_session(
     db: Annotated[AsyncConnection, Depends(get_db)],
 ) -> CheckoutResponse:
     """
-    Generates a secure, hosted Stripe Checkout URL for Pro or Enterprise subscription.
+    Generates a secure, hosted Stripe Checkout URL for Pro or Basic subscription.
     Supports Visa/Mastercard, Apple Pay, Google Pay, and Stripe Link.
+    Enterprise plan requires a custom agreement (contact sales).
     """
+    if payload.plan.upper() == "ENTERPRISE":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Enterprise plan requires a custom agreement. Please contact sales at contact@damdata.io.",
+        )
     async with db.cursor() as cur:
         await cur.execute(
             "SELECT stripe_customer_id FROM users WHERE id = %(id)s;",

@@ -12,7 +12,7 @@ from api.schemas.auth import PlanTier
 class CheckoutRequest(BaseModel):
     """Request payload to initiate a checkout session."""
 
-    plan: str = Field(default="PRO", description="Target plan tier: PRO or ENTERPRISE")
+    plan: str = Field(default="PRO", description="Target plan tier: BASIC or PRO (Enterprise requires direct contract)")
     interval: str = Field(default="monthly", description="Billing interval: monthly or yearly")
     locale: str = Field(default="pl", description="User preferred locale for Stripe checkout interface (pl or en)")
 
