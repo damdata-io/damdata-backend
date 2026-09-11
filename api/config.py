@@ -75,6 +75,7 @@ class Settings(BaseSettings):
         "https://damdata.io",
         "https://www.damdata.io",
         "https://app.damdata.io",
+        "https://dev.damdata.io",
         "https://damdata.pl",
         "https://www.damdata.pl",
         "https://app.damdata.pl",
