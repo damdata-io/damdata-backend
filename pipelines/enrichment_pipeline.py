@@ -460,9 +460,9 @@ class EnrichmentPipeline:
                             WHERE company_id = %(company_id)s
                               AND (
                                   source = 'WEBSITE_CRAWLER'
-                                  OR value LIKE '+971%'
-                                  OR value ILIKE '%elisstudio.com%'
-                                  OR value ILIKE '%mohammadii%'
+                                  OR value LIKE '+971%%'
+                                  OR value ILIKE '%%elisstudio.com%%'
+                                  OR value ILIKE '%%mohammadii%%'
                               );
                             """,
                             {"company_id": company_id},
@@ -502,9 +502,9 @@ class EnrichmentPipeline:
                             WHERE company_id = %(company_id)s
                               AND (
                                   source = 'WEBSITE_CRAWLER'
-                                  OR value LIKE '+971%'
-                                  OR value ILIKE '%elisstudio.com%'
-                                  OR value ILIKE '%mohammadii%'
+                                  OR value LIKE '+971%%'
+                                  OR value ILIKE '%%elisstudio.com%%'
+                                  OR value ILIKE '%%mohammadii%%'
                               );
                             """,
                             {"company_id": company_id},
@@ -547,9 +547,9 @@ class EnrichmentPipeline:
                         WHERE company_id = %(company_id)s
                           AND (
                               source = 'WEBSITE_CRAWLER'
-                              OR value LIKE '+971%'
-                              OR value ILIKE '%elisstudio.com%'
-                              OR value ILIKE '%mohammadii%'
+                              OR value LIKE '+971%%'
+                              OR value ILIKE '%%elisstudio.com%%'
+                              OR value ILIKE '%%mohammadii%%'
                           );
                         """,
                         {"company_id": company_id},
@@ -579,9 +579,9 @@ class EnrichmentPipeline:
                         WHERE company_id = %(company_id)s
                           AND (
                               source = 'WEBSITE_CRAWLER'
-                              OR value LIKE '+971%'
-                              OR value ILIKE '%elisstudio.com%'
-                              OR value ILIKE '%mohammadii%'
+                              OR value LIKE '+971%%'
+                              OR value ILIKE '%%elisstudio.com%%'
+                              OR value ILIKE '%%mohammadii%%'
                           );
                         """,
                         {"company_id": company_id},
@@ -633,9 +633,9 @@ class EnrichmentPipeline:
                       AND (
                           (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
                           OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
-                          OR value LIKE '+971%'
-                          OR value ILIKE '%elisstudio.com%'
-                          OR value ILIKE '%mohammadii%'
+                          OR value LIKE '+971%%'
+                          OR value ILIKE '%%elisstudio.com%%'
+                          OR value ILIKE '%%mohammadii%%'
                       );
                     """,
                     {"company_id": company_id, "target_website": target_website},
@@ -718,9 +718,9 @@ class EnrichmentPipeline:
                       AND (
                           (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
                           OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
-                          OR value LIKE '+971%'
-                          OR value ILIKE '%elisstudio.com%'
-                          OR value ILIKE '%mohammadii%'
+                          OR value LIKE '+971%%'
+                          OR value ILIKE '%%elisstudio.com%%'
+                          OR value ILIKE '%%mohammadii%%'
                       );
                     """,
                     {"company_id": company_id, "target_website": target_website},

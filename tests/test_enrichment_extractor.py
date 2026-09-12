@@ -543,6 +543,44 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         )
         self.assertIsNone(res_404)
 
+    def test_22_psycopg_query_escaping_no_programming_error(self):
+        """Verifies that literal % in enrichment_pipeline cleanup queries do not trigger psycopg ProgrammingError."""
+        from psycopg._queries import PostgresQuery
+        from psycopg.adapt import Transformer
+
+        t = Transformer()
+        q1 = PostgresQuery(t)
+        sql1 = """
+        DELETE FROM company_contacts
+        WHERE company_id = %(company_id)s
+          AND (
+              source = 'WEBSITE_CRAWLER'
+              OR value LIKE '+971%%'
+              OR value ILIKE '%%elisstudio.com%%'
+              OR value ILIKE '%%mohammadii%%'
+          );
+        """
+        q1.convert(sql1.encode("utf-8"), {"company_id": "00000000-0000-0000-0000-000000000000"})
+        q1.dump({"company_id": "00000000-0000-0000-0000-000000000000"})
+
+        q2 = PostgresQuery(t)
+        sql2 = """
+        DELETE FROM company_contacts
+        WHERE company_id = %(company_id)s
+          AND (
+              (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
+              OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
+              OR value LIKE '+971%%'
+              OR value ILIKE '%%elisstudio.com%%'
+              OR value ILIKE '%%mohammadii%%'
+          );
+        """
+        q2.convert(
+            sql2.encode("utf-8"),
+            {"company_id": "00000000-0000-0000-0000-000000000000", "target_website": "https://example.com"},
+        )
+        q2.dump({"company_id": "00000000-0000-0000-0000-000000000000", "target_website": "https://example.com"})
+
 
 if __name__ == "__main__":
     unittest.main()
