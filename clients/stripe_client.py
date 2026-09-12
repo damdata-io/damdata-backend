@@ -50,24 +50,7 @@ class StripeClient:
                     "product_data": {
                         "name": f"DamData PRO ({'Roczny' if interval_lower == 'year' else 'Miesięczny'})",
                         "description": "Pełny dostęp do 50k firm, 120 req/min API, 5 Webhooków, eksport CSV",
-                    },
-                    "unit_amount": unit_amount,
-                    "recurring": {"interval": interval_lower},
-                }
-            }
-
-        if plan_upper == "ENTERPRISE":
-            if interval_lower == "year" and self.settings.STRIPE_ENTERPRISE_YEARLY_PRICE_ID:
-                return {"price": self.settings.STRIPE_ENTERPRISE_YEARLY_PRICE_ID}
-            if self.settings.STRIPE_ENTERPRISE_MONTHLY_PRICE_ID:
-                return {"price": self.settings.STRIPE_ENTERPRISE_MONTHLY_PRICE_ID}
-            unit_amount = 1078800 if interval_lower == "year" else 109900  # 899/mo yearly or 1099/mo in grosze
-            return {
-                "price_data": {
-                    "currency": "pln",
-                    "product_data": {
-                        "name": f"DamData ENTERPRISE ({'Roczny' if interval_lower == 'year' else 'Miesięczny'})",
-                        "description": "Dedykowana infrastruktura, 600 req/min API, nielimitowane leady i webhooki",
+                        "tax_code": "txcd_10000000",
                     },
                     "unit_amount": unit_amount,
                     "recurring": {"interval": interval_lower},
@@ -87,6 +70,7 @@ class StripeClient:
                 "product_data": {
                     "name": f"DamData BASIC ({'Roczny' if interval_lower == 'year' else 'Miesięczny'})",
                     "description": "Dostęp do panelu i przeglądarki leadów, ręczny eksport CSV",
+                    "tax_code": "txcd_10000000",
                 },
                 "unit_amount": unit_amount,
                 "recurring": {"interval": interval_lower},

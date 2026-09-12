@@ -109,8 +109,6 @@ class Settings(BaseSettings):
     STRIPE_BASIC_YEARLY_PRICE_ID: str | None = None
     STRIPE_PRO_MONTHLY_PRICE_ID: str | None = None
     STRIPE_PRO_YEARLY_PRICE_ID: str | None = None
-    STRIPE_ENTERPRISE_MONTHLY_PRICE_ID: str | None = None
-    STRIPE_ENTERPRISE_YEARLY_PRICE_ID: str | None = None
     FRONTEND_URL: str = "http://localhost:3000"
 
     # AI Support Copilot & Models Configuration
