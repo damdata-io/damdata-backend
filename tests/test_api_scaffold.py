@@ -187,6 +187,29 @@ class TestApiScaffold(unittest.TestCase):
         settings = get_settings()
         self.assertNotIn("*", settings.CORS_ORIGINS)
 
+    def test_15_environment_settings_and_helpers(self):
+        """Verifies ENVIRONMENT validation, helper flags (is_production, is_development) and dev-api CORS."""
+        dev_settings = Settings(ENVIRONMENT="development")
+        self.assertTrue(dev_settings.is_development)
+        self.assertFalse(dev_settings.is_production)
+        self.assertFalse(dev_settings.is_staging)
+
+        prod_settings = Settings(ENVIRONMENT="production")
+        self.assertTrue(prod_settings.is_production)
+        self.assertFalse(prod_settings.is_development)
+
+        staging_settings = Settings(ENVIRONMENT="staging")
+        self.assertTrue(staging_settings.is_staging)
+        self.assertFalse(staging_settings.is_production)
+
+        # Invalid environment raises ValueError
+        with self.assertRaises(ValueError):
+            Settings(ENVIRONMENT="invalid_env")
+
+        # CORS origins include dev.damdata.io and workers.dev
+        self.assertIn("https://dev.damdata.io", dev_settings.CORS_ORIGINS)
+        self.assertIn("https://damdata-web.koloseki2002.workers.dev", dev_settings.CORS_ORIGINS)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,119 @@
+services:
+  # ----------------------------------------------------------------------------
+  # 1. PostgreSQL Database (Development / Staging)
+  # ----------------------------------------------------------------------------
+  postgres:
+    image: postgres:18-alpine
+    container_name: damdata_dev_db
+    restart: unless-stopped
+    env_file:
+      - .env.dev
+    ports:
+      # Exposed locally on port 5433 to avoid conflict with prod on 5432
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - ${PGDATA_PATH:-pgdata_dev}:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    environment:
+      - PGDATA=/var/lib/postgresql/data/pgdata
+      - POSTGRES_USER=${DB_USER:-postgres}
+      - POSTGRES_PASSWORD=${DB_PASS:-postgres}
+      - POSTGRES_DB=${DB_NAME:-damdata_dev}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - damdata_dev_net
+
+  # ----------------------------------------------------------------------------
+  # 2. Redis Cache & Distributed Rate Limiter (Development / Staging)
+  # ----------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: damdata_dev_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "64mb", "--maxmemory-policy", "volatile-lru"]
+    ports:
+      # Exposed locally on port 6380 to avoid conflict with prod on 6379
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - redisdata_dev:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - damdata_dev_net
+
+  # ----------------------------------------------------------------------------
+  # 3. Continuous Background Scheduler (Development / Staging)
+  # ----------------------------------------------------------------------------
+  scheduler:
+    build: .
+    container_name: damdata_dev_scheduler
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env.dev
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-damdata_dev}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASS=${DB_PASS:-postgres}
+      - ENVIRONMENT=development
+      - PYTHONUNBUFFERED=1
+    command: ["python", "scheduler.py"]
+    networks:
+      - damdata_dev_net
+
+  # ----------------------------------------------------------------------------
+  # 4. FastAPI REST API Server (Development / Staging - Port 8001)
+  # ----------------------------------------------------------------------------
+  api:
+    build: .
+    container_name: damdata_dev_api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - .env.dev
+    environment:
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-damdata_dev}
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASS=${DB_PASS:-postgres}
+      - REDIS_URL=redis://redis:6379/0
+      - ENVIRONMENT=development
+      - FRONTEND_URL=${FRONTEND_URL:-https://dev.damdata.io}
+    ports:
+      # Bound to 127.0.0.1:8001 so reverse proxy (e.g. Nginx) routes dev-api.damdata.io -> 8001
+      - "127.0.0.1:8001:8000"
+    command: ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1"]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/healthz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - damdata_dev_net
+
+# ------------------------------------------------------------------------------
+# Volumes & Networks (Completely Isolated from Production)
+# ------------------------------------------------------------------------------
+volumes:
+  pgdata_dev:
+  redisdata_dev:
+
+networks:
+  damdata_dev_net:
+    driver: bridge

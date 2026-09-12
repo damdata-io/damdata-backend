@@ -1,0 +1,130 @@
+name: CD - Deploy to Development Server (dev.damdata.io)
+
+on:
+  push:
+    branches: ["dev"]
+  workflow_dispatch: # Allows manual trigger from GitHub Actions tab
+
+jobs:
+  # ----------------------------------------------------------------------------
+  # 1. Run full test suite before deploying to dev
+  # ----------------------------------------------------------------------------
+  test:
+    name: Run Quality, Security & Integration Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: damdata_dev
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: "pip"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff bandit -r requirements.txt
+
+      - name: Run Ruff & Bandit Checks
+        run: |
+          ruff check .
+          ruff format --check .
+          bandit -r . -x ./tests,./.venv -ll
+
+      - name: Initialize PostgreSQL Database
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: damdata_dev
+          DB_USER: postgres
+          DB_PASS: password
+        run: |
+          python -m db.init_db
+
+      - name: Run Complete Test Suite (Unit & End-to-End Integration)
+        env:
+          DB_HOST: localhost
+          DB_PORT: 5432
+          DB_NAME: damdata_dev
+          DB_USER: postgres
+          DB_PASS: password
+          CEIDG_API_TOKEN: test_ci_token_12345
+        run: |
+          python -m unittest discover -s tests -v
+
+  # ----------------------------------------------------------------------------
+  # 2. Automated Zero-Touch Deployment over SSH to DEV Stack
+  # ----------------------------------------------------------------------------
+  deploy:
+    name: Deploy to Hetzner VPS (DEV Stack) & Run Smoke Tests
+    runs-on: ubuntu-latest
+    needs: [test]
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Execute Deployment Commands via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER || 'root' }}
+          key: ${{ secrets.SERVER_SSH_KEY }}
+          port: ${{ secrets.SERVER_PORT || 22 }}
+          script_stop: true
+          script: |
+            echo "⚙️ [Backend Dev Deploy] Navigating to dev project directory..."
+            cd ${{ secrets.SERVER_DEV_PROJECT_PATH || '/root/damdata-dev' }}
+
+            echo "📥 [Deploy] Pulling latest changes from dev branch..."
+            git fetch origin dev
+            git reset --hard origin/dev
+
+            echo "🐳 [Deploy] Rebuilding and updating DEV Docker containers..."
+            docker compose -f docker-compose.dev.yml --env-file .env.dev up -d --build
+
+            echo "🧹 [Deploy] Cleaning unused legacy images..."
+            docker image prune -f
+
+            echo "🩺 [Deploy] Running post-deployment healthcheck verification..."
+            sleep 5
+            docker compose -f docker-compose.dev.yml ps
+            docker exec damdata_dev_db pg_isready
+
+            echo "✅ [Backend Dev Deploy] Development deployment & smoke tests PASSED!"
+
+      # ------------------------------------------------------------------------
+      # 3. Slack Deployment Status Notification
+      # ------------------------------------------------------------------------
+      - name: Send Slack Deployment Notification
+        if: always()
+        env:
+          SLACK_WEBHOOK_PROD: ${{ secrets.SLACK_WEBHOOK_PROD || secrets.SLACK_WEBHOOK }}
+          SLACK_WEBHOOK_DEV: ${{ secrets.SLACK_WEBHOOK_DEV || secrets.SLACK_WEBHOOK }}
+          JOB_STATUS: ${{ job.status }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+          COMMIT_URL: ${{ github.event.head_commit.url }}
+          COMMIT_ID: ${{ github.sha }}
+          AUTHOR_NAME: ${{ github.event.head_commit.author.name || github.actor }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          REPO_NAME: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: python3 scripts/deploy_notify.py

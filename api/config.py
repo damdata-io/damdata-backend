@@ -23,8 +23,31 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "DamData CEE Company Intelligence API"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
-    ENVIRONMENT: str = Field(default="development", description="development, staging, production")
+    ENVIRONMENT: str = Field(default="development", description="development, staging, production, test")
     DEBUG: bool = False
+
+    @field_validator("ENVIRONMENT")
+    @classmethod
+    def validate_environment(cls, v: str) -> str:
+        env = v.lower().strip()
+        if env not in ("development", "staging", "production", "test"):
+            raise ValueError(f"Invalid ENVIRONMENT: '{v}'. Must be one of: development, staging, production, test.")
+        return env
+
+    @property
+    def is_production(self) -> bool:
+        """Returns True if the application is running in production mode."""
+        return self.ENVIRONMENT.lower() == "production"
+
+    @property
+    def is_development(self) -> bool:
+        """Returns True if running in development or test environment."""
+        return self.ENVIRONMENT.lower() in ("development", "test")
+
+    @property
+    def is_staging(self) -> bool:
+        """Returns True if running in staging environment."""
+        return self.ENVIRONMENT.lower() == "staging"
 
     # PostgreSQL Database Configuration
     DB_HOST: str = "127.0.0.1"
@@ -76,6 +99,7 @@ class Settings(BaseSettings):
         "https://www.damdata.io",
         "https://app.damdata.io",
         "https://dev.damdata.io",
+        "https://damdata-web.koloseki2002.workers.dev",
         "https://damdata.pl",
         "https://www.damdata.pl",
         "https://app.damdata.pl",

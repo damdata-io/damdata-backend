@@ -33,6 +33,13 @@ async def lifespan(app: FastAPI):
     # 1. Startup
     init_sentry()
     settings = get_settings()
+    print(f"🚀 [DamData Startup] Environment: {settings.ENVIRONMENT.upper()} (version: {settings.VERSION})")
+    if settings.is_production:
+        if settings.JWT_SECRET == "damdata_super_secret_jwt_signing_key_change_in_prod":
+            print("🚨 [CRITICAL SECURITY WARNING] Using default demo JWT_SECRET in PRODUCTION! Set a strong secret.")
+        if settings.STRIPE_SECRET_KEY and settings.STRIPE_SECRET_KEY.startswith("sk_test_"):
+            print("⚠️ [Stripe Warning] Running with TEST Stripe keys (sk_test_) in PRODUCTION environment.")
+
     if settings.REDIS_URL and settings.REDIS_RATE_LIMIT_ENABLED:
         await rate_limiter.init_redis(settings.REDIS_URL)
 
