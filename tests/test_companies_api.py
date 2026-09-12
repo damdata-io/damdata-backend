@@ -1001,6 +1001,72 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()["tax_id"], "5260250995")
 
+    def test_09_get_company_sanitizes_future_registration_date(self):
+        """Verifies that an erroneous future registration date (e.g. 2026-09-25) is sanitized to created_at/statute date."""
+        comp_id = uuid.uuid4()
+        now = datetime(2026, 9, 5, 12, 0, 0, tzinfo=UTC)
+
+        comp_row = (
+            comp_id,
+            "PL",
+            "8992992060",
+            "000000000",
+            "0001102532",
+            "ELIS.STUDIO SP. Z O.O.",
+            "LLC",
+            "ACTIVE",
+            date(2026, 9, 25),  # Erroneous future date!
+            date(2026, 9, 25),
+            None,
+            None,
+            None,
+            now,
+            now,
+            {
+                "dane": {
+                    "dzial1": {
+                        "umowaStatut": {
+                            "informacjaOZawarciuZmianieUmowyStatutu": [{"zawarcieZmianaUmowyStatutu": "24.04.2024"}]
+                        }
+                    }
+                }
+            },
+        )
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, None, None]
+        mock_cursor.fetchall.return_value = []
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/companies/8992992060",
+            headers={"X-API-Key": "dam_live_testkey"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        # Future date 2026-09-25 must be sanitized to statute date (2024-04-24) or created_at (2026-09-05)
+        self.assertNotEqual(data["registration_date"], "2026-09-25")
+        self.assertTrue(date.fromisoformat(data["registration_date"]) <= date.today())
+        # Verify that an UPDATE was executed to heal the database row
+        mock_cursor.execute.assert_any_call(
+            """
+                    UPDATE companies
+                    SET registration_date = %(reg_date)s,
+                        start_date = %(start_date)s,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = %(company_id)s;
+                    """,
+            {"reg_date": date(2024, 4, 24), "start_date": date(2024, 4, 24), "company_id": comp_id},
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

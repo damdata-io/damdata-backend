@@ -333,40 +333,63 @@ class EnrichmentPipeline:
         if target_website and is_aggregator_or_directory_domain(target_website):
             target_website = None
 
+        if target_website and (country_code or "PL") == "PL":
+            target_lower = target_website.lower()
+            if any(f in target_lower for f in ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", "/de/")):
+                target_website = None
+
         if not target_website:
             if is_async:
                 async with conn.cursor() as cur:
                     await cur.execute(
-                        "SELECT value FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' LIMIT 1;",
+                        "SELECT value, source FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' LIMIT 1;",
                         (company_id,),
                     )
                     row = await cur.fetchone()
                     if row:
-                        if is_aggregator_or_directory_domain(row[0]):
+                        val = row[0]
+                        src = row[1] if len(row) > 1 else "REGISTRY"
+                        if is_aggregator_or_directory_domain(val):
                             # Purge dirty directory/catalog URL from contacts
                             await cur.execute(
                                 "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND (source = 'WEBSITE_CRAWLER' OR value = %s);",
-                                (company_id, row[0]),
+                                (company_id, val),
+                            )
+                            await conn.commit()
+                        elif src == "WEBSITE_CRAWLER":
+                            # Purge old crawler-discovered website so we re-discover cleanly with latest semantic rules!
+                            await cur.execute(
+                                "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND source = 'WEBSITE_CRAWLER';",
+                                (company_id,),
                             )
                             await conn.commit()
                         else:
-                            target_website = row[0]
+                            # Official registry website (CEIDG / KRS)
+                            target_website = val
             else:
                 with conn.cursor() as cur:
                     cur.execute(
-                        "SELECT value FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' LIMIT 1;",
+                        "SELECT value, source FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' LIMIT 1;",
                         (company_id,),
                     )
                     row = cur.fetchone()
                     if row:
-                        if is_aggregator_or_directory_domain(row[0]):
+                        val = row[0]
+                        src = row[1] if len(row) > 1 else "REGISTRY"
+                        if is_aggregator_or_directory_domain(val):
                             cur.execute(
                                 "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND (source = 'WEBSITE_CRAWLER' OR value = %s);",
-                                (company_id, row[0]),
+                                (company_id, val),
+                            )
+                            conn.commit()
+                        elif src == "WEBSITE_CRAWLER":
+                            cur.execute(
+                                "DELETE FROM company_contacts WHERE company_id = %s AND contact_type = 'WEBSITE' AND source = 'WEBSITE_CRAWLER';",
+                                (company_id,),
                             )
                             conn.commit()
                         else:
-                            target_website = row[0]
+                            target_website = val
 
         if not target_website:
             discovered_site = await self.extractor.discover_website_for_company(

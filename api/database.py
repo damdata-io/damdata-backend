@@ -347,8 +347,54 @@ async def apply_migrations() -> None:
                         section_name = EXCLUDED.section_name;
                 """
                 await cur.executemany(insert_pkd, PKD_DATA)
-                await conn.commit()
-                print(f"✅ [Database] Seeded {len(PKD_DATA)} official GUS PKD 2007 classification codes.")
+            # 7. Sanitize future registration dates and purge dirty crawler contacts
+            await cur.execute(
+                """
+                UPDATE companies
+                SET
+                    registration_date = LEAST(
+                        COALESCE(
+                            CASE
+                                WHEN raw_data->'dane'->'dzial1'->'umowaStatut' IS NOT NULL
+                                     AND substring(raw_data->'dane'->'dzial1'->'umowaStatut'::text from '\\d{2}[.-]\\d{2}[.-]\\d{4}') IS NOT NULL
+                                     THEN to_date(replace(substring(raw_data->'dane'->'dzial1'->'umowaStatut'::text from '\\d{2}[.-]\\d{2}[.-]\\d{4}'), '-', '.'), 'DD.MM.YYYY')
+                                ELSE NULL
+                            END,
+                            created_at::date,
+                            CURRENT_DATE
+                        ),
+                        created_at::date,
+                        CURRENT_DATE
+                    ),
+                    start_date = LEAST(
+                        COALESCE(start_date, created_at::date, CURRENT_DATE),
+                        created_at::date,
+                        CURRENT_DATE
+                    )
+                WHERE registration_date > CURRENT_DATE OR start_date > CURRENT_DATE;
+
+                DELETE FROM company_contacts
+                WHERE source = 'WEBSITE_CRAWLER'
+                  AND contact_type = 'WEBSITE'
+                  AND (
+                      value ILIKE '%de.elis.com%'
+                      OR value ILIKE '%booksy.com%'
+                      OR value ILIKE '%pb.pl%'
+                      OR value ILIKE '%monitorfirm%'
+                      OR value ILIKE '%imsig.pl%'
+                      OR value ILIKE '%znanylekarz.pl%'
+                  );
+
+                UPDATE company_enrichment_state
+                SET discovered_website = NULL,
+                    discovered_domain = NULL,
+                    status = 'NOT_FOUND'
+                WHERE discovered_website ILIKE '%de.elis.com%'
+                   OR discovered_website ILIKE '%booksy.com%'
+                   OR discovered_website ILIKE '%pb.pl%'
+                   OR discovered_website ILIKE '%imsig.pl%';
+                """
+            )
 
             await conn.commit()
             print("✅ [Database] Idempotent schema migrations verified and applied successfully.")

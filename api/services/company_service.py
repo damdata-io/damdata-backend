@@ -658,8 +658,14 @@ async def get_company_by_tax_id(
 
             if c_type == "EMAIL" and not EnrichmentExtractor.clean_and_classify_email(c_val):
                 continue
-            if c_type == "WEBSITE" and is_aggregator_or_directory_domain(c_val):
-                continue
+            if c_type == "WEBSITE":
+                if is_aggregator_or_directory_domain(c_val):
+                    continue
+                # If discovered by crawler, verify foreign regional redirects don't leak for PL companies
+                if c_source == "WEBSITE_CRAWLER" and (comp_row[1] or "PL") == "PL":
+                    val_lower = c_val.lower()
+                    if any(f in val_lower for f in ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", "/de/")):
+                        continue
             if c_type in ("PHONE", "MOBILE") and not EnrichmentExtractor.is_valid_phone_contact(c_val):
                 continue
 
@@ -685,6 +691,41 @@ async def get_company_by_tax_id(
                 )
             )
 
+        # 6. Live enrichment summary
+        await cur.execute(
+            """
+            SELECT status, discovered_domain, discovered_website,
+                   emails_count, phones_count, socials_count, last_enriched_at
+            FROM company_enrichment_state
+            WHERE company_id = %(company_id)s
+            LIMIT 1;
+            """,
+            {"company_id": company_id},
+        )
+        enrich_row = await cur.fetchone()
+        if enrich_row:
+            enrich_domain = enrich_row[1]
+            enrich_website = enrich_row[2]
+            if enrich_website and is_aggregator_or_directory_domain(enrich_website):
+                enrich_website = None
+                enrich_domain = None
+            if enrich_website and (comp_row[1] or "PL") == "PL":
+                val_lower = enrich_website.lower()
+                if any(f in val_lower for f in ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", "/de/")):
+                    enrich_website = None
+                    enrich_domain = None
+            enrichment = CompanyEnrichmentSummary(
+                status=enrich_row[0],
+                discovered_domain=enrich_domain,
+                discovered_website=enrich_website,
+                emails_count=enrich_row[3],
+                phones_count=enrich_row[4],
+                socials_count=enrich_row[5],
+                last_enriched_at=enrich_row[6],
+            )
+        else:
+            enrichment = None
+
         # 6. Socials
         await cur.execute(
             """
@@ -705,40 +746,76 @@ async def get_company_by_tax_id(
             for sr in soc_rows
         ]
 
-        # 7. Enrichment State
-        await cur.execute(
-            """
-            SELECT status, discovered_domain, discovered_website, emails_count, phones_count, socials_count, last_enriched_at
-            FROM company_enrichment_state
-            WHERE company_id = %(company_id)s;
-            """,
-            {"company_id": company_id},
-        )
-        enrich_row = await cur.fetchone()
-        if enrich_row:
-            enrich_domain = enrich_row[1]
-            enrich_website = enrich_row[2]
-            if enrich_website and is_aggregator_or_directory_domain(enrich_website):
-                enrich_website = None
-                enrich_domain = None
-            enrichment = CompanyEnrichmentSummary(
-                status=enrich_row[0],
-                discovered_domain=enrich_domain,
-                discovered_website=enrich_website,
-                emails_count=enrich_row[3],
-                phones_count=enrich_row[4],
-                socials_count=enrich_row[5],
-                last_enriched_at=enrich_row[6],
-            )
-        else:
-            enrichment = None
-
     raw_payload = comp_row[15] or {} if len(comp_row) > 15 else {}
     if isinstance(raw_payload, str):
         try:
             raw_payload = json.loads(raw_payload)
         except Exception:
             raw_payload = {}
+
+    def to_date_obj(d: Any) -> date | None:
+        if d is None:
+            return None
+        if isinstance(d, datetime):
+            return d.date()
+        if isinstance(d, date):
+            return d
+        if isinstance(d, str):
+            clean = d.strip()[:10]
+            for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d-%m-%Y"):
+                try:
+                    return datetime.strptime(clean, fmt).date()
+                except (ValueError, TypeError):
+                    pass
+        return None
+
+    today = date.today()
+    reg_date = to_date_obj(comp_row[8])
+    start_date = to_date_obj(comp_row[9])
+    needs_date_heal = False
+
+    if reg_date and reg_date > today:
+        needs_date_heal = True
+        statute_date = None
+        d1 = (raw_payload.get("dane") or {}).get("dzial1") or {}
+        statute_val = d1.get("umowaStatut")
+        if statute_val:
+            import re
+
+            m = re.search(r"\b(\d{2}[.-]\d{2}[.-]\d{4})\b", str(statute_val))
+            if m:
+                clean_statute = m.group(1).replace("-", ".")
+                try:
+                    p_statute = datetime.strptime(clean_statute, "%d.%m.%Y").date()
+                    if p_statute <= today:
+                        statute_date = p_statute
+                except Exception:
+                    pass
+        created_date = to_date_obj(comp_row[13]) or today
+        reg_date = statute_date or created_date
+        if reg_date > today:
+            reg_date = today
+
+    if start_date and start_date > today:
+        needs_date_heal = True
+        start_date = reg_date
+
+    if needs_date_heal:
+        try:
+            async with db.cursor() as cur:
+                await cur.execute(
+                    """
+                    UPDATE companies
+                    SET registration_date = %(reg_date)s,
+                        start_date = %(start_date)s,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE id = %(company_id)s;
+                    """,
+                    {"reg_date": reg_date, "start_date": start_date, "company_id": company_id},
+                )
+                await db.commit()
+        except Exception:
+            pass
 
     # Extract registry update date & entry number if available
     registry_update_date = None
@@ -755,7 +832,7 @@ async def get_company_by_tax_id(
                 parsed_up = datetime.strptime(clean_up_str, "%d.%m.%Y").date()
             else:
                 parsed_up = datetime.strptime(clean_up_str, "%Y-%m-%d").date()
-            if comp_row[8] and parsed_up > comp_row[8]:
+            if reg_date and parsed_up > reg_date:
                 registry_update_date = parsed_up
         except Exception:
             pass
@@ -783,8 +860,8 @@ async def get_company_by_tax_id(
         name=comp_row[5],
         legal_form=comp_row[6],
         status=comp_row[7],
-        registration_date=comp_row[8],
-        start_date=comp_row[9],
+        registration_date=reg_date,
+        start_date=start_date,
         registry_update_date=registry_update_date,
         registry_entry_number=int(registry_entry_number) if registry_entry_number else None,
         email=email,
