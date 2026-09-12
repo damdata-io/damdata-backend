@@ -4,6 +4,7 @@ Universal for Poland and Central & Eastern Europe (CEE).
 """
 
 import asyncio
+import html
 import re
 import socket
 from typing import Any
@@ -149,6 +150,44 @@ PL_LANDLINE_AREA_CODES = {
     "91",
     "94",
     "95",  # Zachodniopomorskie
+}
+
+# Polish city names mapped to common abbreviations and slug variants
+PL_CITY_VARIANTS: dict[str, list[str]] = {
+    "wrocław": ["wro", "wroclaw"],
+    "wroclaw": ["wro", "wroclaw"],
+    "warszawa": ["waw", "warszawa", "warsaw"],
+    "warsaw": ["waw", "warszawa", "warsaw"],
+    "kraków": ["krk", "krakow"],
+    "krakow": ["krk", "krakow"],
+    "poznań": ["poz", "poznan"],
+    "poznan": ["poz", "poznan"],
+    "gdańsk": ["gda", "gdansk"],
+    "gdansk": ["gda", "gdansk"],
+    "katowice": ["kat", "katowice"],
+    "łódź": ["lodz"],
+    "lodz": ["lodz"],
+    "szczecin": ["szn", "szczecin"],
+    "bydgoszcz": ["bdg", "bydgoszcz"],
+    "lublin": ["lub", "lublin"],
+    "białystok": ["bstok", "bialystok"],
+    "bialystok": ["bstok", "bialystok"],
+    "toruń": ["torun"],
+    "torun": ["torun"],
+    "rzeszów": ["rze", "rzeszow"],
+    "rzeszow": ["rze", "rzeszow"],
+    "kielce": ["kielce"],
+    "radom": ["radom"],
+    "częstochowa": ["czwa", "czestochowa"],
+    "czestochowa": ["czwa", "czestochowa"],
+    "gdynia": ["gdynia"],
+    "sopot": ["sopot"],
+    "gliwice": ["gliwice"],
+    "zabrze": ["zabrze"],
+    "bielsko-biała": ["bielsko"],
+    "bielsko-biala": ["bielsko"],
+    "bielany wrocławskie": ["wro", "wroclaw", "bielany"],
+    "bielany wroclawskie": ["wro", "wroclaw", "bielany"],
 }
 
 # Generic business and industry keywords stripped to discover distinct root brand domains
@@ -417,6 +456,9 @@ class EnrichmentExtractor:
                 phone_type = "MOBILE" if prefix in PL_MOBILE_PREFIXES else "PHONE"
                 return f"+{digits}", phone_type
 
+            # For Polish companies, strictly reject all foreign phone numbers
+            return None
+
         # Handle Czech numbers (+420)
         elif country_code == "CZ":
             digits = re.sub(r"\D", "", clean)
@@ -431,6 +473,7 @@ class EnrichmentExtractor:
                 # 6xx, 7xx are typically mobile in Czechia
                 p_type = "MOBILE" if digits.startswith(("6", "7")) else "PHONE"
                 return f"+420{digits}", p_type
+            return None
 
         # Handle Slovak numbers (+421)
         elif country_code == "SK":
@@ -445,18 +488,19 @@ class EnrichmentExtractor:
             if len(digits) == 9:
                 p_type = "MOBILE" if digits.startswith("9") else "PHONE"
                 return f"+421{digits}", p_type
+            return None
 
-        # Generic fallback E.164
+        # Generic fallback E.164 (only for non-PL/CZ/SK registers where country_code is generic)
         digits = re.sub(r"\D", "", clean)
         if 8 <= len(digits) <= 15:
             if clean.startswith("+"):
                 return f"+{digits}", "PHONE"
-            return f"+48{digits}" if len(digits) == 9 else f"+{digits}", "PHONE"
+            return f"+{digits}", "PHONE"
 
         return None
 
     @staticmethod
-    def is_valid_phone_contact(phone_value: str | None) -> bool:
+    def is_valid_phone_contact(phone_value: str | None, country_code: str = "PL") -> bool:
         """
         Validates whether a phone contact value is a genuine telephone number and not
         a corporate registration, tax ID, bank account, or other business identifier.
@@ -471,6 +515,14 @@ class EnrichmentExtractor:
         ):
             return False
 
+        # Reject obvious foreign prefix if country_code is PL
+        if (
+            country_code == "PL"
+            and val_str.startswith("+")
+            and not (val_str.startswith("+48") or val_str.startswith("0048"))
+        ):
+            return False
+
         digits = re.sub(r"\D", "", val_str)
         if digits.startswith("48") and len(digits) == 11:
             digits = digits[2:]
@@ -479,16 +531,23 @@ class EnrichmentExtractor:
         if digits in ("230483254", "464360883"):
             return False
 
-        if len(digits) == 9:
+        if country_code == "PL":
+            if len(digits) != 9:
+                return False
             prefix2 = digits[:2]
             if prefix2 not in PL_MOBILE_PREFIXES and prefix2 not in PL_LANDLINE_AREA_CODES:
                 return False
             if len(set(digits)) <= 3:
                 return False
+            return not digits.startswith(("2024", "2025", "2026"))
+
+        if len(digits) == 9:
+            if len(set(digits)) <= 3:
+                return False
             if digits.startswith(("2024", "2025", "2026")):
                 return False
 
-        return True
+        return 8 <= len(digits) <= 15
 
     @staticmethod
     def is_phone_in_identifier_context(match_start: int, match_end: int, text: str) -> bool:
@@ -815,12 +874,131 @@ class EnrichmentExtractor:
         final_lower = final_url.lower()
         text_lower = (html_text[:25000] if html_text else "").lower()
 
-        # Reject foreign regional redirects for PL companies (e.g. de.elis.com/de, fr.company.fr)
+        # Parse netloc
+        parsed_final = urlparse(final_lower)
+        netloc = parsed_final.netloc.replace("www.", "")
+        is_native_pl = netloc.endswith(".pl")
+
+        # Country-specific semantic grounding checks
         if country_code == "PL":
-            foreign_indicators = ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", ".fr/", "/de/", "/fr/")
-            for foreign_indicator in foreign_indicators:
-                if foreign_indicator in final_lower and "polska" not in text_lower and "poland" not in text_lower:
+            # 1. Reject foreign regional redirects for PL companies (e.g. de.elis.com/de, fr.company.fr)
+            regional_indicators = ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", ".fr/", "/de/", "/fr/")
+            for ind in regional_indicators:
+                if ind in final_lower and "polska" not in text_lower and "poland" not in text_lower:
                     return False
+
+            # 2. Check for Polish grounding signals
+            polish_grounding_terms = (
+                "polska",
+                "poland",
+                "polish",
+                "polski",
+                "polskie",
+                "polsku",
+                "+48",
+                "(48)",
+                "0048",
+                "nip",
+                "regon",
+                "krs",
+                "sp. z o.o.",
+                "spółka",
+                "spolka",
+                "kapitał zakładowy",
+                "sąd rejonowy",
+                "bdo",
+                "ceidg",
+                "kontakt",
+                "o nas",
+                "usługi",
+                "cennik",
+                "regulamin",
+                "polityka prywatności",
+                "dostawa",
+                "koszyk",
+                "zamówienie",
+                "zapraszamy",
+                "godziny otwarcia",
+                "poniedziałek",
+                "piątek",
+                "zł",
+                "pln",
+            )
+            has_polish_grounding = any(term in text_lower for term in polish_grounding_terms)
+            if not has_polish_grounding and re.search(r"\b\d{2}-\d{3}\b", text_lower):
+                has_polish_grounding = True
+
+            if city:
+                city_clean = cls.clean_company_brand(city).lower()
+                for k, v in {
+                    "ą": "a",
+                    "ć": "c",
+                    "ę": "e",
+                    "ł": "l",
+                    "ń": "n",
+                    "ó": "o",
+                    "ś": "s",
+                    "ź": "z",
+                    "ż": "z",
+                }.items():
+                    city_clean = city_clean.replace(k, v)
+                if city_clean and (city.lower() in text_lower or city_clean in text_lower):
+                    has_polish_grounding = True
+
+            # 3. Check for foreign keywords & foreign country phone prefixes
+            foreign_keywords = (
+                "dubai",
+                "uae",
+                "united arab emirates",
+                "abu dhabi",
+                "saudi",
+                "qatar",
+                "kuwait",
+                "doha",
+                "london",
+                "united kingdom",
+                "great britain",
+                "usa",
+                "united states",
+                "new york",
+                "california",
+                "florida",
+                "texas",
+                "canada",
+                "australia",
+                "deutschland",
+                "germany",
+                "berlin",
+                "münchen",
+                "munich",
+                "france",
+                "paris",
+                "italy",
+                "italia",
+                "roma",
+                "rome",
+                "milano",
+                "milan",
+                "spain",
+                "espana",
+                "madrid",
+                "barcelona",
+                "singapore",
+                "china",
+                "india",
+            )
+            foreign_phone_indicators = ("+971", "+1 ", "+1-", "+1(", "+44", "+49", "+33", "+39", "+34", "+91", "+86")
+            has_foreign_keywords = any(fk in text_lower for fk in foreign_keywords)
+            has_foreign_phones = any(fp in text_lower for fp in foreign_phone_indicators)
+
+            # If page mentions foreign locations/phones and has NO Polish grounding -> strictly reject!
+            if (has_foreign_keywords or has_foreign_phones) and not has_polish_grounding:
+                return False
+
+            # If domain is NOT native Polish (.pl / .com.pl), e.g. .com, .net, .org, .eu, .io, .studio
+            # It MUST have at least one Polish grounding signal to be attributed to a Polish entity!
+            if not is_native_pl and not has_polish_grounding:
+                return False
 
         # Clean company name
         name_clean = cls.clean_company_brand(company_name).upper()
@@ -930,6 +1108,311 @@ class EnrichmentExtractor:
             if close_client:
                 await client.aclose()
         return None
+
+    @classmethod
+    def generate_social_candidates(
+        cls,
+        company_name: str,
+        city: str | None = None,
+    ) -> dict[str, list[str]]:
+        """
+        Generates candidate handles for major social platforms (Instagram, Facebook, LinkedIn)
+        based on company brand name and city variants.
+        """
+        name_clean = cls.clean_company_brand(company_name).upper()
+        for k, v in {
+            "Ą": "A",
+            "Ć": "C",
+            "Ę": "E",
+            "Ł": "L",
+            "Ń": "N",
+            "Ó": "O",
+            "Ś": "S",
+            "Ź": "Z",
+            "Ż": "Z",
+        }.items():
+            name_clean = name_clean.replace(k, v)
+
+        words = [w.lower() for w in re.split(r"[^A-Z0-9]+", name_clean) if len(w) >= 2]
+        if not words:
+            return {"INSTAGRAM": [], "FACEBOOK": [], "LINKEDIN": []}
+
+        slug_joined = "".join(words)
+        slug_underscore = "_".join(words)
+        slug_dot = ".".join(words)
+        slug_hyphen = "-".join(words)
+
+        city_variants: list[str] = []
+        if city:
+            c_clean = cls.clean_company_brand(city).lower()
+            for k, v in {
+                "ą": "a",
+                "ć": "c",
+                "ę": "e",
+                "ł": "l",
+                "ń": "n",
+                "ó": "o",
+                "ś": "s",
+                "ź": "z",
+                "ż": "z",
+            }.items():
+                c_clean = c_clean.replace(k, v)
+
+            lookup_key = city.lower()
+            city_variants = list(PL_CITY_VARIANTS.get(lookup_key, []))
+            if not city_variants:
+                city_variants = list(PL_CITY_VARIANTS.get(c_clean, []))
+            if c_clean and c_clean not in city_variants:
+                city_variants.append(c_clean)
+
+        ig_handles: list[str] = []
+        fb_handles: list[str] = []
+        li_handles: list[str] = []
+
+        # Instagram candidates: city abbreviations first
+        for cv in city_variants:
+            ig_handles.append(f"{slug_underscore}_{cv}")
+            ig_handles.append(f"{slug_dot}.{cv}")
+            ig_handles.append(f"{slug_joined}_{cv}")
+            ig_handles.append(f"{slug_joined}{cv}")
+
+        ig_handles.append(slug_underscore)
+        ig_handles.append(slug_dot)
+        ig_handles.append(slug_joined)
+
+        # Facebook candidates
+        for cv in city_variants:
+            fb_handles.append(f"{slug_dot}.{cv}")
+            fb_handles.append(f"{slug_hyphen}-{cv}")
+            fb_handles.append(f"{slug_joined}.{cv}")
+            fb_handles.append(f"{slug_joined}{cv}")
+
+        fb_handles.append(slug_dot)
+        fb_handles.append(slug_hyphen)
+        fb_handles.append(slug_joined)
+
+        # LinkedIn candidates
+        li_handles.append(slug_hyphen)
+        li_handles.append(slug_joined)
+        for cv in city_variants:
+            li_handles.append(f"{slug_hyphen}-{cv}")
+
+        def dedupe_handles(handles: list[str]) -> list[str]:
+            seen: set[str] = set()
+            res: list[str] = []
+            for h in handles:
+                h_norm = h.strip().lower()
+                if h_norm and h_norm not in seen and len(h_norm) <= 30:
+                    seen.add(h_norm)
+                    res.append(h_norm)
+            return res
+
+        return {
+            "INSTAGRAM": dedupe_handles(ig_handles),
+            "FACEBOOK": dedupe_handles(fb_handles),
+            "LINKEDIN": dedupe_handles(li_handles),
+        }
+
+    @classmethod
+    async def probe_social_profile(
+        cls,
+        platform: str,
+        handle: str,
+        company_name: str,
+        city: str | None = None,
+        client: httpx.AsyncClient | None = None,
+    ) -> dict[str, Any] | None:
+        """
+        Probes an individual social profile handle with bot User-Agent to inspect
+        OpenGraph metadata (og:title, og:description) and verify account existence and brand correlation.
+        """
+        close_client = False
+        if client is None:
+            client = httpx.AsyncClient(timeout=3.5, follow_redirects=True)
+            close_client = True
+
+        clean_handle = handle.lstrip("@").strip().rstrip("/")
+        url = ""
+        if platform == "INSTAGRAM":
+            url = f"https://www.instagram.com/{clean_handle}/"
+        elif platform == "FACEBOOK":
+            url = f"https://www.facebook.com/{clean_handle}/"
+        elif platform == "LINKEDIN":
+            url = f"https://www.linkedin.com/company/{clean_handle}/"
+        else:
+            return None
+
+        headers = {
+            "User-Agent": "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "pl-PL,pl;q=0.9,en-US;q=0.8,en;q=0.7",
+        }
+
+        try:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code >= 400:
+                return None
+
+            html_text = resp.text[:50000]
+            m_title = re.search(r"<title>(.*?)</title>", html_text, re.IGNORECASE)
+            title = html.unescape(m_title.group(1).strip()) if m_title else ""
+
+            # Extract meta description
+            desc: str | None = None
+            patterns = [
+                r"<meta\s+[^>]*?(?:property|name)=[\"'](?:og:)?description[\"'][^>]*?content=[\"']([^\"']+)[\"']",
+                r"<meta\s+[^>]*?content=[\"']([^\"']+)[\"'][^>]*?(?:property|name)=[\"'](?:og:)?description[\"']",
+            ]
+            for p in patterns:
+                m_desc = re.search(p, html_text, re.IGNORECASE)
+                if m_desc:
+                    desc = html.unescape(m_desc.group(1).strip())
+                    break
+
+            name_clean = cls.clean_company_brand(company_name).upper()
+            for k, v in {
+                "Ą": "A",
+                "Ć": "C",
+                "Ę": "E",
+                "Ł": "L",
+                "Ń": "N",
+                "Ó": "O",
+                "Ś": "S",
+                "Ź": "Z",
+                "Ż": "Z",
+            }.items():
+                name_clean = name_clean.replace(k, v)
+            brand_words = [w.lower() for w in re.split(r"[^A-Z0-9]+", name_clean) if len(w) >= 3]
+
+            city_clean = cls.clean_company_brand(city or "").lower()
+            combined_context = f"{clean_handle} {title} {desc or ''}".lower()
+
+            if platform == "INSTAGRAM":
+                if title.lower() == "instagram" and not desc:
+                    return None
+                matches_brand = any(bw in combined_context for bw in brand_words)
+                matches_city = bool(city_clean and city_clean in combined_context)
+                if not (matches_brand or matches_city):
+                    return None
+
+                return {
+                    "platform": "INSTAGRAM",
+                    "profile_url": url,
+                    "handle": f"@{clean_handle}",
+                    "title": title,
+                    "description": desc,
+                }
+
+            elif platform == "FACEBOOK":
+                if (
+                    title.lower() in ("facebook", "log in or sign up to view", "zaloguj się lub zarejestruj")
+                    and not desc
+                ):
+                    return None
+                matches_brand = any(bw in combined_context for bw in brand_words)
+                matches_city = bool(city_clean and city_clean in combined_context)
+                if not (matches_brand or matches_city):
+                    return None
+
+                return {
+                    "platform": "FACEBOOK",
+                    "profile_url": url,
+                    "handle": clean_handle,
+                    "title": title,
+                    "description": desc,
+                }
+
+            elif platform == "LINKEDIN":
+                if "linkedin" not in title.lower() or resp.status_code == 404:
+                    return None
+                matches_brand = any(bw in combined_context for bw in brand_words)
+                if not matches_brand:
+                    return None
+
+                return {
+                    "platform": "LINKEDIN",
+                    "profile_url": url,
+                    "handle": clean_handle,
+                    "title": title,
+                    "description": desc,
+                }
+
+        except Exception:
+            return None
+        finally:
+            if close_client:
+                await client.aclose()
+        return None
+
+    @classmethod
+    async def discover_social_profiles_for_company(
+        cls,
+        company_name: str,
+        city: str | None = None,
+        country_code: str = "PL",
+        client: httpx.AsyncClient | None = None,
+    ) -> list[dict[str, Any]]:
+        """
+        Discovers and validates active social media profiles for a company across Instagram, Facebook, and LinkedIn.
+        Runs concurrent candidate probing and cross-pollinates handles between platforms.
+        """
+        close_client = False
+        if client is None:
+            client = httpx.AsyncClient(timeout=4.0, follow_redirects=True)
+            close_client = True
+
+        try:
+            candidates_by_platform = cls.generate_social_candidates(company_name, city=city)
+            tasks = []
+
+            # Prioritize top 6 candidates per platform
+            for platform in ("INSTAGRAM", "FACEBOOK", "LINKEDIN"):
+                for handle in candidates_by_platform.get(platform, [])[:6]:
+                    tasks.append(
+                        cls.probe_social_profile(
+                            platform=platform,
+                            handle=handle,
+                            company_name=company_name,
+                            city=city,
+                            client=client,
+                        )
+                    )
+
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+
+            discovered: list[dict[str, Any]] = []
+            seen_platforms: set[str] = set()
+            found_handles: dict[str, str] = {}
+
+            for res in results:
+                if isinstance(res, dict) and res.get("profile_url"):
+                    plat = res["platform"]
+                    if plat not in seen_platforms:
+                        seen_platforms.add(plat)
+                        discovered.append(res)
+                        found_handles[plat] = res.get("handle", "").lstrip("@")
+
+            # Cross-pollination between platforms:
+            if "INSTAGRAM" in found_handles and "FACEBOOK" not in seen_platforms:
+                ig_h = found_handles["INSTAGRAM"]
+                fb_h = ig_h.replace("_", ".")
+                res_fb = await cls.probe_social_profile("FACEBOOK", fb_h, company_name, city=city, client=client)
+                if res_fb and res_fb.get("profile_url"):
+                    seen_platforms.add("FACEBOOK")
+                    discovered.append(res_fb)
+
+            if "FACEBOOK" in found_handles and "INSTAGRAM" not in seen_platforms:
+                fb_h = found_handles["FACEBOOK"]
+                ig_h = fb_h.replace(".", "_")
+                res_ig = await cls.probe_social_profile("INSTAGRAM", ig_h, company_name, city=city, client=client)
+                if res_ig and res_ig.get("profile_url"):
+                    seen_platforms.add("INSTAGRAM")
+                    discovered.append(res_ig)
+
+            return discovered
+        finally:
+            if close_client:
+                await client.aclose()
 
     @staticmethod
     async def verify_domain_mx(domain: str) -> bool:

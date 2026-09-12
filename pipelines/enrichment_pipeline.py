@@ -445,13 +445,112 @@ class EnrichmentPipeline:
                         conn.commit()
 
         if not target_website:
+            discovered_socials = await self.extractor.discover_social_profiles_for_company(
+                company_name=name,
+                city=city,
+                country_code=country_code,
+            )
+            if discovered_socials:
+                if is_async:
+                    async with conn.cursor() as cur:
+                        # Clean up previous crawler contacts & dirty foreign contacts
+                        await cur.execute(
+                            """
+                            DELETE FROM company_contacts
+                            WHERE company_id = %(company_id)s
+                              AND (
+                                  source = 'WEBSITE_CRAWLER'
+                                  OR value LIKE '+971%'
+                                  OR value ILIKE '%elisstudio.com%'
+                                  OR value ILIKE '%mohammadii%'
+                              );
+                            """,
+                            {"company_id": company_id},
+                        )
+                        await cur.execute(
+                            "DELETE FROM company_socials WHERE company_id = %(company_id)s;",
+                            {"company_id": company_id},
+                        )
+                        for soc in discovered_socials:
+                            await self.upsert_social_async(
+                                cur,
+                                CompanySocialCreate(
+                                    company_id=company_id,
+                                    platform=soc["platform"],
+                                    profile_url=soc["profile_url"],
+                                    handle=soc.get("handle"),
+                                ),
+                            )
+                        await self.upsert_enrichment_state_async(
+                            cur,
+                            CompanyEnrichmentStateCreate(
+                                company_id=company_id,
+                                status="ENRICHED",
+                                discovered_website=None,
+                                discovered_domain=None,
+                                emails_count=0,
+                                phones_count=0,
+                                socials_count=len(discovered_socials),
+                            ),
+                        )
+                        await conn.commit()
+                else:
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            """
+                            DELETE FROM company_contacts
+                            WHERE company_id = %(company_id)s
+                              AND (
+                                  source = 'WEBSITE_CRAWLER'
+                                  OR value LIKE '+971%'
+                                  OR value ILIKE '%elisstudio.com%'
+                                  OR value ILIKE '%mohammadii%'
+                              );
+                            """,
+                            {"company_id": company_id},
+                        )
+                        cur.execute(
+                            "DELETE FROM company_socials WHERE company_id = %(company_id)s;",
+                            {"company_id": company_id},
+                        )
+                        for soc in discovered_socials:
+                            self.upsert_social(
+                                cur,
+                                CompanySocialCreate(
+                                    company_id=company_id,
+                                    platform=soc["platform"],
+                                    profile_url=soc["profile_url"],
+                                    handle=soc.get("handle"),
+                                ),
+                            )
+                        self.upsert_enrichment_state(
+                            cur,
+                            CompanyEnrichmentStateCreate(
+                                company_id=company_id,
+                                status="ENRICHED",
+                                discovered_website=None,
+                                discovered_domain=None,
+                                emails_count=0,
+                                phones_count=0,
+                                socials_count=len(discovered_socials),
+                            ),
+                        )
+                        conn.commit()
+                return {"status": "ENRICHED", "emails": [], "phones": [], "socials": discovered_socials}
+
+            # If no website and no social profiles discovered
             if is_async:
                 async with conn.cursor() as cur:
                     await cur.execute(
                         """
                         DELETE FROM company_contacts
                         WHERE company_id = %(company_id)s
-                          AND source = 'WEBSITE_CRAWLER';
+                          AND (
+                              source = 'WEBSITE_CRAWLER'
+                              OR value LIKE '+971%'
+                              OR value ILIKE '%elisstudio.com%'
+                              OR value ILIKE '%mohammadii%'
+                          );
                         """,
                         {"company_id": company_id},
                     )
@@ -468,7 +567,7 @@ class EnrichmentPipeline:
                             company_id=company_id,
                             status="NOT_FOUND",
                             discovered_website=None,
-                            error_reason="No website URL discoverable for company",
+                            error_reason="No website URL or active social profile discoverable for company",
                         ),
                     )
                     await conn.commit()
@@ -478,7 +577,12 @@ class EnrichmentPipeline:
                         """
                         DELETE FROM company_contacts
                         WHERE company_id = %(company_id)s
-                          AND source = 'WEBSITE_CRAWLER';
+                          AND (
+                              source = 'WEBSITE_CRAWLER'
+                              OR value LIKE '+971%'
+                              OR value ILIKE '%elisstudio.com%'
+                              OR value ILIKE '%mohammadii%'
+                          );
                         """,
                         {"company_id": company_id},
                     )
@@ -495,7 +599,7 @@ class EnrichmentPipeline:
                             company_id=company_id,
                             status="NOT_FOUND",
                             discovered_website=None,
-                            error_reason="No website URL discoverable for company",
+                            error_reason="No website URL or active social profile discoverable for company",
                         ),
                     )
                     conn.commit()
@@ -509,6 +613,16 @@ class EnrichmentPipeline:
         socials = crawl_res.get("socials", [])
         domain = crawl_res.get("domain")
 
+        # If website crawl yielded no socials, complement with active social media discovery
+        if not socials:
+            discovered_socials = await self.extractor.discover_social_profiles_for_company(
+                company_name=name,
+                city=city,
+                country_code=country_code,
+            )
+            if discovered_socials:
+                socials.extend(discovered_socials)
+
         if is_async:
             async with conn.cursor() as cur:
                 # Clean up previous crawler contacts and socials before storing fresh crawl data
@@ -519,6 +633,9 @@ class EnrichmentPipeline:
                       AND (
                           (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
                           OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
+                          OR value LIKE '+971%'
+                          OR value ILIKE '%elisstudio.com%'
+                          OR value ILIKE '%mohammadii%'
                       );
                     """,
                     {"company_id": company_id, "target_website": target_website},
@@ -601,6 +718,9 @@ class EnrichmentPipeline:
                       AND (
                           (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
                           OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
+                          OR value LIKE '+971%'
+                          OR value ILIKE '%elisstudio.com%'
+                          OR value ILIKE '%mohammadii%'
                       );
                     """,
                     {"company_id": company_id, "target_website": target_website},

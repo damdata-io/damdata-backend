@@ -393,6 +393,20 @@ async def apply_migrations() -> None:
                    OR discovered_website ILIKE '%booksy.com%'
                    OR discovered_website ILIKE '%pb.pl%'
                    OR discovered_website ILIKE '%imsig.pl%';
+
+                DELETE FROM company_contacts
+                WHERE (source = 'WEBSITE_CRAWLER' OR source = 'CRAWLER')
+                  AND (
+                      value ILIKE '%elisstudio.com%'
+                      OR value ILIKE '%mohammadii%'
+                      OR value LIKE '+971%'
+                  );
+
+                UPDATE company_enrichment_state
+                SET discovered_website = NULL,
+                    discovered_domain = NULL,
+                    status = 'PENDING'
+                WHERE discovered_website ILIKE '%elisstudio.com%';
                 """
             )
 

@@ -400,6 +400,149 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
             )
         )
 
+    def test_17_normalize_phone_and_is_valid_phone_reject_foreign_numbers_for_pl(self):
+        """Verifies that foreign phone numbers (+971, +1, +44) are strictly rejected for Polish companies."""
+        # Foreign UAE numbers (like the false positive from Dubai)
+        self.assertIsNone(EnrichmentExtractor.normalize_phone("+971504226132", "PL"))
+        self.assertIsNone(EnrichmentExtractor.normalize_phone("+971 50 422 6132", "PL"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("+971504226132", "PL"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("+971 50 422 6132", "PL"))
+
+        # US and UK numbers
+        self.assertIsNone(EnrichmentExtractor.normalize_phone("+1 202 555 0123", "PL"))
+        self.assertIsNone(EnrichmentExtractor.normalize_phone("+44 20 7946 0912", "PL"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("+12025550123", "PL"))
+        self.assertFalse(EnrichmentExtractor.is_valid_phone_contact("+442079460912", "PL"))
+
+        # Valid Polish numbers must pass
+        self.assertEqual(EnrichmentExtractor.normalize_phone("+48 601 234 567", "PL"), ("+48601234567", "MOBILE"))
+        self.assertTrue(EnrichmentExtractor.is_valid_phone_contact("+48601234567", "PL"))
+
+    def test_18_is_candidate_content_relevant_rejects_foreign_domains_without_polish_grounding(self):
+        """Verifies candidate content relevance rejects foreign .com domains mentioning Dubai/UAE/US without Polish signals."""
+        dubai_html = """
+        <html>
+            <head><title>Elis Studio</title></head>
+            <body>
+                <h1>Elis Studio Interior Design</h1>
+                <p>Welcome to our luxury design studio in Dubai, UAE.</p>
+                <p>Contact: +971 50 422 6132 | info@elisstudio.com | Dubai, United Arab Emirates</p>
+            </body>
+        </html>
+        """
+        # Even though slug matches 'elisstudio', it MUST be rejected due to foreign indicators and zero Polish grounding
+        self.assertFalse(
+            EnrichmentExtractor.is_candidate_content_relevant(
+                candidate_url="https://elisstudio.com",
+                final_url="https://elisstudio.com",
+                html_text=dubai_html,
+                company_name="ELIS.STUDIO SP. Z O.O.",
+                city="Wrocław",
+                country_code="PL",
+            )
+        )
+
+        # Non-grounded generic .com without Polish indicators
+        generic_us_html = """
+        <html>
+            <head><title>Elis Studio</title></head>
+            <body>
+                <p>Photography studio based in New York, USA. Call us at +1 212 555 0199.</p>
+            </body>
+        </html>
+        """
+        self.assertFalse(
+            EnrichmentExtractor.is_candidate_content_relevant(
+                candidate_url="https://elisstudio.com",
+                final_url="https://elisstudio.com",
+                html_text=generic_us_html,
+                company_name="ELIS.STUDIO SP. Z O.O.",
+                city="Wrocław",
+                country_code="PL",
+            )
+        )
+
+    def test_19_is_candidate_content_relevant_accepts_grounded_com_domain(self):
+        """Verifies candidate content relevance accepts a .com domain with Polish grounding (city, NIP, +48, Poland)."""
+        grounded_html = """
+        <html>
+            <head><title>Pretius Software Sp. z o.o.</title></head>
+            <body>
+                <p>Pretius Software Sp. z o.o. - Software House in Poland.</p>
+                <p>Warszawa, ul. Prosta 20. NIP: 5252525252. Tel: +48 22 123 45 67</p>
+            </body>
+        </html>
+        """
+        self.assertTrue(
+            EnrichmentExtractor.is_candidate_content_relevant(
+                candidate_url="https://pretius.com",
+                final_url="https://pretius.com",
+                html_text=grounded_html,
+                company_name="PRETIUS SOFTWARE SP. Z O.O.",
+                city="Warszawa",
+                country_code="PL",
+            )
+        )
+
+    def test_20_generate_social_candidates(self):
+        """Verifies candidate handle generation for Instagram, Facebook, and LinkedIn."""
+        cands = EnrichmentExtractor.generate_social_candidates("ELIS.STUDIO SP. Z O.O.", city="Wrocław")
+        ig = cands["INSTAGRAM"]
+        fb = cands["FACEBOOK"]
+        li = cands["LINKEDIN"]
+
+        # Must generate the exact winning handles
+        self.assertIn("elis_studio_wro", ig)
+        self.assertIn("elis.studio.wro", fb)
+        self.assertIn("elis_studio_wroclaw", ig)
+        self.assertIn("elisstudio", ig)
+        self.assertIn("elis-studio", li)
+
+    async def test_21_probe_social_profile_validation(self):
+        """Verifies probe_social_profile parses OpenGraph tags and detects soft 404s."""
+        ig_html = """
+        <html>
+            <head>
+                <title>SALON KOSMETYCZNY WROCŁAW (@elis_studio_wro) • Instagram photos and videos</title>
+                <meta property="og:description" content="774 Followers, 4 Following, 70 Posts - SALON KOSMETYCZNY WROCŁAW (@elis_studio_wro)" />
+            </head>
+            <body>Instagram</body>
+        </html>
+        """
+        mock_resp = AsyncMock()
+        mock_resp.status_code = 200
+        mock_resp.text = ig_html
+
+        mock_client = AsyncMock()
+        mock_client.get.return_value = mock_resp
+
+        res = await EnrichmentExtractor.probe_social_profile(
+            platform="INSTAGRAM",
+            handle="elis_studio_wro",
+            company_name="ELIS.STUDIO SP. Z O.O.",
+            city="Wrocław",
+            client=mock_client,
+        )
+        self.assertIsNotNone(res)
+        self.assertEqual(res["platform"], "INSTAGRAM")
+        self.assertEqual(res["handle"], "@elis_studio_wro")
+        self.assertIn("SALON KOSMETYCZNY", res["title"])
+
+        # Verify soft 404 (non-existent account)
+        mock_404_resp = AsyncMock()
+        mock_404_resp.status_code = 200
+        mock_404_resp.text = "<html><head><title>Instagram</title></head><body>Login</body></html>"
+        mock_client.get.return_value = mock_404_resp
+
+        res_404 = await EnrichmentExtractor.probe_social_profile(
+            platform="INSTAGRAM",
+            handle="nonexistent12345",
+            company_name="ELIS.STUDIO SP. Z O.O.",
+            city="Wrocław",
+            client=mock_client,
+        )
+        self.assertIsNone(res_404)
+
 
 if __name__ == "__main__":
     unittest.main()
