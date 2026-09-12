@@ -91,6 +91,23 @@ When adding new registers (e.g. ARES for CZ, RPO for SK, NAV for HU, Sudski for 
 - **Row-Level Locking (`FOR UPDATE`):** When checking and updating usage quotas (e.g. `check_and_increment_export_quota`), always use `SELECT ... FOR UPDATE` to avoid concurrent TOCTOU race conditions.
 - **Wildcard DoS Protection:** Always escape `LIKE` / `ILIKE` metacharacters (`\`, `%`, `_`) via `_escape_like()` for any user-provided string filter on large database tables.
 
+### J. Reverse Proxy & Automatic HTTPS Standard (Caddy-Only)
+- **STRICTLY Caddy 2 (Never Nginx, Apache, or manual Certbot):**
+  - Use Caddy 2 as the host reverse proxy on Hetzner VPS (`/etc/caddy/Caddyfile` managed via [`scripts/Caddyfile`](file:///Users/koloseki/PycharmProjects/damdata/scripts/Caddyfile)).
+  - **Never** install or configure Nginx or Certbot. Caddy handles automatic certificate provisioning and renewal via ACME (Let's Encrypt / ZeroSSL) with HTTP/3 & HTTP/2 enabled by default and zero renewal cron maintenance.
+  - Reverse proxy routing:
+    - `api.damdata.io` ➔ `127.0.0.1:8000` (Production FastAPI stack)
+    - `dev-api.damdata.io` ➔ `127.0.0.1:8001` (Development / Staging FastAPI stack)
+
+### K. Multi-Environment & DEV/PROD Isolation Standard
+- **Two Separate Docker Stacks:**
+  - **PROD:** [`docker-compose.yml`](file:///Users/koloseki/PycharmProjects/damdata/docker-compose.yml) (API on port `8000`, PostgreSQL on port `5432`, Redis on `6379`, volumes `pgdata`, `pgbackup`). Database name: `damdata`. Live Stripe keys (`sk_live_...`).
+  - **DEV / Staging:** [`docker-compose.dev.yml`](file:///Users/koloseki/PycharmProjects/damdata/docker-compose.dev.yml) (API on port `8001`, PostgreSQL on port `5433`, Redis on `6380`, volume `pgdata_dev`). Database name: `damdata_dev`. Test Stripe keys (`sk_test_...`).
+  - **Zero Data Leakage:** Development migrations, wipes, and crawler test runs MUST NEVER connect to the production PostgreSQL instance or volume.
+  - **CI/CD Automated Deployment:**
+    - Pushing to `main` deploys PROD stack via [`.github/workflows/deploy.yml`](file:///Users/koloseki/PycharmProjects/damdata/.github/workflows/deploy.yml) (`/root/damdata`).
+    - Pushing to `dev` deploys DEV stack via [`.github/workflows/deploy-dev.yml`](file:///Users/koloseki/PycharmProjects/damdata/.github/workflows/deploy-dev.yml) (`/root/damdata-dev`).
+
 ---
 
 ## 📂 3. Directory Layout & Responsibilities
@@ -134,12 +151,13 @@ damdata/
 │   ├── init_db.py           # Database schema initialization script
 │   └── deduplicate.py       # Cross-register entity resolution & deduplication
 │
-├── tests/                   # Complete automated test suite (175 tests)
-├── scripts/                 # CI/CD & Deployment automations (Slack deploy notifier)
-├── .github/workflows/       # CI/CD Workflows (Lint, Security, DB Tests, CD Deploy)
+├── tests/                   # Complete automated test suite (189 tests)
+├── scripts/                 # CI/CD & Deployment automations (Slack deploy notifier, Caddyfile)
+├── .github/workflows/       # CI/CD Workflows (Lint, Security, DB Tests, CD Deploy Prod & Dev)
 ├── scheduler.py             # 24/7 background scheduler with shared async connection pool
 ├── manage_keys.py           # CLI tool for managing API keys (create, list, revoke)
-└── docker-compose.yml       # Production stack: PostgreSQL 18, Redis 7, FastAPI (2 workers), Backups, Scheduler
+├── docker-compose.yml       # Production stack: PostgreSQL 18, Redis 7, FastAPI (2 workers), Backups, Scheduler
+└── docker-compose.dev.yml   # Development stack: PostgreSQL 18, Redis 7, FastAPI (1 worker), Scheduler (isolated)
 ```
 
 ---
@@ -156,7 +174,7 @@ Before committing or concluding any AI task, **ALL of the following checks must 
 # 2. Static Application Security Testing (SAST)
 .venv/bin/bandit -r . -x ./tests,./.venv -ll
 
-# 3. Complete Test Suite (Unit, Integration & API - 175 tests)
+# 3. Complete Test Suite (Unit, Integration & API - 189 tests)
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
