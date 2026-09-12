@@ -656,11 +656,8 @@ async def get_company_by_tax_id(
             c_val = cr[1]
             c_source = cr[3]
 
-            if c_type == "EMAIL":
-                if not EnrichmentExtractor.clean_and_classify_email(c_val):
-                    continue
-                if "mohammadii" in c_val.lower() or "elisstudio.com" in c_val.lower():
-                    continue
+            if c_type == "EMAIL" and not EnrichmentExtractor.clean_and_classify_email(c_val):
+                continue
             if c_type == "WEBSITE":
                 if is_aggregator_or_directory_domain(c_val):
                     continue
@@ -668,8 +665,6 @@ async def get_company_by_tax_id(
                 if c_source == "WEBSITE_CRAWLER" and (comp_row[1] or "PL") == "PL":
                     val_lower = c_val.lower()
                     if any(f in val_lower for f in ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", "/de/")):
-                        continue
-                    if "elisstudio.com" in val_lower:
                         continue
             if c_type in ("PHONE", "MOBILE") and not EnrichmentExtractor.is_valid_phone_contact(
                 c_val, country_code=comp_row[1] or "PL"
@@ -719,9 +714,6 @@ async def get_company_by_tax_id(
             if enrich_website and (comp_row[1] or "PL") == "PL":
                 val_lower = enrich_website.lower()
                 if any(f in val_lower for f in ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", "/de/")):
-                    enrich_website = None
-                    enrich_domain = None
-                if "elisstudio.com" in val_lower:
                     enrich_website = None
                     enrich_domain = None
             enrichment = CompanyEnrichmentSummary(

@@ -453,17 +453,12 @@ class EnrichmentPipeline:
             if discovered_socials:
                 if is_async:
                     async with conn.cursor() as cur:
-                        # Clean up previous crawler contacts & dirty foreign contacts
+                        # Clean up previous crawler contacts
                         await cur.execute(
                             """
                             DELETE FROM company_contacts
                             WHERE company_id = %(company_id)s
-                              AND (
-                                  source = 'WEBSITE_CRAWLER'
-                                  OR value LIKE '+971%%'
-                                  OR value ILIKE '%%elisstudio.com%%'
-                                  OR value ILIKE '%%mohammadii%%'
-                              );
+                              AND source = 'WEBSITE_CRAWLER';
                             """,
                             {"company_id": company_id},
                         )
@@ -500,12 +495,7 @@ class EnrichmentPipeline:
                             """
                             DELETE FROM company_contacts
                             WHERE company_id = %(company_id)s
-                              AND (
-                                  source = 'WEBSITE_CRAWLER'
-                                  OR value LIKE '+971%%'
-                                  OR value ILIKE '%%elisstudio.com%%'
-                                  OR value ILIKE '%%mohammadii%%'
-                              );
+                              AND source = 'WEBSITE_CRAWLER';
                             """,
                             {"company_id": company_id},
                         )
@@ -545,12 +535,7 @@ class EnrichmentPipeline:
                         """
                         DELETE FROM company_contacts
                         WHERE company_id = %(company_id)s
-                          AND (
-                              source = 'WEBSITE_CRAWLER'
-                              OR value LIKE '+971%%'
-                              OR value ILIKE '%%elisstudio.com%%'
-                              OR value ILIKE '%%mohammadii%%'
-                          );
+                          AND source = 'WEBSITE_CRAWLER';
                         """,
                         {"company_id": company_id},
                     )
@@ -577,12 +562,7 @@ class EnrichmentPipeline:
                         """
                         DELETE FROM company_contacts
                         WHERE company_id = %(company_id)s
-                          AND (
-                              source = 'WEBSITE_CRAWLER'
-                              OR value LIKE '+971%%'
-                              OR value ILIKE '%%elisstudio.com%%'
-                              OR value ILIKE '%%mohammadii%%'
-                          );
+                          AND source = 'WEBSITE_CRAWLER';
                         """,
                         {"company_id": company_id},
                     )
@@ -633,9 +613,6 @@ class EnrichmentPipeline:
                       AND (
                           (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
                           OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
-                          OR value LIKE '+971%%'
-                          OR value ILIKE '%%elisstudio.com%%'
-                          OR value ILIKE '%%mohammadii%%'
                       );
                     """,
                     {"company_id": company_id, "target_website": target_website},
@@ -718,9 +695,6 @@ class EnrichmentPipeline:
                       AND (
                           (source = 'WEBSITE_CRAWLER' AND (contact_type != 'WEBSITE' OR value != %(target_website)s))
                           OR value IN ('+48230483254', '+48464360883', '230483254', '464360883')
-                          OR value LIKE '+971%%'
-                          OR value ILIKE '%%elisstudio.com%%'
-                          OR value ILIKE '%%mohammadii%%'
                       );
                     """,
                     {"company_id": company_id, "target_website": target_website},
