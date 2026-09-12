@@ -1,0 +1,30 @@
+# ==============================================================================
+# DamData - Caddy Reverse Proxy & Automatic HTTPS Configuration
+# ==============================================================================
+# Caddy automatically provisions and renews SSL certificates (Let's Encrypt / ZeroSSL)
+# and enables HTTP/3 + HTTP/2 by default without any external tools like Certbot!
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# 1. Production API: api.damdata.io -> Port 8000
+# ------------------------------------------------------------------------------
+api.damdata.io {
+    reverse_proxy 127.0.0.1:8000 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
+
+# ------------------------------------------------------------------------------
+# 2. Development / Staging API: dev-api.damdata.io -> Port 8001
+# ------------------------------------------------------------------------------
+dev-api.damdata.io {
+    reverse_proxy 127.0.0.1:8001 {
+        header_up Host {host}
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-For {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
