@@ -74,17 +74,18 @@ class StripeClient:
         interval: str = "monthly",
         customer_id: str | None = None,
         locale: str = "pl",
+        frontend_url: str | None = None,
     ) -> str:
         """
         Creates a Stripe Checkout session with Cards, Apple Pay, and Google Pay.
         """
-        redirect_url = f"{self.settings.FRONTEND_URL}/dashboard/billing?success=true&plan={plan.lower()}"
+        base_url = (frontend_url or self.settings.FRONTEND_URL).rstrip("/")
+        redirect_url = f"{base_url}/dashboard/billing?success=true&plan={plan.lower()}"
 
         if not self.is_configured:
             logger.info("ℹ️ [Stripe] Using Sandbox Simulation checkout for user %s (%s)", user_id, plan)
             return (
-                f"{self.settings.FRONTEND_URL}/dashboard/billing?sandbox=true&user_id={user_id}"
-                f"&plan={plan.upper()}&interval={interval}"
+                f"{base_url}/dashboard/billing?sandbox=true&user_id={user_id}&plan={plan.upper()}&interval={interval}"
             )
 
         stripe.api_key = self.secret_key
@@ -99,8 +100,8 @@ class StripeClient:
             "mode": "subscription",
             "locale": stripe_locale,
             "line_items": line_items,
-            "success_url": f"{self.settings.FRONTEND_URL}/dashboard/billing?success=true&session_id={{CHECKOUT_SESSION_ID}}",
-            "cancel_url": f"{self.settings.FRONTEND_URL}/dashboard/billing?canceled=true",
+            "success_url": f"{base_url}/dashboard/billing?success=true&session_id={{CHECKOUT_SESSION_ID}}",
+            "cancel_url": f"{base_url}/dashboard/billing?canceled=true",
             "client_reference_id": str(user_id),
             "metadata": {
                 "user_id": str(user_id),
@@ -132,23 +133,23 @@ class StripeClient:
             logger.error("❌ [Stripe Checkout] Failed to create session: %s", e)
             return redirect_url
 
-    async def create_customer_portal_session(self, customer_id: str | None) -> str:
+    async def create_customer_portal_session(self, customer_id: str | None, return_url: str | None = None) -> str:
         """Creates a Stripe Billing Customer Portal session for invoices and payment method management."""
-        return_url = f"{self.settings.FRONTEND_URL}/dashboard/billing"
+        target_return_url = (return_url or f"{self.settings.FRONTEND_URL}/dashboard/billing").rstrip("/")
 
         if not self.is_configured or not customer_id:
-            return return_url
+            return target_return_url
 
         stripe.api_key = self.secret_key
         try:
             portal_session = stripe.billing_portal.Session.create(
                 customer=customer_id,
-                return_url=return_url,
+                return_url=target_return_url,
             )
             return portal_session.url
         except Exception as e:
             logger.error("❌ [Stripe Portal] Failed to create portal session: %s", e)
-            return return_url
+            return target_return_url
 
     def construct_webhook_event(self, payload_bytes: bytes, sig_header: str | None) -> stripe.Event | dict[str, Any]:
         """

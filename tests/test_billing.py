@@ -108,6 +108,23 @@ class TestStripeBilling(unittest.TestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("not configured", response.json()["detail"])
 
+    @patch("api.routes.v1.billing.stripe_client.create_checkout_session")
+    def test_01d_create_checkout_session_origin_header(self, mock_create):
+        """Verifies origin header matching CORS_ORIGINS is passed to stripe_client."""
+        mock_create.return_value = "https://checkout.stripe.com/c/pay_test"
+        response = self.client.post(
+            "/api/v1/billing/checkout",
+            json={"plan": "PRO", "interval": "monthly"},
+            headers={
+                "Authorization": "Bearer mock_jwt_token",
+                "Origin": "https://damdata.io",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        mock_create.assert_called_once()
+        _, kwargs = mock_create.call_args
+        self.assertEqual(kwargs.get("frontend_url"), "https://damdata.io")
+
     def test_02_get_billing_status(self):
         """Verifies retrieving current user subscription status and rate limits."""
         mock_cursor = AsyncMock()

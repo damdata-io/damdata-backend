@@ -26,6 +26,26 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/billing", tags=["Billing & Subscriptions"])
 
 
+def _resolve_frontend_url(request: Request) -> str | None:
+    """
+    Extracts origin from request header if present and matching configured CORS_ORIGINS.
+    Allows seamless dev/staging/prod checkout return URLs.
+    """
+    origin = request.headers.get("origin") or request.headers.get("referer")
+    if not origin:
+        return None
+    from urllib.parse import urlparse
+
+    parsed = urlparse(origin)
+    if not parsed.scheme or not parsed.netloc:
+        return None
+    origin_base = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+    allowed_origins = [o.rstrip("/") for o in get_settings().CORS_ORIGINS]
+    if origin_base in allowed_origins:
+        return origin_base
+    return None
+
+
 @router.post(
     "/checkout",
     response_model=CheckoutResponse,
@@ -35,6 +55,7 @@ async def create_checkout_session(
     payload: CheckoutRequest,
     current_user: Annotated[UserProfileResponse, Depends(get_current_user)],
     db: Annotated[AsyncConnection, Depends(get_db)],
+    request: Request,
 ) -> CheckoutResponse:
     """
     Generates a secure, hosted Stripe Checkout URL for Pro or Basic subscription.
@@ -54,6 +75,7 @@ async def create_checkout_session(
         row = await cur.fetchone()
 
     customer_id = row[0] if row else None
+    frontend_url = _resolve_frontend_url(request)
 
     try:
         checkout_url = await stripe_client.create_checkout_session(
@@ -64,6 +86,7 @@ async def create_checkout_session(
             interval=payload.interval,
             customer_id=customer_id,
             locale=payload.locale or "pl",
+            frontend_url=frontend_url,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -81,6 +104,7 @@ async def create_checkout_session(
 async def get_customer_portal(
     current_user: Annotated[UserProfileResponse, Depends(get_current_user)],
     db: Annotated[AsyncConnection, Depends(get_db)],
+    request: Request,
 ) -> PortalResponse:
     """Returns Stripe Customer Portal URL for managing payment methods and downloading VAT invoices."""
     async with db.cursor() as cur:
@@ -91,8 +115,10 @@ async def get_customer_portal(
         row = await cur.fetchone()
 
     customer_id = row[0] if row else None
+    frontend_url = _resolve_frontend_url(request)
+    return_url = f"{frontend_url}/dashboard/billing" if frontend_url else None
 
-    portal_url = await stripe_client.create_customer_portal_session(customer_id=customer_id)
+    portal_url = await stripe_client.create_customer_portal_session(customer_id=customer_id, return_url=return_url)
     return PortalResponse(portal_url=portal_url or "/dashboard/billing")
 
 
