@@ -424,22 +424,54 @@ class EnrichmentPipeline:
         if not target_website:
             if is_async:
                 async with conn.cursor() as cur:
+                    await cur.execute(
+                        """
+                        DELETE FROM company_contacts
+                        WHERE company_id = %(company_id)s
+                          AND source = 'WEBSITE_CRAWLER';
+                        """,
+                        {"company_id": company_id},
+                    )
+                    await cur.execute(
+                        """
+                        DELETE FROM company_socials
+                        WHERE company_id = %(company_id)s;
+                        """,
+                        {"company_id": company_id},
+                    )
                     await self.upsert_enrichment_state_async(
                         cur,
                         CompanyEnrichmentStateCreate(
                             company_id=company_id,
                             status="NOT_FOUND",
+                            discovered_website=None,
                             error_reason="No website URL discoverable for company",
                         ),
                     )
                     await conn.commit()
             else:
                 with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        DELETE FROM company_contacts
+                        WHERE company_id = %(company_id)s
+                          AND source = 'WEBSITE_CRAWLER';
+                        """,
+                        {"company_id": company_id},
+                    )
+                    cur.execute(
+                        """
+                        DELETE FROM company_socials
+                        WHERE company_id = %(company_id)s;
+                        """,
+                        {"company_id": company_id},
+                    )
                     self.upsert_enrichment_state(
                         cur,
                         CompanyEnrichmentStateCreate(
                             company_id=company_id,
                             status="NOT_FOUND",
+                            discovered_website=None,
                             error_reason="No website URL discoverable for company",
                         ),
                     )

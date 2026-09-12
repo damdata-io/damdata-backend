@@ -265,6 +265,18 @@ AGGREGATOR_AND_DIRECTORY_DOMAINS = {
     "favore.pl",
     "oferteo.pl",
     "fixly.pl",
+    "pb.pl",
+    "monitorfirm.pb.pl",
+    "imsig.pl",
+    "coig.com.pl",
+    "booksy.com",
+    "znanylekarz.pl",
+    "rejestr-firm.pl",
+    "katalog-firm.pl",
+    "polskie-firmy.pl",
+    "dane-firm.pl",
+    "infor.pl",
+    "parkiet.com",
     # Official government registers
     "ceidg.gov.pl",
     "ekrs.ms.gov.pl",
@@ -693,20 +705,23 @@ class EnrichmentExtractor:
 
         distinctive_words = [w for w in words if w not in GENERIC_COMPANY_WORDS]
 
-        slugs: list[str] = []
-
-        # 1. Distinctive root brand (e.g. "PRETIUS" from "PRETIUS SOFTWARE")
-        if distinctive_words and len(distinctive_words) < len(words) and len("".join(distinctive_words)) >= 3:
-            slugs.append("".join(distinctive_words).lower())
-            if len(distinctive_words) > 1:
-                slugs.append("-".join(distinctive_words).lower())
-
-        # 2. Full company name slugs
+        # 1. Full company name slugs (ALWAYS HIGHEST PRIORITY!)
         slug_joined = "".join(words).lower()
         slug_hyphen = "-".join(words).lower()
-        slugs.append(slug_joined)
+        slugs = [slug_joined]
         if slug_hyphen != slug_joined and len(words) <= 3:
             slugs.append(slug_hyphen)
+
+        # 2. Distinctive root brand slugs (Only if long enough)
+        if distinctive_words and len(distinctive_words) < len(words):
+            joined_distinct = "".join(distinctive_words).lower()
+            # If only 1 distinctive word remains, require at least 6 characters (e.g. PRETIUS, MODERN)
+            # to prevent short 3-5 letter generic/international collisions (e.g. ELIS, FOX, ALFA)
+            min_len = 6 if len(distinctive_words) == 1 else 5
+            if len(joined_distinct) >= min_len:
+                slugs.append(joined_distinct)
+                if len(distinctive_words) > 1:
+                    slugs.append("-".join(distinctive_words).lower())
 
         # Country TLD priorities: .pl and .com are dominant for PL businesses
         tlds = (
@@ -717,6 +732,7 @@ class EnrichmentExtractor:
         # Priority 1: Top TLDs (.pl / .com) for all candidate slugs
         for s in slugs:
             candidates.append(f"https://{s}{tlds[0]}")
+        for s in slugs:
             if len(tlds) > 1:
                 candidates.append(f"https://{s}{tlds[1]}")
 
@@ -782,6 +798,71 @@ class EnrichmentExtractor:
         return None
 
     @classmethod
+    def is_candidate_content_relevant(
+        cls,
+        candidate_url: str,
+        final_url: str,
+        html_text: str,
+        company_name: str,
+        city: str | None = None,
+        country_code: str = "PL",
+    ) -> bool:
+        """
+        Validates whether a probed website genuinely corresponds to the target company,
+        preventing false positives with large multinational corporations, foreign redirects,
+        or unrelated domain squatters.
+        """
+        final_lower = final_url.lower()
+        text_lower = (html_text[:25000] if html_text else "").lower()
+
+        # Reject foreign regional redirects for PL companies (e.g. de.elis.com/de, fr.company.fr)
+        if country_code == "PL":
+            foreign_indicators = ("de.", "fr.", "it.", "es.", "nl.", "cz.", "sk.", ".de/", ".fr/", "/de/", "/fr/")
+            for foreign_indicator in foreign_indicators:
+                if foreign_indicator in final_lower and "polska" not in text_lower and "poland" not in text_lower:
+                    return False
+
+        # Clean company name
+        name_clean = cls.clean_company_brand(company_name).upper()
+        for k, v in {
+            "Ą": "A",
+            "Ć": "C",
+            "Ę": "E",
+            "Ł": "L",
+            "Ń": "N",
+            "Ó": "O",
+            "Ś": "S",
+            "Ź": "Z",
+            "Ż": "Z",
+        }.items():
+            name_clean = name_clean.replace(k, v)
+        words = [w.lower() for w in re.split(r"[^A-Z0-9]+", name_clean) if len(w) >= 3]
+
+        if not words:
+            return True
+
+        full_slug = "".join(words)
+        full_hyphen = "-".join(words)
+        # If the domain itself directly matches the full company name (e.g. elisstudio.pl, pretiussoftware.pl)
+        if full_slug in final_lower or full_hyphen in final_lower:
+            return True
+
+        # If domain is shortened/stripped (e.g. elis.com vs ELIS STUDIO):
+        # Webpage content MUST contain the full brand phrase or at least 2 brand words
+        if len(words) >= 2:
+            full_brand_phrase = " ".join(words)
+            if full_brand_phrase in text_lower or full_hyphen in text_lower or ".".join(words) in text_lower:
+                return True
+            matched_words = [w for w in words if w in text_lower]
+            if len(matched_words) >= 2:
+                return True
+            # If city matches and primary word matches
+            return bool(city and city.lower() in text_lower and words[0] in text_lower)
+
+        # Single word company: must appear in body/title
+        return words[0] in text_lower
+
+    @classmethod
     async def discover_website_for_company(
         cls,
         company_name: str,
@@ -805,8 +886,8 @@ class EnrichmentExtractor:
                 try:
                     r = await client.get(cand, headers={"User-Agent": "Mozilla/5.0"})
                     if r.status_code < 400 and not is_aggregator_or_directory_domain(str(r.url)):
-                        body_sample = r.text[:2000].lower()
-                        if not any(
+                        body_sample = r.text[:25000].lower()
+                        is_parked = any(
                             park in body_sample
                             for park in (
                                 "kup tę domenę",
@@ -816,6 +897,14 @@ class EnrichmentExtractor:
                                 "afternic",
                                 "dan.com",
                             )
+                        )
+                        if not is_parked and cls.is_candidate_content_relevant(
+                            candidate_url=cand,
+                            final_url=str(r.url),
+                            html_text=r.text,
+                            company_name=company_name,
+                            city=city,
+                            country_code=country_code,
                         ):
                             return str(r.url).rstrip("/")
                 except Exception:
@@ -824,7 +913,19 @@ class EnrichmentExtractor:
             # 2. Search engine discovery fallback
             ddg = await cls.search_duckduckgo_for_website(company_name, city=city, client=client)
             if ddg and not is_aggregator_or_directory_domain(ddg):
-                return ddg
+                try:
+                    r = await client.get(ddg, headers={"User-Agent": "Mozilla/5.0"})
+                    if r.status_code < 400 and cls.is_candidate_content_relevant(
+                        candidate_url=ddg,
+                        final_url=str(r.url),
+                        html_text=r.text,
+                        company_name=company_name,
+                        city=city,
+                        country_code=country_code,
+                    ):
+                        return str(r.url).rstrip("/")
+                except Exception:
+                    pass
         finally:
             if close_client:
                 await client.aclose()

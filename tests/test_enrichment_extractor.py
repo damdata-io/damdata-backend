@@ -181,15 +181,15 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         mock_client = AsyncMock()
         mock_resp = AsyncMock()
         mock_resp.status_code = 200
-        mock_resp.url = "https://pet.pl"
-        mock_resp.text = "Witamy na oficjalnej stronie firmy"
+        mock_resp.url = "https://petproject.pl"
+        mock_resp.text = "Witamy na oficjalnej stronie firmy Pet Project"
         mock_client.get.return_value = mock_resp
 
         discovered = await EnrichmentExtractor.discover_website_for_company(
             "PET PROJECT SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
             client=mock_client,
         )
-        self.assertEqual(discovered, "https://pet.pl")
+        self.assertEqual(discovered, "https://petproject.pl")
 
     def test_09_is_aggregator_or_directory_domain(self):
         """Verifies that SEO catalogs, registries, and aggregator portals are correctly flagged."""
@@ -345,6 +345,60 @@ class TestEnrichmentExtractor(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(EnrichmentExtractor.is_valid_phone_contact("+48666038971"))
         self.assertTrue(EnrichmentExtractor.is_valid_phone_contact("+48225001234"))
         self.assertTrue(EnrichmentExtractor.is_valid_phone_contact("601234567"))
+
+    def test_15_generate_domain_candidates_prevents_short_brand_collisions(self):
+        """Verifies candidate generation avoids short stripped brand collisions like ELIS from ELIS.STUDIO."""
+        candidates = EnrichmentExtractor.generate_domain_candidates("ELIS.STUDIO SP. Z O.O.", country_code="PL")
+        # Full brand slugs must be present
+        self.assertIn("https://elisstudio.pl", candidates)
+        self.assertIn("https://elis-studio.pl", candidates)
+        # Short stripped collision (elis.pl / elis.com) must NOT be generated
+        self.assertNotIn("https://elis.pl", candidates)
+        self.assertNotIn("https://elis.com", candidates)
+
+        # But longer brands like PRETIUS (7 chars) from PRETIUS SOFTWARE should allow root slug
+        pretius_cands = EnrichmentExtractor.generate_domain_candidates("PRETIUS SOFTWARE SP. Z O.O.", country_code="PL")
+        self.assertIn("https://pretiussoftware.pl", pretius_cands)
+        self.assertIn("https://pretius.pl", pretius_cands)
+        self.assertIn("https://pretius.com", pretius_cands)
+
+    def test_16_is_candidate_content_relevant_rejects_foreign_redirects_and_unrelated_multinationals(self):
+        """Verifies candidate content relevance prevents assigning unrelated foreign websites."""
+        # Case 1: Foreign redirect without Polish context (e.g. German laundry corporate site for Polish hair salon)
+        self.assertFalse(
+            EnrichmentExtractor.is_candidate_content_relevant(
+                candidate_url="https://elis.com",
+                final_url="https://de.elis.com/de",
+                html_text="<html><body>Willkommen bei Elis Deutschland. Wäscheservice und Arbeitskleidung.</body></html>",
+                company_name="ELIS.STUDIO SP. Z O.O.",
+                city="Wrocław",
+                country_code="PL",
+            )
+        )
+
+        # Case 2: Matching full brand slug directly in domain
+        self.assertTrue(
+            EnrichmentExtractor.is_candidate_content_relevant(
+                candidate_url="https://elisstudio.pl",
+                final_url="https://elisstudio.pl",
+                html_text="<html><body>Studio Urody Wrocław</body></html>",
+                company_name="ELIS.STUDIO SP. Z O.O.",
+                city="Wrocław",
+                country_code="PL",
+            )
+        )
+
+        # Case 3: Probing root brand where page content contains full brand phrase
+        self.assertTrue(
+            EnrichmentExtractor.is_candidate_content_relevant(
+                candidate_url="https://pretius.com",
+                final_url="https://pretius.com",
+                html_text="<html><body>Pretius Software Sp. z o.o. IT Consulting in Warszawa</body></html>",
+                company_name="PRETIUS SOFTWARE SP. Z O.O.",
+                city="Warszawa",
+                country_code="PL",
+            )
+        )
 
 
 if __name__ == "__main__":

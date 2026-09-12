@@ -227,3 +227,6 @@ __marimo__/
 # Wallos expense tracker local data
 wallos_data/
 
+# Local design assets
+assets/
+
