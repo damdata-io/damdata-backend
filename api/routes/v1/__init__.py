@@ -60,5 +60,10 @@ async def v1_root():
             "leads": f"{settings.API_V1_STR}/leads",
             "companies": f"{settings.API_V1_STR}/companies",
             "webhooks": f"{settings.API_V1_STR}/webhooks",
+            "alerts": f"{settings.API_V1_STR}/alerts",
+            "auth": f"{settings.API_V1_STR}/auth",
+            "billing": f"{settings.API_V1_STR}/billing",
+            "support": f"{settings.API_V1_STR}/support",
+            "newsletter": f"{settings.API_V1_STR}/newsletter",
         },
     }

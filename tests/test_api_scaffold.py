@@ -42,6 +42,11 @@ class TestApiScaffold(unittest.TestCase):
         self.assertEqual(data["version"], "1.0.0")
         self.assertIn("endpoints", data)
         self.assertEqual(data["endpoints"]["health"], "/healthz")
+        self.assertEqual(data["endpoints"]["auth"], "/api/v1/auth")
+        self.assertEqual(data["endpoints"]["billing"], "/api/v1/billing")
+        self.assertEqual(data["endpoints"]["alerts"], "/api/v1/alerts")
+        self.assertEqual(data["endpoints"]["support"], "/api/v1/support")
+        self.assertEqual(data["endpoints"]["newsletter"], "/api/v1/newsletter")
 
     @patch("api.routes.health.check_db_health")
     def test_04_healthz_healthy_db(self, mock_check_db):
