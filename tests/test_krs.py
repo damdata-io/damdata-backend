@@ -115,6 +115,19 @@ class TestKrsModelNormalization(unittest.TestCase):
         self.assertEqual(payload.industries[2].code, "70.22")
         self.assertFalse(payload.industries[2].is_main)
 
+    def test_future_registration_date_anomaly_falls_back_to_statute(self):
+        """Verifies that an erroneous future registration date (e.g. 2099-09-25) in KRS falls back to statute date."""
+        import copy
+
+        sample = copy.deepcopy(SAMPLE_SP_Z_OO_JSON)
+        sample["naglowekA"]["dataRejestracjiWKRS"] = "25.09.2099"
+        sample["dane"]["dzial1"]["umowaStatut"] = {
+            "informacjaOZawarciuZmianieUmowyStatutu": [{"zawarcieZmianaUmowyStatutu": "24.04.2024"}]
+        }
+        odpis = KrsRawOdpis(**sample)
+        payload = odpis.to_normalized_payload(sample)
+        self.assertEqual(payload.company.registration_date, date(2024, 4, 24))
+
     def test_parse_sample_sp_z_oo_without_raw_dict(self):
         """Verifies to_normalized_payload defaults raw_dict to model_dump() when omitted."""
         odpis = KrsRawOdpis(**SAMPLE_SP_Z_OO_JSON)

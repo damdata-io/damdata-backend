@@ -218,32 +218,33 @@ class KrsRawOdpis(BaseModel):
             if not d_str:
                 return None
             clean_str = d_str.strip()[:10]
-            # Try DD.MM.YYYY
-            try:
-                return datetime.strptime(clean_str, "%d.%m.%Y").date()
-            except (ValueError, TypeError):
-                pass
-            # Try YYYY-MM-DD
-            try:
-                return datetime.strptime(clean_str, "%Y-%m-%d").date()
-            except (ValueError, TypeError):
-                return None
+            for fmt in ("%d.%m.%Y", "%d-%m-%Y", "%Y-%m-%d"):
+                try:
+                    return datetime.strptime(clean_str, fmt).date()
+                except (ValueError, TypeError):
+                    pass
+            return None
 
-        # Prioritize true court registration date
+        today = date.today()
+
+        # Check statute / notarial deed date from umowaStatut
+        statute_date = None
+        if dzial1.umowaStatut:
+            import re
+
+            m = re.search(r"\b(\d{2}[.-]\d{2}[.-]\d{4})\b", str(dzial1.umowaStatut))
+            if m:
+                statute_date = parse_date(m.group(1))
+
+        # Prioritize true court registration date, but sanitize against future date anomalies
         reg_krs_str = naglowek.dataRejestracjiWKRS or (raw_dict.get("naglowekA") or {}).get("dataRejestracjiWKRS")
         reg_date = parse_date(reg_krs_str)
 
-        # Fallback to notarial deed / statute date if court registration is missing
-        if not reg_date and dzial1.umowaStatut:
-            import re
-
-            m = re.search(r"\b(\d{2}\.\d{2}\.\d{4})\b", str(dzial1.umowaStatut))
-            if m:
-                reg_date = parse_date(m.group(1))
-
-        # Final fallback if no registration date is available
-        if not reg_date:
-            reg_date = parse_date(naglowek.stanZDnia) or date.today()
+        # Sanity check: court registration date can NEVER be in the future
+        if reg_date and reg_date > today:
+            reg_date = statute_date if (statute_date and statute_date <= today) else today
+        elif not reg_date:
+            reg_date = statute_date or parse_date(naglowek.stanZDnia) or today
 
         start_date = reg_date
 

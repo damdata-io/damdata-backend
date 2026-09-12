@@ -55,16 +55,24 @@ async def _upsert_company_payload_async(
             reg_id = COALESCE(EXCLUDED.reg_id, companies.reg_id),
             court_id = COALESCE(EXCLUDED.court_id, companies.court_id),
             vat_id = COALESCE(EXCLUDED.vat_id, companies.vat_id),
-            registration_date = COALESCE(
-                LEAST(companies.registration_date, EXCLUDED.registration_date),
-                companies.registration_date,
-                EXCLUDED.registration_date
-            ),
-            start_date = COALESCE(
-                LEAST(companies.start_date, EXCLUDED.start_date),
-                companies.start_date,
-                EXCLUDED.start_date
-            ),
+            registration_date = CASE
+                WHEN EXCLUDED.registration_date IS NOT NULL AND EXCLUDED.registration_date <= CURRENT_DATE
+                     AND (companies.registration_date IS NULL OR companies.registration_date > CURRENT_DATE)
+                     THEN EXCLUDED.registration_date
+                WHEN companies.registration_date IS NOT NULL AND companies.registration_date <= CURRENT_DATE
+                     AND EXCLUDED.registration_date IS NOT NULL AND EXCLUDED.registration_date <= CURRENT_DATE
+                     THEN LEAST(companies.registration_date, EXCLUDED.registration_date)
+                ELSE COALESCE(EXCLUDED.registration_date, companies.registration_date)
+            END,
+            start_date = CASE
+                WHEN EXCLUDED.start_date IS NOT NULL AND EXCLUDED.start_date <= CURRENT_DATE
+                     AND (companies.start_date IS NULL OR companies.start_date > CURRENT_DATE)
+                     THEN EXCLUDED.start_date
+                WHEN companies.start_date IS NOT NULL AND companies.start_date <= CURRENT_DATE
+                     AND EXCLUDED.start_date IS NOT NULL AND EXCLUDED.start_date <= CURRENT_DATE
+                     THEN LEAST(companies.start_date, EXCLUDED.start_date)
+                ELSE COALESCE(EXCLUDED.start_date, companies.start_date)
+            END,
             raw_data = EXCLUDED.raw_data,
             updated_at = CURRENT_TIMESTAMP
         RETURNING id;

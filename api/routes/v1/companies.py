@@ -211,7 +211,11 @@ async def get_company(
     """Retrieves full company profile."""
     is_guest = current_key.prefix == "guest_preview"
     company = await get_company_by_tax_id(tax_id, db, is_guest=is_guest, tier=current_key.tier)
-    if not company or (company.legal_form == "OTHER" and not is_guest):
+    if (
+        not company
+        or (company.legal_form == "OTHER" and not is_guest)
+        or (company.registration_date and company.registration_date > date.today())
+    ):
         # Trigger on-demand live lookup across official public registers (CEIDG / KRS / MF White List)
         from api.services.on_demand_service import lookup_and_persist_company_on_demand
 
