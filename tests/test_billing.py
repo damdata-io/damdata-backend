@@ -94,6 +94,20 @@ class TestStripeBilling(unittest.TestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("custom agreement", response.json()["detail"])
 
+    @patch("api.routes.v1.billing.stripe_client.secret_key", "sk_test_mock_12345")
+    @patch("api.routes.v1.billing.stripe_client.settings")
+    def test_01c_create_checkout_session_missing_price_id(self, mock_settings):
+        """Verifies creating checkout session when Price ID is missing returns 400 Bad Request."""
+        mock_settings.STRIPE_PRO_MONTHLY_PRICE_ID = None
+        mock_settings.STRIPE_PRO_YEARLY_PRICE_ID = None
+        response = self.client.post(
+            "/api/v1/billing/checkout",
+            json={"plan": "PRO", "interval": "monthly"},
+            headers={"Authorization": "Bearer mock_jwt_token"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("not configured", response.json()["detail"])
+
     def test_02_get_billing_status(self):
         """Verifies retrieving current user subscription status and rate limits."""
         mock_cursor = AsyncMock()

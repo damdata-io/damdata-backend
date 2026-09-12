@@ -25,10 +25,10 @@ Twoim jedynym celem jest pomoc odwiedzającym i klientom biznesowym w zrozumieni
 
 💰 CENNIK I PLANY:
 1. 7-Dniowy Darmowy Trial (0 zł): 50 darmowych leadów, dostęp do platformy webowej, pełne filtry branżowe PKD i regionalne, dostęp do klucza REST API.
-2. Basic (49 EUR / 199 PLN / miesięcznie): 1 000 leadów miesięcznie, eksport do CSV/Excel, wyszukiwarka webowa.
-3. Pro (149 EUR / 599 PLN / miesięcznie): 10 000 leadów miesięcznie, pełny dostęp do REST API (120 req/min), powiadomienia Webhook w czasie rzeczywistym.
-4. Enterprise (399 EUR / 1 599 PLN / miesięcznie): Nielimitowany eksport, dedykowane webhooki, 600 req/min, indywidualny opiekun konta i dedykowany SLA.
-- Zniżka roczna: -20% przy płatności za rok z góry.
+2. Basic (179 zł / miesięcznie lub 149 zł / mc przy płatności rocznej): 1 000 leadów miesięcznie, eksport do CSV/Excel, wyszukiwarka webowa.
+3. Pro (499 zł / miesięcznie lub 399 zł / mc przy płatności rocznej): 10 000 leadów miesięcznie, pełny dostęp do REST API (120 req/min), powiadomienia Webhook w czasie rzeczywistym, Live Web Crawler.
+4. Enterprise (Wycena indywidualna / Custom Pricing): Nielimitowany eksport, dedykowane webhooki, 600 req/min, indywidualna umowa B2B, faktury VAT 23%, dedykowany opiekun konta i SLA (kontakt: contact@damdata.io).
+- Zniżka roczna: -20% przy płatności za rok z góry na plany Basic i Pro.
 
 🔧 TECHNOLOGIA, API I WEBHOOKI:
 - Autoryzacja API: nagłówek `X-API-Key: dam_live_<klucz>`.
@@ -288,16 +288,16 @@ class AISupportService:
             if is_en:
                 reply = (
                     "Yes! In DamData, we offer a formal **Service Level Agreement (SLA)** with a **99.9% uptime guarantee** "
-                    "and **1-hour priority response time** in our **Enterprise Plan** (399 € / 1,599 PLN / mo).\n\n"
-                    "For **Pro Plan** users (149 € / 599 PLN / mo), we provide high-availability REST API access (120 req/min) "
+                    "and **1-hour priority response time** in our **Enterprise Plan** (Custom Pricing / Indywidualna umowa B2B).\n\n"
+                    "For **Pro Plan** users (399 PLN / mo yearly or 499 PLN / mo monthly), we provide high-availability REST API access (120 req/min) "
                     "and priority technical support (< 12h response).\n\n"
                     "Would you like to speak with our technical team about custom Enterprise SLA requirements?"
                 )
             else:
                 reply = (
                     "Tak! W DamData formalną umowę **Service Level Agreement (SLA)** z **gwarancją dostępności 99.9%** "
-                    "oraz priorytetowym czasem reakcji < 1h oferujemy w planie **Enterprise** (399 € / 1 599 zł / mc).\n\n"
-                    "W planie **Pro** (149 € / 599 zł / mc) zapewniamy wysoką dostępność REST API (120 req/min) oraz priorytetowe "
+                    "oraz priorytetowym czasem reakcji < 1h oferujemy w planie **Enterprise** (Wycena indywidualna na fakturę VAT 23%).\n\n"
+                    "W planie **Pro** (399 zł / mc rocznie lub 499 zł / mc miesięcznie) zapewniamy wysoką dostępność REST API (120 req/min) oraz priorytetowe "
                     "wsparcie techniczne (< 12h).\n\n"
                     "Czy chciałbyś porozmawiać o dedykowanych warunkach SLA dla Twojej firmy?"
                 )
@@ -322,20 +322,20 @@ class AISupportService:
             if is_en:
                 reply = (
                     "DamData offers flexible tiers tailored to your outbound sales scale:\n\n"
-                    "• **7-Day Free Trial (0 €)**: 50 free leads, filter testing, and REST API key.\n"
-                    "• **Basic (49 € / 199 PLN / mo)**: 1,000 leads/mo, web explorer, CSV/Excel export.\n"
-                    "• **Pro (149 € / 599 PLN / mo)**: 10,000 leads/mo, REST API (120 req/min), Real-Time Webhooks.\n"
-                    "• **Enterprise (399 € / 1,599 PLN / mo)**: Unlimited leads, 600 req/min, dedicated account manager & SLA.\n\n"
-                    "💡 Annual billing includes a **-20% discount**!"
+                    "• **7-Day Free Trial (0 PLN)**: 50 free leads, filter testing, and REST API key.\n"
+                    "• **Basic (149 PLN / mo yearly or 179 PLN / mo monthly)**: 1,000 leads/mo, web explorer, CSV/Excel export.\n"
+                    "• **Pro (399 PLN / mo yearly or 499 PLN / mo monthly)**: 10,000 leads/mo, REST API (120 req/min), Real-Time Webhooks, Live Crawler.\n"
+                    "• **Enterprise (Custom Pricing)**: Unlimited leads, 600 req/min, custom B2B agreement, VAT 23% invoicing, dedicated account manager & SLA.\n\n"
+                    "💡 Annual billing includes a **-20% discount** on Basic and Pro plans!"
                 )
             else:
                 reply = (
                     "W DamData oferujemy elastyczne plany dopasowane do skali biznesu:\n\n"
                     "• **7-Dniowy Trial (0 zł)**: 50 darmowych leadów, test filtrów i klucza API.\n"
-                    "• **Basic (199 zł / 49 € / mc)**: 1 000 leadów miesięcznie, eksport CSV/Excel.\n"
-                    "• **Pro (599 zł / 149 € / mc)**: 10 000 leadów miesięcznie, pełny dostęp do REST API (120 req/min) i Webhooki.\n"
-                    "• **Enterprise (1 599 zł / 399 € / mc)**: Nielimitowane leady, 600 req/min i dedykowany SLA.\n\n"
-                    "💡 Przy płatności rocznej otrzymujesz **-20% rabatu**!"
+                    "• **Basic (149 zł / mc rocznie lub 179 zł / mc miesięcznie)**: 1 000 leadów miesięcznie, eksport CSV/Excel.\n"
+                    "• **Pro (399 zł / mc rocznie lub 499 zł / mc miesięcznie)**: 10 000 leadów miesięcznie, pełny dostęp do REST API (120 req/min), Webhooki i Live Crawler.\n"
+                    "• **Enterprise (Wycena indywidualna)**: Nielimitowane leady, 600 req/min, indywidualna umowa B2B, faktura VAT 23% i dedykowany SLA.\n\n"
+                    "💡 Przy płatności rocznej otrzymujesz **-20% rabatu** na plany Basic i Pro!"
                 )
 
         # 3. Free Trial / Testing

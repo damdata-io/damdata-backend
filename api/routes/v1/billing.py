@@ -55,15 +55,21 @@ async def create_checkout_session(
 
     customer_id = row[0] if row else None
 
-    checkout_url = await stripe_client.create_checkout_session(
-        user_id=str(current_user.id),
-        email=current_user.email,
-        name=current_user.full_name,
-        plan=payload.plan,
-        interval=payload.interval,
-        customer_id=customer_id,
-        locale=payload.locale or "pl",
-    )
+    try:
+        checkout_url = await stripe_client.create_checkout_session(
+            user_id=str(current_user.id),
+            email=current_user.email,
+            name=current_user.full_name,
+            plan=payload.plan,
+            interval=payload.interval,
+            customer_id=customer_id,
+            locale=payload.locale or "pl",
+        )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc
     return CheckoutResponse(checkout_url=checkout_url)
 
 

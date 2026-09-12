@@ -131,7 +131,7 @@ All API v1 endpoints (except health probes) require authentication via `X-API-Ke
 | **`TRIAL`** | 0 PLN (7 dni) | ✅ | **10 req/min** | 7-day trial, max 50 lead exports, full web access |
 | **`BASIC`** | 179 zł / 149 zł | ❌ *(403)* | — | Web portal, 1,000 exports, masked IBANs & crawler contacts |
 | **`PRO`** | 499 zł / 399 zł | ✅ | **120 req/min** | 10,000 exports, unmasked IBANs, Live Web Crawler |
-| **`ENTERPRISE`** | 1 099 zł / 899 zł | ✅ | **600 req/min** | Unlimited exports, automated crawler, sub-60s webhooks |
+| **`ENTERPRISE`** | Wycena indywidualna / Custom | ✅ | **600 req/min** | Unlimited exports, automated crawler, sub-60s webhooks |
 | **`PARTNER`** | Custom | ✅ | **1200 req/min** | Custom CEE feed pipelines & dedicated database replica |
 
 ### CLI Management (`manage_keys.py`):

@@ -29,53 +29,41 @@ class StripeClient:
         """Returns True if Stripe live/test secret key is provided."""
         return bool(self.secret_key and len(self.secret_key) > 5)
 
-    def get_price_id_or_data(self, plan: str, interval: str = "monthly") -> dict[str, Any]:
+    def get_price_id(self, plan: str, interval: str = "monthly") -> dict[str, Any]:
         """
-        Maps plan tier to either configured Stripe Price ID or inline price data in PLN.
+        Maps plan tier and billing interval directly to configured Stripe Price ID.
+        Throws ValueError if the required Stripe Price ID is not configured in environment.
         """
         plan_upper = plan.upper()
         interval_lower = "year" if interval.lower() == "yearly" else "month"
 
-        # Check configured price IDs first
         if plan_upper == "PRO":
-            if interval_lower == "year" and self.settings.STRIPE_PRO_YEARLY_PRICE_ID:
-                return {"price": self.settings.STRIPE_PRO_YEARLY_PRICE_ID}
-            if self.settings.STRIPE_PRO_MONTHLY_PRICE_ID:
-                return {"price": self.settings.STRIPE_PRO_MONTHLY_PRICE_ID}
-            # Inline price fallback (PLN)
-            unit_amount = 478800 if interval_lower == "year" else 49900  # 399/mo yearly or 499/mo in grosze
-            return {
-                "price_data": {
-                    "currency": "pln",
-                    "product_data": {
-                        "name": f"DamData PRO ({'Roczny' if interval_lower == 'year' else 'Miesięczny'})",
-                        "description": "Pełny dostęp do 50k firm, 120 req/min API, 5 Webhooków, eksport CSV",
-                        "tax_code": "txcd_10000000",
-                    },
-                    "unit_amount": unit_amount,
-                    "recurring": {"interval": interval_lower},
-                }
-            }
+            price_id = (
+                self.settings.STRIPE_PRO_YEARLY_PRICE_ID
+                if interval_lower == "year"
+                else self.settings.STRIPE_PRO_MONTHLY_PRICE_ID
+            )
+            if not price_id:
+                raise ValueError(
+                    f"Stripe Price ID for PRO ({interval_lower}) is not configured. "
+                    "Please set STRIPE_PRO_MONTHLY_PRICE_ID / STRIPE_PRO_YEARLY_PRICE_ID in .env."
+                )
+            return {"price": price_id}
 
-        # Basic Plan
-        if interval_lower == "year" and self.settings.STRIPE_BASIC_YEARLY_PRICE_ID:
-            return {"price": self.settings.STRIPE_BASIC_YEARLY_PRICE_ID}
-        if self.settings.STRIPE_BASIC_MONTHLY_PRICE_ID:
-            return {"price": self.settings.STRIPE_BASIC_MONTHLY_PRICE_ID}
+        if plan_upper == "BASIC":
+            price_id = (
+                self.settings.STRIPE_BASIC_YEARLY_PRICE_ID
+                if interval_lower == "year"
+                else self.settings.STRIPE_BASIC_MONTHLY_PRICE_ID
+            )
+            if not price_id:
+                raise ValueError(
+                    f"Stripe Price ID for BASIC ({interval_lower}) is not configured. "
+                    "Please set STRIPE_BASIC_MONTHLY_PRICE_ID / STRIPE_BASIC_YEARLY_PRICE_ID in .env."
+                )
+            return {"price": price_id}
 
-        unit_amount = 178800 if interval_lower == "year" else 17900
-        return {
-            "price_data": {
-                "currency": "pln",
-                "product_data": {
-                    "name": f"DamData BASIC ({'Roczny' if interval_lower == 'year' else 'Miesięczny'})",
-                    "description": "Dostęp do panelu i przeglądarki leadów, ręczny eksport CSV",
-                    "tax_code": "txcd_10000000",
-                },
-                "unit_amount": unit_amount,
-                "recurring": {"interval": interval_lower},
-            }
-        }
+        raise ValueError(f"Plan {plan} does not have a self-service Stripe price.")
 
     async def create_checkout_session(
         self,
@@ -101,7 +89,7 @@ class StripeClient:
 
         stripe.api_key = self.secret_key
 
-        price_item = self.get_price_id_or_data(plan, interval)
+        price_item = self.get_price_id(plan, interval)
         line_items = [{"quantity": 1, **price_item}]
 
         # Ensure valid Stripe locale (e.g. 'pl', 'en', 'auto')
