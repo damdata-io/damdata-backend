@@ -67,6 +67,7 @@ services:
       - DB_USER=${DB_USER:-postgres}
       - DB_PASS=${DB_PASS:-postgres}
       - ENVIRONMENT=development
+      - SENTRY_CRON_SLUG=damdata-dev-scheduler
       - PYTHONUNBUFFERED=1
     command: ["python", "scheduler.py"]
     networks:
