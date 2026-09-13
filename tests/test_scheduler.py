@@ -88,6 +88,14 @@ class TestScheduler(unittest.TestCase):
         self.assertIsNone(kwargs["monitor_config"])
         mock_flush.assert_called_once_with(timeout=3.0)
 
+    @patch("scheduler.SENTRY_CRON_ENABLED", False)
+    @patch("sentry_sdk.crons.capture_checkin")
+    def test_04b_capture_cron_checkin_disabled(self, mock_capture):
+        """Verifies capture_cron_checkin returns None and skips Sentry when SENTRY_CRON_ENABLED is False."""
+        cid = capture_cron_checkin("test-monitor", status="in_progress")
+        self.assertIsNone(cid)
+        mock_capture.assert_not_called()
+
     @patch("scheduler.capture_cron_checkin")
     @patch("scheduler.safe_run")
     def test_05_run_full_sync_cycle_records_duration_and_status(self, mock_safe_run, mock_capture):

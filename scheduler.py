@@ -32,6 +32,7 @@ ENRICHMENT_BATCH_LIMIT = int(os.getenv("ENRICHMENT_BATCH_LIMIT", "25"))
 ENRICHMENT_CONCURRENCY = int(os.getenv("ENRICHMENT_CONCURRENCY", "3"))
 RUN_ON_STARTUP = os.getenv("RUN_ON_STARTUP", "true").lower() in ("true", "1", "yes")
 SENTRY_CRON_SLUG = os.getenv("SENTRY_CRON_SLUG", "damdata-scheduler")
+SENTRY_CRON_ENABLED = os.getenv("SENTRY_CRON_ENABLED", "true").lower() in ("true", "1", "yes")
 
 
 def get_db_conn_str() -> str:
@@ -139,6 +140,9 @@ def capture_cron_checkin(
     duration: float | None = None,
 ) -> str | None:
     """Safely records Sentry Crons heartbeat check-in with auto-provisioning config."""
+    if not SENTRY_CRON_ENABLED or not monitor_slug:
+        return None
+
     try:
         import sentry_sdk
         from sentry_sdk.crons import capture_checkin
@@ -722,7 +726,7 @@ def run_full_sync_cycle(
 def main():
     print("🚀 === DAMDATA AUTOMATED PIPELINE SCHEDULER STARTED ===")
     print(f"⚙️ Cadence: Primary Sync Every {SYNC_INTERVAL_MINUTES} minutes (CEIDG + KRS Biuletyn + VAT + Web)")
-    print(f"⚙️ Sentry Crons Monitor: {SENTRY_CRON_SLUG}")
+    print(f"⚙️ Sentry Crons Monitor: {SENTRY_CRON_SLUG if SENTRY_CRON_ENABLED else 'Disabled'}")
     print(f"⚙️ Run on startup: {RUN_ON_STARTUP}")
 
     # Initialize Sentry error tracking if SENTRY_DSN is configured
