@@ -918,8 +918,19 @@ class EnrichmentPipeline:
             print(f"❌ [Enrichment Worker] Database connection error during batch: {e}")
             return stats
 
-    def run_sync_batch(self, limit: int = 25, concurrency: int = 3, days_max: int = 14) -> dict[str, Any]:
+    def run_sync_batch(
+        self, limit: int = 10, concurrency: int = 3, days_max: int = 14, timeout_s: float = 180.0
+    ) -> dict[str, Any]:
         """
-        Synchronous entrypoint for scheduler execution.
+        Synchronous entrypoint for scheduler execution with safety timeout.
         """
-        return asyncio.run(self.run_batch_enrichment(limit=limit, concurrency=concurrency, days_max=days_max))
+        try:
+            return asyncio.run(
+                asyncio.wait_for(
+                    self.run_batch_enrichment(limit=limit, concurrency=concurrency, days_max=days_max),
+                    timeout=timeout_s,
+                )
+            )
+        except TimeoutError:
+            print(f"⚠️ [Enrichment Worker] Batch timed out after {timeout_s}s. Releasing control.")
+            return {"processed": 0, "enriched": 0, "not_found": 0}

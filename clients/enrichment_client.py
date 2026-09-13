@@ -1058,9 +1058,10 @@ class EnrichmentExtractor:
             close_client = True
 
         try:
-            # 1. Direct domain candidate probing
+            # 1. Direct domain candidate probing (concurrent probing of top 5 candidates)
             candidates = cls.generate_domain_candidates(company_name, country_code=country_code)
-            for cand in candidates[:8]:
+
+            async def probe_cand(cand: str) -> str | None:
                 try:
                     r = await client.get(cand, headers={"User-Agent": "Mozilla/5.0"})
                     if r.status_code < 400 and not is_aggregator_or_directory_domain(str(r.url)):
@@ -1086,7 +1087,13 @@ class EnrichmentExtractor:
                         ):
                             return str(r.url).rstrip("/")
                 except Exception:
-                    continue
+                    pass
+                return None
+
+            cand_results = await asyncio.gather(*(probe_cand(c) for c in candidates[:5]))
+            for site in cand_results:
+                if site:
+                    return site
 
             # 2. Search engine discovery fallback
             ddg = await cls.search_duckduckgo_for_website(company_name, city=city, client=client)
