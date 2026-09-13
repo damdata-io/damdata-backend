@@ -377,6 +377,28 @@ class TestScheduler(unittest.TestCase):
         self.assertIn("Daily Lead Alerts", task_calls)
         self.assertIn("Webhook Retries", task_calls)
 
+    @patch("scheduler.init_sentry")
+    @patch("scheduler.init_scheduler_pool")
+    @patch("scheduler.close_scheduler_pool")
+    @patch("scheduler.run_full_sync_cycle")
+    @patch("scheduler.time.sleep", side_effect=KeyboardInterrupt)
+    def test_16_main_entrypoint_invoked(
+        self, mock_sleep, mock_run_full, mock_close_pool, mock_init_pool, mock_init_sentry
+    ):
+        """Verifies that main() executes startup sync and initializes shared pool cleanly."""
+        from scheduler import main
+
+        mock_pool = MagicMock()
+        mock_init_pool.return_value = mock_pool
+
+        with self.assertRaises(KeyboardInterrupt):
+            main()
+
+        mock_init_sentry.assert_called_once()
+        mock_init_pool.assert_called_once()
+        mock_run_full.assert_called_once()
+        mock_close_pool.assert_called_once_with(mock_pool)
+
 
 if __name__ == "__main__":
     unittest.main()

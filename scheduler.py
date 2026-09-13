@@ -793,3 +793,7 @@ def main():
     finally:
         if shared_pool is not None:
             close_scheduler_pool(shared_pool)
+
+
+if __name__ == "__main__":
+    main()

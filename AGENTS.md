@@ -151,7 +151,7 @@ damdata/
 │   ├── init_db.py           # Database schema initialization script
 │   └── deduplicate.py       # Cross-register entity resolution & deduplication
 │
-├── tests/                   # Complete automated test suite (189 tests)
+├── tests/                   # Complete automated test suite (190 tests)
 ├── scripts/                 # CI/CD & Deployment automations (Slack deploy notifier, Caddyfile)
 ├── .github/workflows/       # CI/CD Workflows (Lint, Security, DB Tests, CD Deploy Prod & Dev)
 ├── scheduler.py             # 24/7 background scheduler with shared async connection pool
@@ -174,7 +174,7 @@ Before committing or concluding any AI task, **ALL of the following checks must 
 # 2. Static Application Security Testing (SAST)
 .venv/bin/bandit -r . -x ./tests,./.venv -ll
 
-# 3. Complete Test Suite (Unit, Integration & API - 189 tests)
+# 3. Complete Test Suite (Unit, Integration & API - 190 tests)
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
