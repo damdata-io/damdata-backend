@@ -4,7 +4,9 @@ Unit tests for CEIDG parser and data normalization.
 
 import unittest
 from datetime import date
+from unittest.mock import MagicMock
 
+from clients.ceidg_client import CeidgClient
 from models.ceidg import CeidgRawCompany
 
 SAMPLE_CEIDG_JSON = {
@@ -98,6 +100,46 @@ class TestCeidgNormalization(unittest.TestCase):
         self.assertEqual(c.registration_date, date(2021, 3, 1))
         self.assertEqual(c.start_date, date(2021, 3, 15))
         self.assertEqual(c.raw_data.get("registry_update_date"), "2026-08-20")
+
+
+class TestCeidgClient(unittest.TestCase):
+    """Test CeidgClient network and HTTP status handling."""
+
+    def test_fetch_page_204_no_content(self):
+        """Verifies that HTTP 204 No Content gracefully returns empty list without json decode error."""
+        client = CeidgClient(token="mock-token")
+        mock_http = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_resp.content = b""
+        mock_http.get.return_value = mock_resp
+
+        result = client._fetch_page(mock_http, {"page": 1})
+        self.assertEqual(result, {"firmy": []})
+
+    def test_fetch_page_empty_body(self):
+        """Verifies that empty response content returns empty list."""
+        client = CeidgClient(token="mock-token")
+        mock_http = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.status_code = 200
+        mock_resp.content = b""
+        mock_http.get.return_value = mock_resp
+
+        result = client._fetch_page(mock_http, {"page": 1})
+        self.assertEqual(result, {"firmy": []})
+
+    def test_get_company_detail_204(self):
+        """Verifies that detail lookup on 204 returns None."""
+        client = CeidgClient(token="mock-token")
+        mock_http = MagicMock()
+        mock_resp = MagicMock()
+        mock_resp.status_code = 204
+        mock_resp.content = b""
+        mock_http.get.return_value = mock_resp
+
+        result = client.get_company_detail(mock_http, "non-existent-id")
+        self.assertIsNone(result)
 
 
 if __name__ == "__main__":

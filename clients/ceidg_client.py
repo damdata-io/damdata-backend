@@ -60,9 +60,15 @@ class CeidgClient:
             print("⏳ [Rate Limit] CEIDG API 429 received. Backing off with Tenacity...")
             raise CeidgRateLimitException("CEIDG API Rate Limit exceeded.")
 
+        if response.status_code == 204:
+            return {"firmy": []}
+
         if response.status_code != 200:
             print(f"❌ [API Error] Status {response.status_code}: {response.text}")
             response.raise_for_status()
+
+        if not response.content:
+            return {"firmy": []}
 
         return response.json()
 
@@ -73,7 +79,7 @@ class CeidgClient:
         url = f"https://dane.biznes.gov.pl/api/ceidg/v3/firma/{company_id}"
         try:
             resp = client.get(url, headers=self.headers, timeout=self.timeout)
-            if resp.status_code == 200:
+            if resp.status_code == 200 and resp.content:
                 data = resp.json()
                 firma = data.get("firma")
                 if isinstance(firma, list) and firma:
@@ -81,6 +87,8 @@ class CeidgClient:
                 if isinstance(firma, dict):
                     return firma
                 return data
+            if resp.status_code in (204, 404):
+                return None
         except Exception:
             pass
 
