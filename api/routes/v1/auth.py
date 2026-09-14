@@ -297,25 +297,46 @@ async def refresh_access_token(
     async with db.cursor() as cur:
         await cur.execute(
             """
-            SELECT r.id, r.user_id, r.expires_at, u.email, u.full_name, u.company_name, u.tier, u.trial_ends_at, u.exports_count, u.created_at, u.is_active, COALESCE(u.is_admin, FALSE), COALESCE(u.marketing_opt_in, TRUE), COALESCE(u.preferred_language, 'pl'), (u.stripe_customer_id IS NOT NULL AND u.stripe_customer_id != '')
-            FROM refresh_tokens r
-            JOIN users u ON u.id = r.user_id
-            WHERE r.token_hash = %(token_hash)s;
+            DELETE FROM refresh_tokens
+            WHERE token_hash = %(token_hash)s
+            RETURNING id, user_id, expires_at;
             """,
             {"token_hash": token_hash},
         )
-        row = await cur.fetchone()
+        ref_row = await cur.fetchone()
 
-        if not row:
+        if not ref_row:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or revoked refresh token. Please sign in again.",
             )
 
+        ref_id, user_id, expires_at = ref_row
+
+        if expires_at < datetime.now(UTC):
+            await db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Refresh token expired. Please sign in again.",
+            )
+
+        await cur.execute(
+            """
+            SELECT id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, is_active, COALESCE(is_admin, FALSE), COALESCE(marketing_opt_in, TRUE), COALESCE(preferred_language, 'pl'), (stripe_customer_id IS NOT NULL AND stripe_customer_id != '')
+            FROM users
+            WHERE id = %(user_id)s;
+            """,
+            {"user_id": user_id},
+        )
+        user_row = await cur.fetchone()
+        if not user_row:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="User account not found or removed.",
+            )
+
         (
-            ref_id,
-            user_id,
-            expires_at,
+            _,
             email,
             full_name,
             company_name,
@@ -328,24 +349,13 @@ async def refresh_access_token(
             marketing_opt_in,
             preferred_language,
             has_stripe_customer,
-        ) = row
+        ) = user_row
 
         if not is_active:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="User account is deactivated.",
             )
-
-        if expires_at < datetime.now(UTC):
-            await cur.execute("DELETE FROM refresh_tokens WHERE id = %(id)s;", {"id": ref_id})
-            await db.commit()
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Refresh token expired. Please sign in again.",
-            )
-
-        # Rotate: delete used refresh token
-        await cur.execute("DELETE FROM refresh_tokens WHERE id = %(id)s;", {"id": ref_id})
 
         # Generate new pair
         access_token = create_access_token({"sub": str(user_id), "email": email, "tier": tier})
