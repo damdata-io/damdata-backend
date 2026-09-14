@@ -97,5 +97,47 @@ class TestVatWhitelistClient(unittest.TestCase):
             client.check_nips_batch(["7393215125"])
 
 
+class TestVatEnricher(unittest.TestCase):
+    """Test VAT enrichment pipeline and error isolation."""
+
+    @patch("pipelines.vat_enricher.capture_sync_item_warning")
+    @patch("psycopg.connect")
+    def test_run_enrichment_isolates_per_record_errors(self, mock_connect, mock_capture_warning):
+        """Verifies that a database failure on one record is isolated via savepoints and does not fail the batch."""
+        from pipelines.vat_enricher import VatEnricher
+
+        mock_conn = MagicMock()
+        mock_cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+        mock_connect.return_value.__enter__.return_value = mock_conn
+
+        enricher = VatEnricher()
+        enricher.get_companies_to_verify = MagicMock(return_value=[("comp-1", "7393215125"), ("comp-2", "9999999999")])
+        enricher.client.check_nips_batch = MagicMock(
+            return_value=(
+                {"7393215125": MfVatSubjectRaw(**SAMPLE_MF_VAT_SUBJECT)},
+                "REQ-100",
+            )
+        )
+
+        # comp-1 raises database error, comp-2 succeeds
+        def fake_upsert(cur, norm_vat):
+            if norm_vat.company_id == "comp-1":
+                raise Exception("DataError: value too long for type character varying(50)")
+
+        enricher.upsert_vat_enrichment = MagicMock(side_effect=fake_upsert)
+
+        enricher.run_enrichment(delay_between_batches=0)
+
+        # Both records were attempted
+        self.assertEqual(enricher.upsert_vat_enrichment.call_count, 2)
+        # Warning captured for failed record
+        mock_capture_warning.assert_called_once_with(
+            source="MF_VAT", item_id="7393215125", error=mock_capture_warning.call_args[1]["error"]
+        )
+        # Main transaction was still committed for remaining successful records
+        mock_conn.commit.assert_called_once()
+
+
 if __name__ == "__main__":
     unittest.main()

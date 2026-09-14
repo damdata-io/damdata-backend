@@ -5,6 +5,7 @@ import time
 import psycopg
 from dotenv import load_dotenv
 
+from clients.monitoring import capture_sync_item_warning
 from clients.vat_client import VatWhitelistClient
 from models.common import VatEnrichmentCreate
 
@@ -133,23 +134,29 @@ class VatEnricher:
 
                 with conn.cursor() as cur:
                     for comp_id, nip in chunk:
-                        mf_subject = results_map.get(nip)
-                        if mf_subject:
-                            norm_vat = mf_subject.to_normalized_vat(company_id=comp_id, request_id=request_id)
-                        else:
-                            norm_vat = VatEnrichmentCreate(
-                                company_id=comp_id,
-                                nip=nip,
-                                vat_status="NOT_REGISTERED",
-                                is_vat_active=False,
-                                request_id=request_id,
-                                raw_data={"status": "NOT_FOUND_IN_WHITE_LIST"},
-                            )
+                        try:
+                            with conn.transaction():
+                                mf_subject = results_map.get(nip)
+                                if mf_subject:
+                                    norm_vat = mf_subject.to_normalized_vat(company_id=comp_id, request_id=request_id)
+                                else:
+                                    norm_vat = VatEnrichmentCreate(
+                                        company_id=comp_id,
+                                        nip=nip,
+                                        vat_status="NOT_REGISTERED",
+                                        is_vat_active=False,
+                                        request_id=request_id,
+                                        raw_data={"status": "NOT_FOUND_IN_WHITE_LIST"},
+                                    )
 
-                        self.upsert_vat_enrichment(cur, norm_vat)
-                        enriched_count += 1
-                        if norm_vat.is_vat_active:
-                            active_vat_count += 1
+                                self.upsert_vat_enrichment(cur, norm_vat)
+                                enriched_count += 1
+                                if norm_vat.is_vat_active:
+                                    active_vat_count += 1
+                        except Exception as rec_err:
+                            print(f"⚠️ VAT enrichment error for NIP {nip}: {rec_err}")
+                            capture_sync_item_warning(source="MF_VAT", item_id=nip, error=rec_err)
+                            continue
 
                     conn.commit()
 
