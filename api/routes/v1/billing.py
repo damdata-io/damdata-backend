@@ -3,6 +3,7 @@ Stripe & Billing Subscriptions, Checkouts, Customer Portal, and Webhooks API End
 """
 
 import logging
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
@@ -142,10 +143,16 @@ async def get_subscription_status(
     tier = PlanTier(row[0]) if row else PlanTier.TRIAL
     config = TIER_CONFIG.get(tier, TIER_CONFIG[PlanTier.TRIAL])
 
+    trial_ends = row[1] if row else None
+    now_utc = datetime.now(UTC)
+    is_trial_active = tier == PlanTier.TRIAL and (
+        trial_ends is None or (trial_ends.replace(tzinfo=UTC) if trial_ends.tzinfo is None else trial_ends) > now_utc
+    )
+
     return SubscriptionStatusResponse(
         tier=tier,
-        trial_ends_at=row[1] if row else None,
-        is_trial_active=tier == PlanTier.TRIAL,
+        trial_ends_at=trial_ends,
+        is_trial_active=is_trial_active,
         stripe_customer_id=row[2] if row else None,
         stripe_subscription_id=row[3] if row else None,
         rate_limit_per_minute=config["rate_limit_per_minute"],

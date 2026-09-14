@@ -4,7 +4,7 @@ Unit and Integration Tests for Stripe Subscriptions, Dynamic Checkouts, Customer
 
 import json
 import unittest
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -128,7 +128,7 @@ class TestStripeBilling(unittest.TestCase):
     def test_02_get_billing_status(self):
         """Verifies retrieving current user subscription status and rate limits."""
         mock_cursor = AsyncMock()
-        mock_cursor.fetchone.return_value = ("TRIAL", datetime.now(UTC), "cus_123", "sub_123")
+        mock_cursor.fetchone.return_value = ("TRIAL", datetime.now(UTC) + timedelta(days=5), "cus_123", "sub_123")
 
         mock_conn = MagicMock()
         mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
@@ -147,6 +147,28 @@ class TestStripeBilling(unittest.TestCase):
         self.assertEqual(data["tier"], "TRIAL")
         self.assertTrue(data["is_trial_active"])
         self.assertEqual(data["rate_limit_per_minute"], 10)
+
+    def test_02b_get_billing_status_expired_trial(self):
+        """Verifies is_trial_active is False when trial_ends_at is in the past."""
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.return_value = ("TRIAL", datetime.now(UTC) - timedelta(days=1), "cus_123", "sub_123")
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.get(
+            "/api/v1/billing/status",
+            headers={"Authorization": "Bearer mock_jwt_token"},
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        data = response.json()
+        self.assertEqual(data["tier"], "TRIAL")
+        self.assertFalse(data["is_trial_active"])
 
     def test_03_simulate_upgrade_sandbox(self):
         """Verifies simulate upgrade endpoint updates user tier and API keys."""
