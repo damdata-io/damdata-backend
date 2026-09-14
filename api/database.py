@@ -393,8 +393,8 @@ async def apply_migrations() -> None:
                         COALESCE(
                             CASE
                                 WHEN raw_data->'dane'->'dzial1'->'umowaStatut' IS NOT NULL
-                                     AND substring(raw_data->'dane'->'dzial1'->'umowaStatut'::text from '\\d{2}[.-]\\d{2}[.-]\\d{4}') IS NOT NULL
-                                     THEN to_date(replace(substring(raw_data->'dane'->'dzial1'->'umowaStatut'::text from '\\d{2}[.-]\\d{2}[.-]\\d{4}'), '-', '.'), 'DD.MM.YYYY')
+                                     AND substring((raw_data->'dane'->'dzial1'->'umowaStatut')::text from '\\d{2}[.-]\\d{2}[.-]\\d{4}') IS NOT NULL
+                                     THEN to_date(replace(substring((raw_data->'dane'->'dzial1'->'umowaStatut')::text from '\\d{2}[.-]\\d{2}[.-]\\d{4}'), '-', '.'), 'DD.MM.YYYY')
                                 ELSE NULL
                             END,
                             created_at::date,
