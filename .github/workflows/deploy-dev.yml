@@ -99,10 +99,10 @@ jobs:
             git reset --hard origin/dev
 
             echo "🐳 [Deploy] Rebuilding and updating DEV Docker containers..."
-            docker compose -f docker-compose.dev.yml --env-file .env.dev up -d --build
+            docker compose -f docker-compose.dev.yml --env-file .env.dev up -d --build --remove-orphans
 
             echo "🧹 [Deploy] Cleaning unused legacy images..."
-            docker image prune -f
+            docker image prune -f || true
 
             echo "🩺 [Deploy] Running post-deployment healthcheck verification..."
             sleep 5
