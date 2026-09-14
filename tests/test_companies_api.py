@@ -1204,6 +1204,45 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         )
         self.assertEqual(response.status_code, 422)
 
+    def test_23_check_and_increment_export_quota_reuses_user_id(self):
+        """Verifies check_and_increment_export_quota reuses current_key.user_id without querying api_keys."""
+        import asyncio
+
+        from api.services.user_service import check_and_increment_export_quota
+
+        async def _run_test():
+            user_uuid = uuid.uuid4()
+            key_record = ApiKeyRecord(
+                id=uuid.uuid4(),
+                name="Key with user_id",
+                prefix="dam_live",
+                key_hash="hash",
+                tier=PlanTier.PRO,
+                rate_limit_per_minute=120,
+                monthly_quota=10000,
+                is_active=True,
+                expires_at=None,
+                last_used_at=None,
+                created_at=datetime.now(UTC),
+                user_id=user_uuid,
+            )
+
+            mock_cursor = AsyncMock()
+            mock_cursor.fetchone.return_value = (10, "PRO")  # returns exports_count, tier directly
+
+            mock_conn = MagicMock()
+            mock_conn.commit = AsyncMock()
+            mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+            allowed_limit = await check_and_increment_export_quota(mock_conn, key_record, requested_limit=100)
+            self.assertEqual(allowed_limit, 100)
+            # Should only execute users query with row-lock, never query api_keys table
+            executed_query = mock_cursor.execute.call_args_list[0][0][0]
+            self.assertIn("FROM users", executed_query)
+            mock_conn.commit.assert_awaited_once()
+
+        asyncio.run(_run_test())
+
 
 if __name__ == "__main__":
     unittest.main()

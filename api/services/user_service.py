@@ -66,10 +66,8 @@ async def check_and_increment_export_quota(
     Increments users.exports_count atomically and returns the maximum permitted rows to export.
     Raises HTTP 403 Forbidden if the quota is exceeded.
     """
-    user_id = None
-    if current_key.prefix == "dam_jwt_session":
-        user_id = current_key.id
-    else:
+    user_id = current_key.user_id or (current_key.id if current_key.prefix == "dam_jwt_session" else None)
+    if not user_id and current_key.prefix != "guest_preview":
         async with db.cursor() as cur:
             await cur.execute("SELECT user_id FROM api_keys WHERE id = %(id)s;", {"id": current_key.id})
             row = await cur.fetchone()
