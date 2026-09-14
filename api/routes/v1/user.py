@@ -190,16 +190,19 @@ async def create_user_api_key(
             detail="API key generation is disabled for the BASIC tier. Please upgrade to PRO.",
         )
 
-    # Check key count limit
+    # Check active key count limit
     async with db.cursor() as cur:
-        await cur.execute("SELECT COUNT(*) FROM api_keys WHERE user_id = %(user_id)s;", {"user_id": current_user.id})
+        await cur.execute(
+            "SELECT COUNT(*) FROM api_keys WHERE user_id = %(user_id)s AND is_active = TRUE;",
+            {"user_id": current_user.id},
+        )
         count = (await cur.fetchone())[0]
 
         max_allowed = tier_info.get("max_keys", 1)
         if count >= max_allowed:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"You have reached the maximum allowed API keys ({max_allowed}) for your {current_user.tier} plan.",
+                detail=f"You have reached the maximum allowed active API keys ({max_allowed}) for your {current_user.tier} plan.",
             )
 
         raw_key, prefix, key_hash = generate_api_key("dam_live")

@@ -1170,6 +1170,52 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         # Verify sync status is SUCCESS despite webhook failure
         self.assertEqual(pipe.finish_sync_log.call_args[0][2], "SUCCESS")
 
+    def test_35_create_user_api_key_checks_active_keys_only(self):
+        """Verifies creating an API key counts only active keys (is_active = TRUE)."""
+        user_id = uuid.uuid4()
+        user_profile = UserProfileResponse(
+            id=str(user_id),
+            email="developer@example.com",
+            full_name="Jan Kowalski",
+            company_name="Kowalski Tech",
+            tier="TRIAL",
+            exports_count=0,
+            monthly_quota=50,
+            has_api_access=True,
+            trial_ends_at=None,
+            marketing_opt_in=True,
+            preferred_language="pl",
+            created_at=datetime.now(UTC),
+        )
+        app.dependency_overrides[get_current_user] = lambda: user_profile
+
+        mock_db = MagicMock()
+        mock_db.commit = AsyncMock()
+        mock_cursor = AsyncMock()
+        mock_db.cursor.return_value.__aenter__.return_value = mock_cursor
+        app.dependency_overrides[get_db] = lambda: mock_db
+
+        # 1. When user already has 1 active key (TRIAL allows 1 active key)
+        mock_cursor.fetchone.return_value = (1,)
+        res = self.client.post("/api/v1/user/keys", json={"name": "Second Key"})
+        self.assertEqual(res.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("maximum allowed active API keys", res.json()["detail"])
+
+        # Check the SQL query executed contains is_active = TRUE
+        count_query = mock_cursor.execute.call_args_list[0][0][0]
+        self.assertIn("is_active = TRUE", count_query)
+
+        # 2. When active key count is 0 (e.g. previous key was revoked)
+        new_key_id = uuid.uuid4()
+        now = datetime.now(UTC)
+        mock_cursor.fetchone.side_effect = [
+            (0,),  # count = 0
+            (new_key_id, "New Key", "dam_live_test", "TRIAL", 10, 50, True, now),
+        ]
+        res_ok = self.client.post("/api/v1/user/keys", json={"name": "New Key"})
+        self.assertEqual(res_ok.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(res_ok.json()["name"], "New Key")
+
 
 if __name__ == "__main__":
     unittest.main()
