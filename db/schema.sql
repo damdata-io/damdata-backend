@@ -103,6 +103,7 @@ CREATE TABLE IF NOT EXISTS company_industries (
 
 CREATE INDEX IF NOT EXISTS idx_company_industries_company_id ON company_industries(company_id);
 CREATE INDEX IF NOT EXISTS idx_company_industries_code ON company_industries(code);
+CREATE INDEX IF NOT EXISTS idx_company_industries_code_comp ON company_industries(code, company_id);
 CREATE INDEX IF NOT EXISTS idx_company_industries_main ON company_industries(company_id, is_main);
 
 
@@ -367,6 +368,10 @@ CREATE TABLE IF NOT EXISTS company_contacts (
 
 CREATE INDEX IF NOT EXISTS idx_company_contacts_company_id ON company_contacts(company_id);
 CREATE INDEX IF NOT EXISTS idx_company_contacts_type ON company_contacts(contact_type);
+CREATE INDEX IF NOT EXISTS idx_company_contacts_type_company ON company_contacts(contact_type, company_id);
+CREATE INDEX IF NOT EXISTS idx_company_contacts_websites ON company_contacts(company_id) WHERE contact_type = 'WEBSITE';
+CREATE INDEX IF NOT EXISTS idx_company_contacts_emails ON company_contacts(company_id) WHERE contact_type = 'EMAIL';
+CREATE INDEX IF NOT EXISTS idx_company_contacts_phones ON company_contacts(company_id) WHERE contact_type IN ('PHONE', 'MOBILE');
 CREATE INDEX IF NOT EXISTS idx_company_contacts_value ON company_contacts(value);
 CREATE INDEX IF NOT EXISTS idx_company_contacts_primary ON company_contacts(company_id, is_primary) WHERE is_primary = TRUE;
 CREATE INDEX IF NOT EXISTS idx_company_contacts_custom_domain ON company_contacts(is_custom_domain) WHERE contact_type = 'EMAIL';

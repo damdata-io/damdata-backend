@@ -287,7 +287,9 @@ class EnrichmentPipeline:
                 contacts_saved += 1
 
         # 3. Website Extraction from raw data
-        raw_website = find_in_dict(raw_dict, "stronaWww", "adresStronyInternetowej", "linkWWW", "website")
+        raw_website = find_in_dict(
+            raw_dict, "stronaWww", "adresStronyInternetowej", "linkWWW", "website", "www", "adresWWW"
+        )
         if raw_website and not is_aggregator_or_directory_domain(str(raw_website)):
             clean_web = str(raw_website).strip()
             if not clean_web.startswith("http"):

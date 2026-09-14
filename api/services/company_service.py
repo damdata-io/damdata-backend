@@ -133,14 +133,14 @@ def build_company_query(
     if filters.has_email is True:
         conditions.append(
             sql.SQL(
-                "(EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL') OR c.raw_data->>'email' IS NOT NULL)"
+                "EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL')"
             )
         )
         has_custom_filters = True
     elif filters.has_email is False:
         conditions.append(
             sql.SQL(
-                "(NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL') AND c.raw_data->>'email' IS NULL)"
+                "NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL')"
             )
         )
         has_custom_filters = True
@@ -148,14 +148,14 @@ def build_company_query(
     if filters.has_phone is True:
         conditions.append(
             sql.SQL(
-                "(EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('PHONE', 'MOBILE')) OR c.raw_data->>'phone' IS NOT NULL OR c.raw_data->>'telefon' IS NOT NULL)"
+                "EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('PHONE', 'MOBILE'))"
             )
         )
         has_custom_filters = True
     elif filters.has_phone is False:
         conditions.append(
             sql.SQL(
-                "(NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('PHONE', 'MOBILE')) AND c.raw_data->>'phone' IS NULL AND c.raw_data->>'telefon' IS NULL)"
+                "NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('PHONE', 'MOBILE'))"
             )
         )
         has_custom_filters = True
@@ -163,14 +163,14 @@ def build_company_query(
     if filters.has_website is True:
         conditions.append(
             sql.SQL(
-                "(EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE') OR c.raw_data->>'website' IS NOT NULL OR c.raw_data->>'stronaWww' IS NOT NULL)"
+                "EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE')"
             )
         )
         has_custom_filters = True
     elif filters.has_website is False:
         conditions.append(
             sql.SQL(
-                "(NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE') AND c.raw_data->>'website' IS NULL AND c.raw_data->>'stronaWww' IS NULL)"
+                "NOT EXISTS (SELECT 1 FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE')"
             )
         )
         has_custom_filters = True
@@ -240,7 +240,7 @@ def build_company_query(
             c.legal_form, c.status, c.registration_date,
             COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL' ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), c.raw_data->>'email') AS email,
             COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('MOBILE', 'PHONE') ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), c.raw_data->>'phone', c.raw_data->>'telefon') AS phone,
-            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE' ORDER BY cc.is_primary DESC LIMIT 1), c.raw_data->>'website', c.raw_data->>'stronaWww') AS website,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE' ORDER BY cc.is_primary DESC LIMIT 1), c.raw_data->>'website', c.raw_data->>'stronaWww', c.raw_data->>'www') AS website,
             c.created_at,
             v.is_vat_active, v.vat_status,
             -- Main Address JSON
@@ -298,7 +298,7 @@ def build_company_query(
             p.legal_form, p.status, p.registration_date,
             COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = p.id AND cc.contact_type = 'EMAIL' ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), p.raw_data->>'email') AS email,
             COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = p.id AND cc.contact_type IN ('MOBILE', 'PHONE') ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), p.raw_data->>'phone', p.raw_data->>'telefon') AS phone,
-            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = p.id AND cc.contact_type = 'WEBSITE' ORDER BY cc.is_primary DESC LIMIT 1), p.raw_data->>'website', p.raw_data->>'stronaWww') AS website,
+            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = p.id AND cc.contact_type = 'WEBSITE' ORDER BY cc.is_primary DESC LIMIT 1), p.raw_data->>'website', p.raw_data->>'stronaWww', p.raw_data->>'www') AS website,
             p.created_at,
             v.is_vat_active, v.vat_status,
             -- Main Address JSON

@@ -67,33 +67,52 @@ class DataIntegrityManager:
         the same source_id, REGON, court_id, or shared contact details with an existing real record.
         """
         query = """
-            SELECT DISTINCT c1.id AS temp_id, c1.tax_id AS temp_tax_id, c1.name AS temp_name,
-                   c2.id AS real_id, c2.tax_id AS real_tax_id, c2.name AS real_name
-            FROM companies c1
-            JOIN companies c2 ON (
-                c1.id != c2.id AND c1.country_code = c2.country_code AND (
-                    -- 1. Source ID match (e.g. CEIDG entry UUID or KRS number)
-                    (c1.source_id IS NOT NULL AND c1.source_id != '' AND c1.source_id = c2.source_id) OR
-                    -- 2. Fallback prefix directly containing the real record's source_id or court_id
-                    (c2.source_id IS NOT NULL AND c2.source_id != '' AND c1.tax_id IN ('CEIDG_' || c2.source_id, 'KRS_' || c2.source_id)) OR
-                    (c2.court_id IS NOT NULL AND c2.court_id != '' AND c1.tax_id = 'KRS_' || c2.court_id) OR
-                    -- 3. Court ID match (KRS)
-                    (c1.court_id IS NOT NULL AND c1.court_id != '' AND c1.court_id = c2.court_id) OR
-                    -- 4. REGON match (reg_id)
-                    (c1.reg_id IS NOT NULL AND c1.reg_id != '' AND c1.reg_id = c2.reg_id) OR
-                    -- 5. Raw data JSON id match (CEIDG ID in raw_data)
-                    ((c1.raw_data->>'id') IS NOT NULL AND (c1.raw_data->>'id') != '' AND (c1.raw_data->>'id') = (c2.raw_data->>'id')) OR
-                    -- 6. Shared verified contact match (phone or email)
-                    EXISTS (
-                        SELECT 1 FROM company_contacts cc1
-                        JOIN company_contacts cc2 ON cc1.value = cc2.value AND cc1.contact_type = cc2.contact_type
-                        WHERE cc1.company_id = c1.id AND cc2.company_id = c2.id
-                          AND cc1.contact_type IN ('PHONE', 'MOBILE', 'EMAIL')
-                    )
-                )
-            )
-            WHERE (starts_with(c1.tax_id, 'CEIDG_') OR starts_with(c1.tax_id, 'KRS_'))
-              AND NOT starts_with(c2.tax_id, 'CEIDG_') AND NOT starts_with(c2.tax_id, 'KRS_');
+            SELECT DISTINCT temp_id, temp_tax_id, temp_name, real_id, real_tax_id, real_name
+            FROM (
+                -- 1. Source ID match
+                SELECT c1.id AS temp_id, c1.tax_id AS temp_tax_id, c1.name AS temp_name,
+                       c2.id AS real_id, c2.tax_id AS real_tax_id, c2.name AS real_name
+                FROM companies c1
+                JOIN companies c2 ON c1.source_id = c2.source_id AND c1.country_code = c2.country_code AND c1.id != c2.id
+                WHERE (starts_with(c1.tax_id, 'CEIDG_') OR starts_with(c1.tax_id, 'KRS_'))
+                  AND NOT starts_with(c2.tax_id, 'CEIDG_') AND NOT starts_with(c2.tax_id, 'KRS_')
+                  AND c1.source_id IS NOT NULL AND c1.source_id != ''
+
+                UNION ALL
+
+                -- 2. REGON match
+                SELECT c1.id AS temp_id, c1.tax_id AS temp_tax_id, c1.name AS temp_name,
+                       c2.id AS real_id, c2.tax_id AS real_tax_id, c2.name AS real_name
+                FROM companies c1
+                JOIN companies c2 ON c1.reg_id = c2.reg_id AND c1.country_code = c2.country_code AND c1.id != c2.id
+                WHERE (starts_with(c1.tax_id, 'CEIDG_') OR starts_with(c1.tax_id, 'KRS_'))
+                  AND NOT starts_with(c2.tax_id, 'CEIDG_') AND NOT starts_with(c2.tax_id, 'KRS_')
+                  AND c1.reg_id IS NOT NULL AND c1.reg_id != ''
+
+                UNION ALL
+
+                -- 3. Court ID match
+                SELECT c1.id AS temp_id, c1.tax_id AS temp_tax_id, c1.name AS temp_name,
+                       c2.id AS real_id, c2.tax_id AS real_tax_id, c2.name AS real_name
+                FROM companies c1
+                JOIN companies c2 ON c1.court_id = c2.court_id AND c1.country_code = c2.country_code AND c1.id != c2.id
+                WHERE (starts_with(c1.tax_id, 'CEIDG_') OR starts_with(c1.tax_id, 'KRS_'))
+                  AND NOT starts_with(c2.tax_id, 'CEIDG_') AND NOT starts_with(c2.tax_id, 'KRS_')
+                  AND c1.court_id IS NOT NULL AND c1.court_id != ''
+
+                UNION ALL
+
+                -- 4. Shared contact match
+                SELECT c1.id AS temp_id, c1.tax_id AS temp_tax_id, c1.name AS temp_name,
+                       c2.id AS real_id, c2.tax_id AS real_tax_id, c2.name AS real_name
+                FROM companies c1
+                JOIN company_contacts cc1 ON cc1.company_id = c1.id
+                JOIN company_contacts cc2 ON cc1.value = cc2.value AND cc1.contact_type = cc2.contact_type
+                JOIN companies c2 ON cc2.company_id = c2.id AND c1.id != c2.id AND c1.country_code = c2.country_code
+                WHERE (starts_with(c1.tax_id, 'CEIDG_') OR starts_with(c1.tax_id, 'KRS_'))
+                  AND NOT starts_with(c2.tax_id, 'CEIDG_') AND NOT starts_with(c2.tax_id, 'KRS_')
+                  AND cc1.contact_type IN ('PHONE', 'MOBILE', 'EMAIL')
+            ) matches;
         """
         with conn.cursor() as cur:
             cur.execute(query)
