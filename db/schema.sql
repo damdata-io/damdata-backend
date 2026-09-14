@@ -170,6 +170,24 @@ CREATE TABLE IF NOT EXISTS sync_logs (
 
 CREATE INDEX IF NOT EXISTS idx_sync_logs_country_source ON sync_logs(country_code, source, status);
 
+CREATE TABLE IF NOT EXISTS sync_failed_items (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    country_code VARCHAR(10) NOT NULL DEFAULT 'PL',  -- 'PL', 'CZ', 'SK', 'RO'
+    source VARCHAR(50) NOT NULL,                     -- 'CEIDG', 'KRS', 'ARES', 'MF_VAT', etc.
+    item_id VARCHAR(100) NOT NULL,                   -- e.g. KRS number or CEIDG ID
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',   -- 'PENDING', 'RESOLVED', 'ABANDONED'
+    attempts INT NOT NULL DEFAULT 1,
+    max_attempts INT NOT NULL DEFAULT 5,
+    error_message TEXT,
+    next_retry_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT uq_sync_failed_items_source_item UNIQUE (country_code, source, item_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sync_failed_items_pending ON sync_failed_items(country_code, source, status, next_retry_at) WHERE status = 'PENDING';
+
 
 -- ------------------------------------------------------------------------------
 -- 6. USERS & SESSIONS (Konta użytkowników, role, Trial i sesje JWT)

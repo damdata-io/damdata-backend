@@ -89,6 +89,107 @@ class KrsPipeline:
             cur.execute(query, (status, records_fetched, records_upserted, error_message, log_id))
             conn.commit()
 
+    def record_failed_item(self, conn: psycopg.Connection, krs_number: str, error_message: str):
+        """
+        Persists or increments failure tracking for an unretrievable KRS number in sync_failed_items.
+        Uses exponential backoff for next_retry_at and marks ABANDONED after 5 attempts.
+        """
+        clean_krs = str(krs_number).strip().zfill(10)
+        query = """
+            INSERT INTO sync_failed_items (
+                country_code, source, item_id, status, attempts, max_attempts,
+                error_message, next_retry_at, updated_at
+            )
+            VALUES (
+                'PL', 'KRS', %(item_id)s, 'PENDING', 1, 5,
+                %(error_message)s, CURRENT_TIMESTAMP + INTERVAL '1 hour', CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (country_code, source, item_id) DO UPDATE SET
+                status = CASE
+                    WHEN sync_failed_items.attempts + 1 >= sync_failed_items.max_attempts THEN 'ABANDONED'
+                    ELSE 'PENDING'
+                END,
+                attempts = sync_failed_items.attempts + 1,
+                error_message = EXCLUDED.error_message,
+                next_retry_at = CURRENT_TIMESTAMP + (INTERVAL '1 hour' * LEAST(sync_failed_items.attempts + 1, 24)),
+                updated_at = CURRENT_TIMESTAMP;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, {"item_id": clean_krs, "error_message": error_message[:1000]})
+            conn.commit()
+
+    def resolve_failed_item(self, conn: psycopg.Connection, krs_number: str):
+        """Marks a previously failed KRS item as RESOLVED upon successful ingestion."""
+        clean_krs = str(krs_number).strip().zfill(10)
+        query = """
+            UPDATE sync_failed_items
+            SET status = 'RESOLVED',
+                resolved_at = CURRENT_TIMESTAMP,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE country_code = 'PL' AND source = 'KRS' AND item_id = %(item_id)s AND status != 'RESOLVED';
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, {"item_id": clean_krs})
+            conn.commit()
+
+    def retry_failed_items(self, conn: psycopg.Connection, limit: int = 50) -> tuple[int, int]:
+        """
+        Scans sync_failed_items for pending KRS entries whose next_retry_at has elapsed,
+        attempts retrieval and upsert, and updates failure/success state.
+        Returns (succeeded_count, failed_count).
+        """
+        query = """
+            SELECT item_id
+            FROM sync_failed_items
+            WHERE country_code = 'PL'
+              AND source = 'KRS'
+              AND status = 'PENDING'
+              AND next_retry_at <= CURRENT_TIMESTAMP
+            ORDER BY next_retry_at ASC
+            LIMIT %(limit)s;
+        """
+        with conn.cursor() as cur:
+            cur.execute(query, {"limit": limit})
+            rows = cur.fetchall()
+
+        if not rows:
+            return 0, 0
+
+        pending_krs = [r[0] for r in rows]
+        print(f"🔄 [KRS Retry Worker] Retrying {len(pending_krs)} previously failed KRS entries...")
+
+        succeeded = 0
+        failed = 0
+        batch_events: list[dict[str, Any]] = []
+
+        for krs in pending_krs:
+            try:
+                odpis = self.client.get_company_by_krs(krs)
+                if odpis and odpis.dane and odpis.dane.dzial1 and odpis.dane.dzial1.danePodmiotu:
+                    payload = odpis.to_normalized_payload(odpis.model_dump())
+                    with conn.cursor() as cur:
+                        comp_id = self.upsert_company(cur, payload)
+                        conn.commit()
+                    self.resolve_failed_item(conn, krs)
+                    batch_events.append(build_company_event_payload(comp_id, payload))
+                    succeeded += 1
+                else:
+                    self.record_failed_item(conn, krs, "OdpisAktualny returned empty or invalid structure on retry")
+                    failed += 1
+            except Exception as e:
+                print(f"⚠️ [KRS Retry Worker] Failed retry for KRS {krs}: {e}")
+                self.record_failed_item(conn, krs, str(e))
+                failed += 1
+
+        if batch_events:
+            try:
+                dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
+            except Exception as wh_err:
+                print(f"⚠️ Webhook dispatch failed during KRS retries: {wh_err}")
+
+        print(f"✅ [KRS Retry Worker] Completed retry cycle: {succeeded} resolved, {failed} rescheduled/abandoned.")
+        return succeeded, failed
+
     def upsert_company(self, cur: psycopg.Cursor, payload: ParsedCompanyPayload) -> str:
         """
         Idempotently inserts or updates a company, its addresses, and industry codes in a single transaction.
@@ -342,11 +443,14 @@ class KrsPipeline:
         filter_sp_z_oo: bool = False,
         limit: int | None = None,
         delay_between_requests: float = 0.15,
+        retry_failed: bool = True,
     ):
         """
         Main execution flow:
         - Calculates date range for incremental sync if not provided.
+        - Retries previously failed KRS items whose backoff has expired.
         - Streams batches of changed companies from KRS Hourly Bulletin and OdpisAktualny endpoints.
+        - Persists failures to sync_failed_items with exponential backoff and Sentry warnings.
         - Saves to PostgreSQL in transactional batches.
         - Records audit log in sync_logs.
         """
@@ -368,6 +472,14 @@ class KrsPipeline:
             total_fetched = 0
             total_upserted = 0
 
+            # 1. Retry previously failed KRS items before processing fresh bulletin
+            if retry_failed:
+                try:
+                    retry_succ, _retry_fail = self.retry_failed_items(conn, limit=limit or 50)
+                    total_upserted += retry_succ
+                except Exception as retry_err:
+                    print(f"⚠️ [KRS Retry Worker] Error during retry pass: {retry_err}")
+
             try:
                 for raw_batch in self.client.get_changed_companies(
                     date_from=date_from,
@@ -375,6 +487,7 @@ class KrsPipeline:
                     filter_sp_z_oo=filter_sp_z_oo,
                     batch_size=25,
                     delay_between_requests=delay_between_requests,
+                    on_error=lambda krs, err: self.record_failed_item(conn, krs, str(err)),
                 ):
                     total_fetched += len(raw_batch)
 
@@ -388,6 +501,22 @@ class KrsPipeline:
 
                             if limit and total_upserted >= limit:
                                 break
+
+                        # Resolve any pending failure records for KRS numbers successfully ingested in this batch
+                        batch_krs_numbers = [
+                            odpis.naglowekA.numerKRS
+                            for odpis in raw_batch
+                            if odpis.naglowekA and odpis.naglowekA.numerKRS
+                        ]
+                        if batch_krs_numbers:
+                            cur.execute(
+                                """
+                                UPDATE sync_failed_items
+                                SET status = 'RESOLVED', resolved_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                                WHERE country_code = 'PL' AND source = 'KRS' AND item_id = ANY(%(krs_list)s) AND status = 'PENDING';
+                                """,
+                                {"krs_list": batch_krs_numbers},
+                            )
 
                         conn.commit()
                         print(f"💾 Persisted batch to DB. Total upserted: {total_upserted}")

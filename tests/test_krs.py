@@ -232,6 +232,40 @@ class TestKrsClient(unittest.TestCase):
         self.assertEqual(len(krs_list), 3)
         self.assertEqual(krs_list, ["0000001721", "0000009446", "0000018227"])
 
+    @patch("clients.krs_client.capture_sync_item_warning")
+    @patch.object(KrsClient, "get_odpis_aktualny")
+    @patch.object(KrsClient, "get_bulletin_changed_krs")
+    def test_get_changed_companies_captures_failure_and_invokes_callback(
+        self, mock_bulletin, mock_odpis, mock_capture_warning
+    ):
+        """Verifies that failures in get_changed_companies log Sentry warnings, append to failed_krs, and trigger on_error."""
+        mock_bulletin.return_value = ["0000001721"]
+        mock_odpis.side_effect = Exception("500 KRS Gateway Timeout")
+
+        client = KrsClient()
+        callback_mock = MagicMock()
+
+        batches = list(
+            client.get_changed_companies(
+                date_from=date(2026, 8, 20),
+                date_to=date(2026, 8, 20),
+                delay_between_requests=0,
+                on_error=callback_mock,
+            )
+        )
+
+        self.assertEqual(batches, [])
+        self.assertEqual(len(client.failed_krs), 1)
+        self.assertEqual(client.failed_krs[0][0], "0000001721")
+        self.assertIn("500 KRS Gateway Timeout", client.failed_krs[0][1])
+
+        mock_capture_warning.assert_called_once()
+        self.assertEqual(mock_capture_warning.call_args[1]["source"], "KRS")
+        self.assertEqual(mock_capture_warning.call_args[1]["item_id"], "0000001721")
+
+        callback_mock.assert_called_once()
+        self.assertEqual(callback_mock.call_args[0][0], "0000001721")
+
 
 class TestKrsPipeline(unittest.TestCase):
     """Test KRS pipeline upsert logic."""
@@ -250,6 +284,58 @@ class TestKrsPipeline(unittest.TestCase):
         self.assertEqual(comp_id, "33333333-3333-3333-3333-333333333333")
         # 1 check for temp duplicate + 1 for company + 1 for address + 3 for industries = 6 calls
         self.assertEqual(mock_cur.execute.call_count, 6)
+
+    def test_record_failed_item_executes_query(self):
+        pipeline = KrsPipeline()
+        mock_conn = MagicMock()
+        mock_cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+
+        pipeline.record_failed_item(mock_conn, "1721", "HTTP 502 Bad Gateway")
+
+        self.assertEqual(mock_cur.execute.call_count, 1)
+        sql_text = mock_cur.execute.call_args[0][0]
+        params = mock_cur.execute.call_args[0][1]
+        self.assertIn("INSERT INTO sync_failed_items", sql_text)
+        self.assertEqual(params["item_id"], "0000001721")
+        self.assertIn("HTTP 502", params["error_message"])
+        mock_conn.commit.assert_called_once()
+
+    def test_resolve_failed_item_executes_query(self):
+        pipeline = KrsPipeline()
+        mock_conn = MagicMock()
+        mock_cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+
+        pipeline.resolve_failed_item(mock_conn, "1721")
+
+        self.assertEqual(mock_cur.execute.call_count, 1)
+        sql_text = mock_cur.execute.call_args[0][0]
+        params = mock_cur.execute.call_args[0][1]
+        self.assertIn("UPDATE sync_failed_items", sql_text)
+        self.assertEqual(params["item_id"], "0000001721")
+        mock_conn.commit.assert_called_once()
+
+    @patch.object(KrsPipeline, "upsert_company")
+    @patch("pipelines.krs_pipeline.dispatch_company_events_sync")
+    def test_retry_failed_items_processes_and_resolves(self, mock_dispatch, mock_upsert):
+        pipeline = KrsPipeline()
+        mock_conn = MagicMock()
+        mock_cur = MagicMock()
+        mock_conn.cursor.return_value.__enter__.return_value = mock_cur
+        mock_cur.fetchall.return_value = [["0000001721"]]
+
+        raw_odpis = KrsRawOdpis(**SAMPLE_SP_Z_OO_JSON)
+        pipeline.client.get_company_by_krs = MagicMock(return_value=raw_odpis)
+        mock_upsert.return_value = "comp-uuid-123"
+
+        succ, fail = pipeline.retry_failed_items(mock_conn, limit=10)
+
+        self.assertEqual(succ, 1)
+        self.assertEqual(fail, 0)
+        pipeline.client.get_company_by_krs.assert_called_once_with("0000001721")
+        mock_upsert.assert_called_once()
+        mock_dispatch.assert_called_once()
 
 
 if __name__ == "__main__":

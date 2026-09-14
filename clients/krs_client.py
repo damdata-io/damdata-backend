@@ -13,6 +13,7 @@ from tenacity import (
     wait_exponential,
 )
 
+from clients.monitoring import capture_sync_item_warning
 from models.krs import KrsRawOdpis
 
 load_dotenv()
@@ -46,6 +47,7 @@ class KrsClient:
         self.headers = {"Accept": "application/json", "User-Agent": "DamData-KrsClient/1.0"}
         if self.token:
             self.headers["Authorization"] = f"Bearer {self.token}"
+        self.failed_krs: list[tuple[str, str]] = []
 
     @retry(
         retry=retry_if_exception_type((KrsRateLimitException, httpx.NetworkError, httpx.TimeoutException)),
@@ -150,6 +152,7 @@ class KrsClient:
         filter_sp_z_oo: bool = False,
         batch_size: int = 25,
         delay_between_requests: float = 0.15,
+        on_error: Any | None = None,
     ) -> Generator[list[KrsRawOdpis], None, None]:
         """
         Iterates over the date range, finds changed KRS entries via BiuletynGodzinowy,
@@ -189,6 +192,13 @@ class KrsClient:
 
                 except Exception as e:
                     print(f"⚠️ Error fetching KRS {krs}: {e}")
+                    capture_sync_item_warning(source="KRS", item_id=krs, error=e)
+                    self.failed_krs.append((krs, str(e)))
+                    if on_error:
+                        try:
+                            on_error(krs, e)
+                        except Exception as cb_err:
+                            print(f"⚠️ on_error callback failed for KRS {krs}: {cb_err}")
 
                 if delay_between_requests > 0:
                     time.sleep(delay_between_requests)

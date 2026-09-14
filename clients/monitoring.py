@@ -106,3 +106,26 @@ def capture_critical_api_error(source: str, status_code: int, details: Any):
             )
     except Exception:
         pass
+
+
+def capture_sync_item_warning(source: str, item_id: str, error: Any):
+    """
+    Captures a warning in Sentry when an entity fails upstream register retrieval.
+    """
+    sentry_dsn = os.getenv("SENTRY_DSN")
+    if not sentry_dsn:
+        return
+
+    try:
+        import sentry_sdk
+
+        with sentry_sdk.push_scope() as scope:
+            scope.set_tag("source", source)
+            scope.set_tag("item_id", str(item_id))
+            scope.set_context("sync_failure_details", {"item_id": str(item_id), "error": str(error)})
+            sentry_sdk.capture_message(
+                f"[{source}] Failed to fetch entity {item_id}: {error}",
+                level="warning",
+            )
+    except Exception:
+        pass

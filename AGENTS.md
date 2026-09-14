@@ -147,7 +147,7 @@ damdata/
 │
 ├── models/                  # Pydantic data schemas & normalization logic
 ├── db/                      # Database schemas, migrations, deduplication
-│   ├── schema.sql           # Canonical PostgreSQL schema & indexes (18 normalized tables)
+│   ├── schema.sql           # Canonical PostgreSQL schema & indexes (19 normalized tables)
 │   ├── init_db.py           # Database schema initialization script
 │   └── deduplicate.py       # Cross-register entity resolution & deduplication
 │

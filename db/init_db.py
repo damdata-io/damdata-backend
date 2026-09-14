@@ -33,6 +33,7 @@ ALL_TABLES: list[str] = [
     "pkd_codes",
     "addresses",
     "companies",
+    "sync_failed_items",
     "sync_logs",
 ]
 
