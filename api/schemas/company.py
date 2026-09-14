@@ -3,6 +3,7 @@ Company and Lead Pydantic Schemas for Search, Filtering, Lookup, and Export.
 """
 
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -151,3 +152,31 @@ class CompanyDetailResponse(BaseModel):
     enrichment: CompanyEnrichmentSummary | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class CompanyIssueReportRequest(BaseModel):
+    """Payload for reporting incorrect website, phone, email or other company details."""
+
+    issue_type: Literal[
+        "INCORRECT_WEBSITE",
+        "INCORRECT_PHONE",
+        "INCORRECT_EMAIL",
+        "WRONG_COMPANY",
+        "OTHER",
+    ] = Field(..., description="Category of reported issue")
+    reported_value: str | None = Field(
+        default=None, max_length=500, description="The erroneous value observed (e.g. wrong URL or phone)"
+    )
+    correct_value: str | None = Field(default=None, max_length=500, description="Suggested correct value if known")
+    description: str | None = Field(
+        default=None, max_length=1000, description="Additional context or notes from the reporter"
+    )
+    user_email: str | None = Field(default=None, max_length=255, description="Optional reporter contact email")
+
+
+class CompanyIssueReportResponse(BaseModel):
+    """Confirmation response for submitted data issue report."""
+
+    status: str = "success"
+    ticket_number: int
+    message: str

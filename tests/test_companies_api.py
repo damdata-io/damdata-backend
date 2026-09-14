@@ -1067,6 +1067,88 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
             {"reg_date": date(2024, 4, 24), "start_date": date(2024, 4, 24), "company_id": comp_id},
         )
 
+    def test_20_report_company_issue_success(self):
+        """Verifies POST /api/v1/companies/{tax_id}/report-issue creates ticket and dispatches alert."""
+        comp_id = uuid.uuid4()
+        ticket_id = uuid.uuid4()
+        comp_row = (comp_id, "TEST FIRMA SP. Z O.O.", "5260250995", "PL")
+        ticket_row = (ticket_id, 101)
+
+        mock_cursor = AsyncMock()
+        # First fetchone: company lookup; second fetchone: support_tickets RETURNING id, ticket_number
+        mock_cursor.fetchone.side_effect = [comp_row, ticket_row]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        with patch(
+            "clients.email_client.email_service.send_admin_new_ticket_alert", new_callable=AsyncMock
+        ) as mock_email:
+            response = self.client.post(
+                "/api/v1/companies/5260250995/report-issue",
+                json={
+                    "issue_type": "INCORRECT_WEBSITE",
+                    "reported_value": "https://zla-strona.pl",
+                    "correct_value": "https://prawidlowa-strona.pl",
+                    "description": "To nie jest nasza strona internetowa.",
+                    "user_email": "kontakt@prawidlowa-strona.pl",
+                },
+            )
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            data = response.json()
+            self.assertEqual(data["status"], "success")
+            self.assertEqual(data["ticket_number"], 101)
+            self.assertIn("zarejestrowane", data["message"])
+
+            # Verify that ticket was inserted into support_tickets
+            mock_conn.commit.assert_awaited_once()
+            mock_email.assert_called_once()
+
+    def test_21_report_company_issue_not_found(self):
+        """Verifies POST /api/v1/companies/{tax_id}/report-issue returns 404 when company does not exist."""
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.return_value = None
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.post(
+            "/api/v1/companies/0000000000/report-issue",
+            json={
+                "issue_type": "OTHER",
+                "description": "Firma nie istnieje",
+            },
+        )
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_22_report_company_issue_validation_error(self):
+        """Verifies POST /api/v1/companies/{tax_id}/report-issue validates issue_type."""
+        mock_conn = MagicMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        response = self.client.post(
+            "/api/v1/companies/5260250995/report-issue",
+            json={
+                "issue_type": "TOTALLY_INVALID_TYPE",
+            },
+        )
+        self.assertEqual(response.status_code, 422)
+
 
 if __name__ == "__main__":
     unittest.main()

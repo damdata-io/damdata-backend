@@ -4,18 +4,21 @@ Companies and Business Entity Search, Lookup, Feed, and Export Endpoints.
 
 from datetime import date, datetime
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi import status as http_status
 from fastapi.responses import StreamingResponse
 from psycopg import AsyncConnection
 
 from api.database import get_db
-from api.dependencies import get_optional_auth_or_guest, verify_api_key
-from api.schemas.auth import ApiKeyRecord
+from api.dependencies import get_optional_auth_or_guest, get_optional_current_user, verify_api_key
+from api.schemas.auth import ApiKeyRecord, UserProfileResponse
 from api.schemas.company import (
     CompanyContactSummary,
     CompanyDetailResponse,
+    CompanyIssueReportRequest,
+    CompanyIssueReportResponse,
     CompanyListResponse,
     CompanySocialSummary,
 )
@@ -28,6 +31,7 @@ from api.services.company_service import (
     search_companies,
 )
 from api.services.user_service import check_and_increment_export_quota
+from clients.email_client import email_service
 
 router = APIRouter(prefix="/companies", tags=["Companies"])
 
@@ -335,3 +339,120 @@ async def get_company_socials(
     """Retrieves all social media links for a company."""
     company = await get_company(tax_id, current_key, db)
     return company.socials
+
+
+@router.post(
+    "/{tax_id}/report-issue",
+    response_model=CompanyIssueReportResponse,
+    status_code=http_status.HTTP_201_CREATED,
+    summary="Report Company Data Issue",
+    description=(
+        "Reports an incorrect website, phone number, email address, or name collision for a company. "
+        "Creates a verified support ticket and dispatches notification to the data verification team."
+    ),
+)
+async def report_company_issue(
+    tax_id: str,
+    payload: CompanyIssueReportRequest,
+    background_tasks: BackgroundTasks,
+    current_user: UserProfileResponse | None = Depends(get_optional_current_user),
+    db: AsyncConnection = Depends(get_db),
+) -> CompanyIssueReportResponse:
+    """Creates a data issue report ticket for a given company."""
+    raw_id = tax_id.strip()
+    clean_id = raw_id.replace("-", "")
+
+    async with db.cursor() as cur:
+        await cur.execute(
+            """
+            SELECT c.id, c.name, c.tax_id, c.country_code
+            FROM companies c
+            WHERE c.tax_id = %(raw_id)s
+               OR c.tax_id = %(clean_id)s
+               OR c.reg_id = %(raw_id)s
+               OR c.reg_id = %(clean_id)s
+               OR c.court_id = %(raw_id)s
+               OR c.court_id = %(clean_id)s
+               OR c.id::text = %(raw_id)s
+            LIMIT 1;
+            """,
+            {"raw_id": raw_id, "clean_id": clean_id},
+        )
+        comp_row = await cur.fetchone()
+        if not comp_row:
+            raise HTTPException(
+                status_code=http_status.HTTP_404_NOT_FOUND,
+                detail=f"Company with identifier '{tax_id}' was not found.",
+            )
+        comp_id, comp_name, comp_tax_id, comp_country = comp_row
+
+        user_id = UUID(current_user.id) if current_user else None
+        reporter_email = (
+            payload.user_email.strip().lower()
+            if payload.user_email
+            else (current_user.email if current_user else "support@damdata.io")
+        )
+        reporter_name = current_user.full_name if current_user else "Użytkownik DamData"
+
+        issue_labels = {
+            "INCORRECT_WEBSITE": "Niepoprawna strona WWW",
+            "INCORRECT_PHONE": "Niepoprawny numer telefonu",
+            "INCORRECT_EMAIL": "Niepoprawny adres e-mail",
+            "WRONG_COMPANY": "Błędne powiązanie podmiotu (inna firma)",
+            "OTHER": "Inny problem z danymi",
+        }
+        issue_label = issue_labels.get(payload.issue_type, payload.issue_type)
+
+        subject = f"[Zgłoszenie błędu] {comp_name} (NIP: {comp_tax_id})"
+        message_parts = [
+            "**Zgłoszenie błędu danych firmy**",
+            f"- **Firma**: {comp_name}",
+            f"- **NIP**: {comp_tax_id} ({comp_country or 'PL'})",
+            f"- **Typ problemu**: {issue_label} (`{payload.issue_type}`)",
+        ]
+        if payload.reported_value:
+            message_parts.append(f"- **Zgłoszona (błędna) wartość**: {payload.reported_value.strip()}")
+        if payload.correct_value:
+            message_parts.append(f"- **Sugerowana (prawidłowa) wartość**: {payload.correct_value.strip()}")
+        if payload.description:
+            message_parts.append(f"\n**Uwagi zgłaszającego**:\n{payload.description.strip()}")
+
+        ticket_message = "\n".join(message_parts)
+
+        await cur.execute(
+            """
+            INSERT INTO support_tickets (
+                user_id, email, full_name, subject, message, status, priority, source
+            )
+            VALUES (
+                %(user_id)s, %(email)s, %(full_name)s, %(subject)s, %(message)s, 'NEW', 'NORMAL', 'DATA_ISSUE_REPORT'
+            )
+            RETURNING id, ticket_number;
+            """,
+            {
+                "user_id": user_id,
+                "email": reporter_email,
+                "full_name": reporter_name,
+                "subject": subject,
+                "message": ticket_message,
+            },
+        )
+        inserted = await cur.fetchone()
+        await db.commit()
+        ticket_number = inserted[1]
+
+    # Send admin notification in background
+    background_tasks.add_task(
+        email_service.send_admin_new_ticket_alert,
+        ticket_number=ticket_number,
+        customer_email=reporter_email,
+        customer_name=reporter_name,
+        subject=subject,
+        message=ticket_message,
+    )
+
+    return CompanyIssueReportResponse(
+        status="success",
+        ticket_number=ticket_number,
+        message="Zgłoszenie błędu danych zostało pomyślnie zarejestrowane. Dziękujemy!",
+    )
