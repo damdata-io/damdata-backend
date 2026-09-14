@@ -1109,6 +1109,67 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         expected_sig2, _ = compute_webhook_signature(sent_body2, db_secret, timestamp=ts2)
         self.assertEqual(sig2, expected_sig2)
 
+    @patch("pipelines.ceidg_pipeline.dispatch_company_events_sync")
+    def test_33_ceidg_pipeline_resilient_to_webhook_error(self, mock_dispatch):
+        """Verifies CeidgPipeline does NOT fail when dispatch_company_events_sync raises an error."""
+        from clients.ceidg_client import CeidgClient
+        from models.ceidg import CeidgRawCompany
+        from pipelines.ceidg_pipeline import CeidgPipeline
+        from tests.test_ceidg import SAMPLE_CEIDG_JSON
+
+        mock_dispatch.side_effect = RuntimeError("Network timeout connecting to webhook receiver")
+
+        mock_client = MagicMock(spec=CeidgClient)
+        mock_raw = CeidgRawCompany(**SAMPLE_CEIDG_JSON)
+        mock_client.get_new_companies.return_value = [[mock_raw]]
+
+        pipe = CeidgPipeline(conn_str="host=mock", client=mock_client)
+        pipe.create_sync_log = MagicMock(return_value=uuid.uuid4())
+        pipe.finish_sync_log = MagicMock()
+        pipe.upsert_company = MagicMock(return_value="comp-123")
+
+        with patch("psycopg.connect") as mock_connect:
+            mock_conn = MagicMock()
+            mock_connect.return_value.__enter__.return_value = mock_conn
+            # Must complete without raising exception
+            pipe.run_sync()
+
+        mock_dispatch.assert_called_once()
+        pipe.finish_sync_log.assert_called_once()
+        # Verify sync status is SUCCESS despite webhook failure
+        self.assertEqual(pipe.finish_sync_log.call_args[0][2], "SUCCESS")
+
+    @patch("pipelines.krs_pipeline.dispatch_company_events_sync")
+    def test_34_krs_pipeline_resilient_to_webhook_error(self, mock_dispatch):
+        """Verifies KrsPipeline does NOT fail when dispatch_company_events_sync raises an error."""
+        from clients.krs_client import KrsClient
+        from models.krs import KrsRawOdpis
+        from pipelines.krs_pipeline import KrsPipeline
+        from tests.test_krs import SAMPLE_SP_Z_OO_JSON
+
+        mock_dispatch.side_effect = RuntimeError("Webhook endpoint unreachable")
+
+        mock_client = MagicMock(spec=KrsClient)
+        mock_odpis = KrsRawOdpis(**SAMPLE_SP_Z_OO_JSON)
+        mock_client.get_changed_companies.return_value = [[mock_odpis]]
+
+        pipe = KrsPipeline(conn_str="host=mock")
+        pipe.client = mock_client
+        pipe.create_sync_log = MagicMock(return_value=uuid.uuid4())
+        pipe.finish_sync_log = MagicMock()
+        pipe.upsert_company = MagicMock(return_value="comp-krs-123")
+
+        with patch("psycopg.connect") as mock_connect:
+            mock_conn = MagicMock()
+            mock_connect.return_value.__enter__.return_value = mock_conn
+            # Must complete without raising exception
+            pipe.run_sync()
+
+        mock_dispatch.assert_called_once()
+        pipe.finish_sync_log.assert_called_once()
+        # Verify sync status is SUCCESS despite webhook failure
+        self.assertEqual(pipe.finish_sync_log.call_args[0][2], "SUCCESS")
+
 
 if __name__ == "__main__":
     unittest.main()

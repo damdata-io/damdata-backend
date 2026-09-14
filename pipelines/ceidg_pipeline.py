@@ -332,7 +332,10 @@ class CeidgPipeline:
                         print(f"💾 Persisted batch to DB. Total upserted: {total_upserted}")
 
                     if batch_events:
-                        dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
+                        try:
+                            dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
+                        except Exception as wh_err:
+                            print(f"⚠️ Webhook dispatch failed (non-blocking): {wh_err}")
 
                 self.finish_sync_log(conn, log_id, "SUCCESS", total_fetched, total_upserted)
                 print(f"\n🎉 CEIDG Sync completed successfully! Fetched: {total_fetched}, Upserted: {total_upserted}")

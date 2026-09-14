@@ -327,7 +327,10 @@ class KrsPipeline:
             conn.commit()
 
         if batch_events:
-            dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
+            try:
+                dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
+            except Exception as wh_err:
+                print(f"⚠️ Webhook dispatch failed (non-blocking): {wh_err}")
 
         print(f"\n🎉 Direct KRS sync completed. Upserted: {total_upserted}")
         return total_upserted
@@ -390,7 +393,10 @@ class KrsPipeline:
                         print(f"💾 Persisted batch to DB. Total upserted: {total_upserted}")
 
                     if batch_events:
-                        dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
+                        try:
+                            dispatch_company_events_sync(self.conn_str, "company.created", batch_events)
+                        except Exception as wh_err:
+                            print(f"⚠️ Webhook dispatch failed (non-blocking): {wh_err}")
 
                     if limit and total_upserted >= limit:
                         print(f"🏁 Reached record limit ({limit}). Stopping sync.")
