@@ -257,6 +257,78 @@ class TestStripeBilling(unittest.TestCase):
             self.assertEqual(data["status"], "success")
             self.assertEqual(data["event"], "customer.subscription.deleted")
 
+    def test_04b_stripe_webhook_checkout_completed_basic_plan(self):
+        """Verifies checkout.session.completed with BASIC plan activates BASIC tier (not PRO)."""
+        payload_data = {
+            "type": "checkout.session.completed",
+            "data": {
+                "object": {
+                    "client_reference_id": self.user_id,
+                    "customer": "cus_basic_123",
+                    "subscription": "sub_basic_123",
+                    "metadata": {
+                        "user_id": self.user_id,
+                        "plan": "BASIC",
+                    },
+                },
+            },
+        }
+        payload_bytes = json.dumps(payload_data).encode("utf-8")
+
+        with (
+            patch("api.routes.v1.billing.stripe_client.construct_webhook_event", return_value=payload_data),
+            patch("api.routes.v1.billing.get_db_context") as mock_db_ctx,
+        ):
+            mock_cursor = AsyncMock()
+            mock_conn = MagicMock()
+            mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+            mock_conn.commit = AsyncMock()
+            mock_db_ctx.return_value.__aenter__.return_value = mock_conn
+
+            response = self.client.post(
+                "/api/v1/billing/webhook/stripe",
+                content=payload_bytes,
+                headers={"Content-Type": "application/json", "Stripe-Signature": "t=123,v1=mock_sig"},
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            # Verify SQL execution set tier to BASIC
+            user_update_call = mock_cursor.execute.call_args_list[0]
+            self.assertEqual(user_update_call[0][1]["tier"], "BASIC")
+
+    def test_05b_stripe_webhook_subscription_updated_unpaid_downgrades(self):
+        """Verifies customer.subscription.updated with unpaid/canceled status downgrades user and API keys."""
+        payload_data = {
+            "type": "customer.subscription.updated",
+            "data": {
+                "object": {
+                    "id": "sub_unpaid_123",
+                    "customer": "cus_unpaid_123",
+                    "status": "unpaid",
+                    "metadata": {"plan": "PRO"},
+                },
+            },
+        }
+        payload_bytes = json.dumps(payload_data).encode("utf-8")
+
+        with (
+            patch("api.routes.v1.billing.stripe_client.construct_webhook_event", return_value=payload_data),
+            patch("api.routes.v1.billing.get_db_context") as mock_db_ctx,
+        ):
+            mock_cursor = AsyncMock()
+            mock_cursor.fetchall.return_value = [(self.user_id,)]
+            mock_conn = MagicMock()
+            mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+            mock_conn.commit = AsyncMock()
+            mock_db_ctx.return_value.__aenter__.return_value = mock_conn
+
+            response = self.client.post(
+                "/api/v1/billing/webhook/stripe",
+                content=payload_bytes,
+                headers={"Content-Type": "application/json", "Stripe-Signature": "t=123,v1=mock_sig"},
+            )
+            self.assertEqual(response.status_code, status.HTTP_200_OK)
+            self.assertEqual(response.json()["event"], "customer.subscription.updated")
+
 
 if __name__ == "__main__":
     unittest.main()

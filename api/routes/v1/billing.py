@@ -215,6 +215,18 @@ async def simulate_subscription_upgrade(
     }
 
 
+def _resolve_plan_tier(plan_str: str | None) -> PlanTier:
+    """Resolves PlanTier from metadata string, supporting BASIC, PRO, and ENTERPRISE."""
+    if not plan_str:
+        return PlanTier.PRO
+    normalized = plan_str.strip().upper()
+    if "ENTERPRISE" in normalized:
+        return PlanTier.ENTERPRISE
+    if "BASIC" in normalized:
+        return PlanTier.BASIC
+    return PlanTier.PRO
+
+
 @router.post(
     "/webhook/stripe",
     summary="Stripe Webhook Handler",
@@ -228,9 +240,10 @@ async def handle_stripe_webhook(
     Processes checkout.session.completed, subscription lifecycle, and cancellations.
     """
     raw_body = await request.body()
+    sig = stripe_signature or request.headers.get("Stripe-Signature")
 
     try:
-        event = stripe_client.construct_webhook_event(raw_body, stripe_signature)
+        event = stripe_client.construct_webhook_event(raw_body, sig)
     except Exception as e:
         logger.warning("⚠️ [Stripe Webhook] Invalid signature / event decode: %s", e)
         raise HTTPException(
@@ -251,7 +264,7 @@ async def handle_stripe_webhook(
         plan = event_data.get("metadata", {}).get("plan", "PRO").upper()
         customer_email = event_data.get("customer_email") or event_data.get("customer_details", {}).get("email")
 
-        target_tier = PlanTier.ENTERPRISE if "ENTERPRISE" in plan else PlanTier.PRO
+        target_tier = _resolve_plan_tier(plan)
         config = TIER_CONFIG.get(target_tier, TIER_CONFIG[PlanTier.PRO])
 
         async with get_db_context() as db, db.cursor() as cur:
@@ -295,7 +308,8 @@ async def handle_stripe_webhook(
                         stripe_customer_id = %(cust_id)s,
                         stripe_subscription_id = %(sub_id)s,
                         updated_at = CURRENT_TIMESTAMP
-                    WHERE email = %(email)s;
+                    WHERE email = %(email)s
+                    RETURNING id;
                     """,
                     {
                         "tier": target_tier.value,
@@ -304,6 +318,23 @@ async def handle_stripe_webhook(
                         "email": customer_email,
                     },
                 )
+                matched_user = await cur.fetchone()
+                if matched_user:
+                    await cur.execute(
+                        """
+                        UPDATE api_keys
+                        SET tier = %(tier)s,
+                            rate_limit_per_minute = %(limit)s,
+                            monthly_quota = %(quota)s
+                        WHERE user_id = %(id)s;
+                        """,
+                        {
+                            "tier": target_tier.value,
+                            "limit": config["rate_limit_per_minute"],
+                            "quota": config["monthly_quota"],
+                            "id": matched_user[0],
+                        },
+                    )
             await db.commit()
             logger.info(
                 "✅ [Stripe Webhook] Activated %s via checkout session for %s",
@@ -319,7 +350,7 @@ async def handle_stripe_webhook(
         plan = event_data.get("metadata", {}).get("plan", "PRO").upper()
 
         if sub_status in ("active", "trialing"):
-            target_tier = PlanTier.ENTERPRISE if "ENTERPRISE" in plan else PlanTier.PRO
+            target_tier = _resolve_plan_tier(plan)
             config = TIER_CONFIG.get(target_tier, TIER_CONFIG[PlanTier.PRO])
 
             async with get_db_context() as db, db.cursor() as cur:
@@ -362,7 +393,8 @@ async def handle_stripe_webhook(
                         SET tier = %(tier)s,
                             stripe_subscription_id = %(sub_id)s,
                             updated_at = CURRENT_TIMESTAMP
-                        WHERE stripe_customer_id = %(cust_id)s;
+                        WHERE stripe_customer_id = %(cust_id)s
+                        RETURNING id;
                         """,
                         {
                             "tier": target_tier.value,
@@ -370,6 +402,23 @@ async def handle_stripe_webhook(
                             "cust_id": customer_id,
                         },
                     )
+                    matched_user = await cur.fetchone()
+                    if matched_user:
+                        await cur.execute(
+                            """
+                            UPDATE api_keys
+                            SET tier = %(tier)s,
+                                rate_limit_per_minute = %(limit)s,
+                                monthly_quota = %(quota)s
+                            WHERE user_id = %(id)s;
+                            """,
+                            {
+                                "tier": target_tier.value,
+                                "limit": config["rate_limit_per_minute"],
+                                "quota": config["monthly_quota"],
+                                "id": matched_user[0],
+                            },
+                        )
                 await db.commit()
                 logger.info(
                     "✅ [Stripe Webhook] Subscription %s status: %s -> Tier: %s",
@@ -377,22 +426,78 @@ async def handle_stripe_webhook(
                     sub_status,
                     target_tier.value,
                 )
+        elif sub_status in ("canceled", "unpaid", "incomplete_expired"):
+            basic_config = TIER_CONFIG[PlanTier.BASIC]
+            async with get_db_context() as db, db.cursor() as cur:
+                await cur.execute(
+                    """
+                    UPDATE users
+                    SET tier = 'BASIC',
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE stripe_subscription_id = %(sub_id)s OR stripe_customer_id = %(cust_id)s
+                    RETURNING id;
+                    """,
+                    {"sub_id": subscription_id, "cust_id": customer_id},
+                )
+                downgraded = await cur.fetchall()
+                for (u_id,) in downgraded:
+                    await cur.execute(
+                        """
+                        UPDATE api_keys
+                        SET tier = 'BASIC',
+                            rate_limit_per_minute = %(limit)s,
+                            monthly_quota = %(quota)s
+                        WHERE user_id = %(id)s;
+                        """,
+                        {
+                            "limit": basic_config["rate_limit_per_minute"],
+                            "quota": basic_config["monthly_quota"],
+                            "id": u_id,
+                        },
+                    )
+                await db.commit()
+                logger.info(
+                    "⚠️ [Stripe Webhook] Subscription %s status '%s'. Downgraded user & API keys to BASIC.",
+                    subscription_id,
+                    sub_status,
+                )
 
     elif event_type == "customer.subscription.deleted":
         customer_id = event_data.get("customer")
         subscription_id = event_data.get("id")
 
+        basic_config = TIER_CONFIG[PlanTier.BASIC]
         async with get_db_context() as db, db.cursor() as cur:
             await cur.execute(
                 """
                 UPDATE users
                 SET tier = 'BASIC',
                     updated_at = CURRENT_TIMESTAMP
-                WHERE stripe_subscription_id = %(sub_id)s OR stripe_customer_id = %(cust_id)s;
+                WHERE stripe_subscription_id = %(sub_id)s OR stripe_customer_id = %(cust_id)s
+                RETURNING id;
                 """,
                 {"sub_id": subscription_id, "cust_id": customer_id},
             )
+            downgraded = await cur.fetchall()
+            for (u_id,) in downgraded:
+                await cur.execute(
+                    """
+                    UPDATE api_keys
+                    SET tier = 'BASIC',
+                        rate_limit_per_minute = %(limit)s,
+                        monthly_quota = %(quota)s
+                    WHERE user_id = %(id)s;
+                    """,
+                    {
+                        "limit": basic_config["rate_limit_per_minute"],
+                        "quota": basic_config["monthly_quota"],
+                        "id": u_id,
+                    },
+                )
             await db.commit()
-            logger.info("⚠️ [Stripe Webhook] Subscription %s deleted/cancelled. Downgraded to BASIC.", subscription_id)
+            logger.info(
+                "⚠️ [Stripe Webhook] Subscription %s deleted/cancelled. Downgraded user & API keys to BASIC.",
+                subscription_id,
+            )
 
     return {"status": "success", "event": event_type}
