@@ -42,6 +42,9 @@ class TestEnrichmentPipeline(unittest.TestCase):
         self.assertEqual(mock_cursor.execute.call_count, 1)
         executed_sql, params = mock_cursor.execute.call_args[0]
         self.assertIn("ON CONFLICT (company_id, contact_type, value) DO UPDATE", executed_sql)
+        self.assertIn(
+            "confidence_score = GREATEST(company_contacts.confidence_score, EXCLUDED.confidence_score)", executed_sql
+        )
         self.assertEqual(params["value"], "biuro@novatech.pl")
 
         # 2. Upsert Social
@@ -56,6 +59,27 @@ class TestEnrichmentPipeline(unittest.TestCase):
         executed_social_sql, social_params = mock_cursor.execute.call_args[0]
         self.assertIn("ON CONFLICT (company_id, platform, profile_url) DO NOTHING", executed_social_sql)
         self.assertEqual(social_params["platform"], "LINKEDIN")
+
+    async def test_01b_upsert_contact_async_mocked(self):
+        """Verifies async idempotent SQL execution with GREATEST confidence_score."""
+        mock_cursor = AsyncMock()
+        contact = CompanyContactCreate(
+            company_id="11111111-1111-1111-1111-111111111111",
+            contact_type="EMAIL",
+            value="biuro@novatech.pl",
+            label="Główny / Biuro",
+            source="WEBSITE_CRAWLER",
+            is_verified=True,
+            is_primary=True,
+            is_custom_domain=True,
+            confidence_score=0.95,
+        )
+        await self.pipeline.upsert_contact_async(mock_cursor, contact)
+        self.assertEqual(mock_cursor.execute.call_count, 1)
+        executed_sql = mock_cursor.execute.call_args[0][0]
+        self.assertIn(
+            "confidence_score = GREATEST(company_contacts.confidence_score, EXCLUDED.confidence_score)", executed_sql
+        )
 
     def test_02_enrich_from_raw_payload(self):
         """Verifies extracting contacts directly from CEIDG / KRS raw payloads."""

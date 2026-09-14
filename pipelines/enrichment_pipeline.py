@@ -51,10 +51,10 @@ class EnrichmentPipeline:
             )
             ON CONFLICT (company_id, contact_type, value) DO UPDATE SET
                 label = COALESCE(EXCLUDED.label, company_contacts.label),
-                is_verified = EXCLUDED.is_verified,
-                is_primary = EXCLUDED.is_primary,
-                is_custom_domain = EXCLUDED.is_custom_domain,
-                confidence_score = EXCLUDED.confidence_score,
+                is_verified = (company_contacts.is_verified OR EXCLUDED.is_verified),
+                is_primary = (company_contacts.is_primary OR EXCLUDED.is_primary),
+                is_custom_domain = (company_contacts.is_custom_domain OR EXCLUDED.is_custom_domain),
+                confidence_score = GREATEST(company_contacts.confidence_score, EXCLUDED.confidence_score),
                 updated_at = CURRENT_TIMESTAMP;
         """
         cur.execute(
@@ -83,10 +83,10 @@ class EnrichmentPipeline:
             )
             ON CONFLICT (company_id, contact_type, value) DO UPDATE SET
                 label = COALESCE(EXCLUDED.label, company_contacts.label),
-                is_verified = EXCLUDED.is_verified,
-                is_primary = EXCLUDED.is_primary,
-                is_custom_domain = EXCLUDED.is_custom_domain,
-                confidence_score = EXCLUDED.confidence_score,
+                is_verified = (company_contacts.is_verified OR EXCLUDED.is_verified),
+                is_primary = (company_contacts.is_primary OR EXCLUDED.is_primary),
+                is_custom_domain = (company_contacts.is_custom_domain OR EXCLUDED.is_custom_domain),
+                confidence_score = GREATEST(company_contacts.confidence_score, EXCLUDED.confidence_score),
                 updated_at = CURRENT_TIMESTAMP;
         """
         await cur.execute(
