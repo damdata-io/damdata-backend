@@ -55,6 +55,14 @@ async def subscribe_newsletter(
             """,
             {"email": email_clean, "source": payload.source},
         )
+        await cur.execute(
+            """
+            UPDATE users
+            SET marketing_opt_in = TRUE, unsubscribed_at = NULL, updated_at = CURRENT_TIMESTAMP
+            WHERE email = %(email)s;
+            """,
+            {"email": email_clean},
+        )
         await db.commit()
 
     # Dispatch welcome email with sample leads asynchronously

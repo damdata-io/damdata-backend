@@ -257,6 +257,9 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sub_resp.status_code, 201)
             self.assertIn("zapisany", sub_resp.json()["message"])
             mock_nl_welcome.assert_called_once_with(email="newsletter.fan@example.com")
+            # Verify users marketing_opt_in was synchronized
+            executed_queries = [call[0][0] for call in mock_cursor.execute.call_args_list]
+            self.assertTrue(any("UPDATE users" in q and "marketing_opt_in = TRUE" in q for q in executed_queries))
 
             # 2. Subscribe to Czechia waitlist
             wl_resp = self.client.post(
