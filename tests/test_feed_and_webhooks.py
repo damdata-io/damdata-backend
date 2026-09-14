@@ -1216,6 +1216,50 @@ class TestFeedAndWebhooksApi(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(res_ok.status_code, status.HTTP_201_CREATED)
         self.assertEqual(res_ok.json()["name"], "New Key")
 
+    def test_36_dashboard_stats_counts_direct_webhooks(self):
+        """Verifies GET /api/v1/user/stats counts webhooks belonging directly to user."""
+        user_uuid = uuid.uuid4()
+        user_profile = UserProfileResponse(
+            id=str(user_uuid),
+            email="direct_hook_user@example.com",
+            full_name="Hook User",
+            tier="PRO",
+            created_at=datetime.now(UTC),
+        )
+        app.dependency_overrides[get_current_user] = lambda: user_profile
+
+        mock_db = MagicMock()
+        mock_cursor = AsyncMock()
+        mock_db.cursor.return_value.__aenter__.return_value = mock_cursor
+        app.dependency_overrides[get_db] = lambda: mock_db
+
+        # 1. total companies: 50000
+        # 2. today companies: 15
+        # 3. api usage logs: 42
+        # 4. active webhooks: 3
+        # 5. user exports row: (10, "PRO")
+        mock_cursor.fetchone.side_effect = [
+            (50000,),
+            (15,),
+            (42,),
+            (3,),
+            (10, "PRO"),
+        ]
+
+        res = self.client.get("/api/v1/user/stats")
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+        data = res.json()
+        self.assertEqual(data["active_companies_total"], 50000)
+        self.assertEqual(data["new_companies_today"], 15)
+        self.assertEqual(data["api_requests_this_month"], 42)
+        self.assertEqual(data["active_webhooks_count"], 3)
+        self.assertEqual(data["exports_used"], 10)
+
+        # Check the SQL query for webhooks counts direct user_id
+        webhook_query = mock_cursor.execute.call_args_list[3][0][0]
+        self.assertIn("w.user_id = %(user_id)s", webhook_query)
+        self.assertIn("w.is_active = TRUE", webhook_query)
+
 
 if __name__ == "__main__":
     unittest.main()

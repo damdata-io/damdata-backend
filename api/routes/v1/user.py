@@ -91,13 +91,13 @@ async def get_dashboard_stats(
         )
         req_count = (await cur.fetchone())[0]
 
-        # Count active webhooks
+        # Count active webhooks belonging to user directly or through their API keys
         await cur.execute(
             """
             SELECT COUNT(w.id)
             FROM webhooks w
-            JOIN api_keys k ON k.id = w.api_key_id
-            WHERE k.user_id = %(user_id)s AND w.is_active = TRUE;
+            WHERE (w.user_id = %(user_id)s OR w.api_key_id IN (SELECT id FROM api_keys WHERE user_id = %(user_id)s))
+              AND w.is_active = TRUE;
             """,
             {"user_id": current_user.id},
         )
