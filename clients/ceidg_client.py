@@ -72,6 +72,12 @@ class CeidgClient:
 
         return response.json()
 
+    @retry(
+        retry=retry_if_exception_type((CeidgRateLimitException, httpx.NetworkError, httpx.TimeoutException)),
+        wait=wait_exponential(multiplier=1.5, min=2, max=30),
+        stop=stop_after_attempt(4),
+        reraise=True,
+    )
     def get_company_detail(self, client: httpx.Client, company_id: str) -> dict[str, Any] | None:
         """
         Fetches full company details including all PKD codes from /api/ceidg/v3/firma/{id}.
@@ -79,6 +85,12 @@ class CeidgClient:
         url = f"https://dane.biznes.gov.pl/api/ceidg/v3/firma/{company_id}"
         try:
             resp = client.get(url, headers=self.headers, timeout=self.timeout)
+            if resp.status_code == 429:
+                print(
+                    f"⏳ [Rate Limit] CEIDG detail 429 received for company {company_id}. Backing off with Tenacity..."
+                )
+                raise CeidgRateLimitException(f"CEIDG detail rate limit exceeded for {company_id}")
+
             if resp.status_code == 200 and resp.content:
                 data = resp.json()
                 firma = data.get("firma")
@@ -87,10 +99,20 @@ class CeidgClient:
                 if isinstance(firma, dict):
                     return firma
                 return data
+
             if resp.status_code in (204, 404):
                 return None
-        except Exception:
-            pass
+
+            if resp.status_code >= 500:
+                print(f"❌ [CEIDG Detail Server Error] Status {resp.status_code} for {company_id}")
+                resp.raise_for_status()
+
+            return None
+        except (CeidgRateLimitException, httpx.NetworkError, httpx.TimeoutException):
+            raise
+        except Exception as e:
+            print(f"⚠️ [CEIDG Detail Error] Unexpected error for {company_id}: {e}")
+            return None
 
     def get_company_by_nip(self, nip: str) -> CeidgRawCompany | None:
         """
@@ -108,9 +130,12 @@ class CeidgClient:
                     return None
                 item = raw_items[0]
                 if item.get("id"):
-                    detail = self.get_company_detail(client, item.get("id"))
-                    if detail:
-                        item = detail
+                    try:
+                        detail = self.get_company_detail(client, item.get("id"))
+                        if detail:
+                            item = detail
+                    except Exception as det_err:
+                        print(f"⚠️ [CEIDG Detail Warning] Failed to fetch full detail for NIP {clean_nip}: {det_err}")
                 return CeidgRawCompany(**item)
             except Exception as e:
                 print(f"⚠️ [CEIDG Live Lookup Error] for NIP {clean_nip}: {e}")
@@ -132,9 +157,14 @@ class CeidgClient:
                     return None
                 item = raw_items[0]
                 if item.get("id"):
-                    detail = self.get_company_detail(client, item.get("id"))
-                    if detail:
-                        item = detail
+                    try:
+                        detail = self.get_company_detail(client, item.get("id"))
+                        if detail:
+                            item = detail
+                    except Exception as det_err:
+                        print(
+                            f"⚠️ [CEIDG Detail Warning] Failed to fetch full detail for REGON {clean_regon}: {det_err}"
+                        )
                 return CeidgRawCompany(**item)
             except Exception as e:
                 print(f"⚠️ [CEIDG Live Lookup Error] for REGON {clean_regon}: {e}")

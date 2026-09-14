@@ -6,6 +6,8 @@ import unittest
 from datetime import date
 from unittest.mock import MagicMock
 
+from tenacity import wait_exponential
+
 from clients.ceidg_client import CeidgClient
 from models.ceidg import CeidgRawCompany
 
@@ -140,6 +142,27 @@ class TestCeidgClient(unittest.TestCase):
 
         result = client.get_company_detail(mock_http, "non-existent-id")
         self.assertIsNone(result)
+
+    def test_get_company_detail_retry_on_429(self):
+        """Verifies that get_company_detail retries on 429 rate limit."""
+        client = CeidgClient(token="mock-token")
+        mock_http = MagicMock()
+
+        resp_429 = MagicMock()
+        resp_429.status_code = 429
+
+        resp_200 = MagicMock()
+        resp_200.status_code = 200
+        resp_200.content = b'{"firma": [{"id": "123", "nazwa": "TEST"}]}'
+        resp_200.json.return_value = {"firma": [{"id": "123", "nazwa": "TEST"}]}
+
+        mock_http.get.side_effect = [resp_429, resp_200]
+
+        # Test using retry logic with fast backoff
+        retry_fn = client.get_company_detail.retry_with(wait=wait_exponential(multiplier=0.01, min=0.01, max=0.05))
+        result = retry_fn(client, mock_http, "123")
+        self.assertEqual(result, {"id": "123", "nazwa": "TEST"})
+        self.assertEqual(mock_http.get.call_count, 2)
 
     def test_ceidg_nip_with_dashes_normalized(self):
         """Verifies that NIP with dashes (e.g. 123-456-78-90) is stripped and vat_id is set."""
