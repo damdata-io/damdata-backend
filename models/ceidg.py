@@ -76,11 +76,15 @@ class CeidgRawCompany(BaseModel):
 
         # 1. Tax ID (NIP) & Reg ID (REGON)
         nip = (
-            owner_dict.get("nip")
-            or raw_dict.get("nip")
-            or (self.wlasciciel.nip if hasattr(self.wlasciciel, "nip") else None)
-            or ""
-        ).strip()
+            (
+                owner_dict.get("nip")
+                or raw_dict.get("nip")
+                or (self.wlasciciel.nip if hasattr(self.wlasciciel, "nip") else None)
+                or ""
+            )
+            .strip()
+            .replace("-", "")
+        )
         regon = (
             owner_dict.get("regon")
             or raw_dict.get("regon")

@@ -43,7 +43,7 @@ class MfVatSubjectRaw(BaseModel):
 
         return VatEnrichmentCreate(
             company_id=company_id,
-            nip=self.nip or "",
+            nip=(self.nip or "").strip().replace("-", ""),
             vat_status=normalized_status,
             is_vat_active=is_active,
             bank_accounts=self.accountNumbers or [],

@@ -141,6 +141,23 @@ class TestCeidgClient(unittest.TestCase):
         result = client.get_company_detail(mock_http, "non-existent-id")
         self.assertIsNone(result)
 
+    def test_ceidg_nip_with_dashes_normalized(self):
+        """Verifies that NIP with dashes (e.g. 123-456-78-90) is stripped and vat_id is set."""
+        payload_json = {
+            "id": "33333333-4444-5555-6666-777777777777",
+            "nazwa": "FIRMA Z MYŚLNIKAMI JAN KOWALSKI",
+            "status": "AKTYWNY",
+            "wlasciciel": {"imie": "JAN", "nazwisko": "KOWALSKI", "nip": "123-456-78-90", "regon": "123-456-789"},
+            "dataRozpoczecia": "2026-01-15",
+            "dataWpisuDoRejestru": "2026-01-10",
+        }
+        raw = CeidgRawCompany(**payload_json)
+        payload = raw.to_normalized_payload(payload_json)
+
+        c = payload.company
+        self.assertEqual(c.tax_id, "1234567890")
+        self.assertEqual(c.vat_id, "PL1234567890")
+
 
 if __name__ == "__main__":
     unittest.main()
