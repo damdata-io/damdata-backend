@@ -149,13 +149,13 @@ class DataIntegrityManager:
             FROM addresses
             WHERE company_id = %s
             ON CONFLICT (company_id, address_type) DO UPDATE SET
-                street = COALESCE(addresses.street, EXCLUDED.street),
-                building_no = COALESCE(addresses.building_no, EXCLUDED.building_no),
-                apartment_no = COALESCE(addresses.apartment_no, EXCLUDED.apartment_no),
-                postal_code = COALESCE(addresses.postal_code, EXCLUDED.postal_code),
-                city = COALESCE(addresses.city, EXCLUDED.city),
-                county = COALESCE(addresses.county, EXCLUDED.county),
-                voivodeship = COALESCE(addresses.voivodeship, EXCLUDED.voivodeship);
+                street = COALESCE(NULLIF(TRIM(addresses.street), ''), EXCLUDED.street),
+                building_no = COALESCE(NULLIF(TRIM(addresses.building_no), ''), EXCLUDED.building_no),
+                apartment_no = COALESCE(NULLIF(TRIM(addresses.apartment_no), ''), EXCLUDED.apartment_no),
+                postal_code = COALESCE(NULLIF(TRIM(addresses.postal_code), ''), EXCLUDED.postal_code),
+                city = COALESCE(NULLIF(TRIM(addresses.city), ''), EXCLUDED.city),
+                county = COALESCE(NULLIF(TRIM(addresses.county), ''), EXCLUDED.county),
+                voivodeship = COALESCE(NULLIF(TRIM(addresses.voivodeship), ''), EXCLUDED.voivodeship);
         """,
             (master_id, duplicate_id),
         )
@@ -230,9 +230,9 @@ class DataIntegrityManager:
         cur.execute(
             """
             UPDATE companies m
-            SET source_id = COALESCE(m.source_id, d.source_id),
-                reg_id = COALESCE(m.reg_id, d.reg_id),
-                court_id = COALESCE(m.court_id, d.court_id)
+            SET source_id = COALESCE(NULLIF(TRIM(m.source_id), ''), d.source_id),
+                reg_id = COALESCE(NULLIF(TRIM(m.reg_id), ''), d.reg_id),
+                court_id = COALESCE(NULLIF(TRIM(m.court_id), ''), d.court_id)
             FROM companies d
             WHERE m.id = %s AND d.id = %s;
         """,

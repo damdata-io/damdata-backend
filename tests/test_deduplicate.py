@@ -48,6 +48,27 @@ class TestDataIntegrityManager(unittest.TestCase):
         self.assertTrue(any("UPDATE companies m" in sql for sql in executed_sqls))
         self.assertTrue(any("DELETE FROM companies WHERE id" in sql for sql in executed_sqls))
 
+    def test_merge_companies_handles_empty_strings_with_nullif(self):
+        """Verifies that merge queries use NULLIF(TRIM(...), '') to prevent empty master strings from masking duplicate data."""
+        manager = DataIntegrityManager("host=dummy")
+        mock_cur = MagicMock()
+
+        master_id = "11111111-1111-1111-1111-111111111111"
+        duplicate_id = "22222222-2222-2222-2222-222222222222"
+
+        manager.merge_companies(mock_cur, master_id, duplicate_id)
+
+        executed_sqls = [call[0][0] for call in mock_cur.execute.call_args_list]
+        address_sql = next(sql for sql in executed_sqls if "addresses" in sql)
+        self.assertIn("COALESCE(NULLIF(TRIM(addresses.street), ''), EXCLUDED.street)", address_sql)
+        self.assertIn("COALESCE(NULLIF(TRIM(addresses.city), ''), EXCLUDED.city)", address_sql)
+        self.assertIn("COALESCE(NULLIF(TRIM(addresses.postal_code), ''), EXCLUDED.postal_code)", address_sql)
+
+        companies_sql = next(sql for sql in executed_sqls if "UPDATE companies m" in sql)
+        self.assertIn("COALESCE(NULLIF(TRIM(m.source_id), ''), d.source_id)", companies_sql)
+        self.assertIn("COALESCE(NULLIF(TRIM(m.reg_id), ''), d.reg_id)", companies_sql)
+        self.assertIn("COALESCE(NULLIF(TRIM(m.court_id), ''), d.court_id)", companies_sql)
+
     def test_find_temporary_tax_id_duplicates_parsing(self):
         manager = DataIntegrityManager("host=dummy")
         mock_conn = MagicMock()
