@@ -362,7 +362,6 @@ async def _process_daily_lead_alerts_async(pool: AsyncConnectionPool, now_utc: d
                 JOIN users u ON u.id = a.user_id
                 WHERE a.is_active = TRUE
                   AND u.is_active = TRUE
-                  AND u.marketing_opt_in = TRUE
                   AND (
                       (COALESCE(a.frequency, 'DAILY') = 'DAILY' AND (a.last_sent_at IS NULL OR a.last_sent_at <= CURRENT_TIMESTAMP - INTERVAL '20 hours'))
                       OR
@@ -502,7 +501,6 @@ def run_daily_lead_alerts(pool: AsyncConnectionPool | None = None):
                 JOIN users u ON u.id = a.user_id
                 WHERE a.is_active = TRUE
                   AND u.is_active = TRUE
-                  AND u.marketing_opt_in = TRUE
                   AND (
                       (COALESCE(a.frequency, 'DAILY') = 'DAILY' AND (a.last_sent_at IS NULL OR a.last_sent_at <= CURRENT_TIMESTAMP - INTERVAL '20 hours'))
                       OR
