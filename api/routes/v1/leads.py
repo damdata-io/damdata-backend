@@ -39,12 +39,21 @@ router = APIRouter(prefix="/leads", tags=["B2B Leads Feed"])
 async def get_b2b_leads(
     registered_from: Annotated[date | None, Query(description="Filter leads registered from date (YYYY-MM-DD)")] = None,
     registered_to: Annotated[date | None, Query(description="Filter leads registered to date (YYYY-MM-DD)")] = None,
+    date_from: Annotated[date | None, Query(description="Alias for registered_from (YYYY-MM-DD)")] = None,
+    date_to: Annotated[date | None, Query(description="Alias for registered_to (YYYY-MM-DD)")] = None,
     pkd: Annotated[list[str] | None, Query(description="Filter by target PKD codes (e.g. 56.10.A, 62.01.Z)")] = None,
     voivodeship: Annotated[str | None, Query(description="Target Voivodeship (e.g. MAZOWIECKIE)")] = None,
     city: Annotated[str | None, Query(description="Target City (e.g. Warszawa)")] = None,
     county: Annotated[str | None, Query(description="Target County (e.g. m.st. Warszawa)")] = None,
     legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP for JDG or LLC for Sp. z o.o.")] = None,
     is_vat_active: Annotated[bool | None, Query(description="Only active VAT registered entities")] = None,
+    has_email: Annotated[bool | None, Query(description="Filter leads with contact email")] = None,
+    has_phone: Annotated[bool | None, Query(description="Filter leads with contact phone")] = None,
+    has_website: Annotated[bool | None, Query(description="Filter leads with website / domain")] = None,
+    custom_domain_only: Annotated[
+        bool | None, Query(description="Filter leads with corporate domain email (@firma.pl)")
+    ] = None,
+    status: Annotated[str | None, Query(description="Filter by operational status (e.g. ACTIVE)")] = None,
     search: Annotated[str | None, Query(description="Search keyword")] = None,
     page: Annotated[int, Query(ge=1, description="Page number")] = 1,
     limit: Annotated[int, Query(ge=1, le=100, description="Page size (max 100)")] = 25,
@@ -65,15 +74,23 @@ async def get_b2b_leads(
             )
         limit = min(limit, 5)
 
+    effective_date_from = registered_from or date_from
+    effective_date_to = registered_to or date_to
+
     filters = CompanyFilterParams(
-        date_from=registered_from,
-        date_to=registered_to,
+        date_from=effective_date_from,
+        date_to=effective_date_to,
         pkd=pkd,
         voivodeship=voivodeship,
         city=city,
         county=county,
         legal_form=legal_form,
         is_vat_active=is_vat_active,
+        has_email=has_email,
+        has_phone=has_phone,
+        has_website=has_website,
+        custom_domain_only=custom_domain_only,
+        status=status,
         search=search,
         page=page,
         limit=limit,
@@ -124,27 +141,44 @@ async def get_b2b_leads_feed(
 async def export_b2b_leads(
     registered_from: Annotated[date | None, Query(description="Filter leads registered from date")] = None,
     registered_to: Annotated[date | None, Query(description="Filter leads registered to date")] = None,
+    date_from: Annotated[date | None, Query(description="Alias for registered_from")] = None,
+    date_to: Annotated[date | None, Query(description="Alias for registered_to")] = None,
     pkd: Annotated[list[str] | None, Query(description="Filter by target PKD codes")] = None,
     voivodeship: Annotated[str | None, Query(description="Target Voivodeship")] = None,
     city: Annotated[str | None, Query(description="Target City")] = None,
     county: Annotated[str | None, Query(description="Target County")] = None,
     legal_form: Annotated[str | None, Query(description="SOLE_PROPRIETORSHIP, LLC")] = None,
     is_vat_active: Annotated[bool | None, Query(description="Active VAT only")] = None,
+    has_email: Annotated[bool | None, Query(description="Filter leads with contact email")] = None,
+    has_phone: Annotated[bool | None, Query(description="Filter leads with contact phone")] = None,
+    has_website: Annotated[bool | None, Query(description="Filter leads with website / domain")] = None,
+    custom_domain_only: Annotated[
+        bool | None, Query(description="Filter leads with corporate domain email (@firma.pl)")
+    ] = None,
+    status: Annotated[str | None, Query(description="Filter by operational status")] = None,
     search: Annotated[str | None, Query(description="Search keyword")] = None,
     limit: Annotated[int | None, Query(description="Maximum records to export", ge=1, le=50000)] = None,
     current_key: ApiKeyRecord = Depends(verify_api_key),
     db: AsyncConnection = Depends(get_db),
 ):
     """Streams CSV leads directly to client."""
+    effective_date_from = registered_from or date_from
+    effective_date_to = registered_to or date_to
+
     filters = CompanyFilterParams(
-        date_from=registered_from,
-        date_to=registered_to,
+        date_from=effective_date_from,
+        date_to=effective_date_to,
         pkd=pkd,
         voivodeship=voivodeship,
         city=city,
         county=county,
         legal_form=legal_form,
         is_vat_active=is_vat_active,
+        has_email=has_email,
+        has_phone=has_phone,
+        has_website=has_website,
+        custom_domain_only=custom_domain_only,
+        status=status,
         search=search,
     )
 

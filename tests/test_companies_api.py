@@ -147,7 +147,7 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         app.dependency_overrides[get_db] = override_db
 
         response = self.client.get(
-            "/api/v1/leads?registered_from=2026-08-20&pkd=56.10.A&voivodeship=MALOPOLSKIE",
+            "/api/v1/leads?registered_from=2026-08-20&pkd=56.10.A&voivodeship=MALOPOLSKIE&has_email=true&has_phone=true&has_website=true&custom_domain_only=true&status=ACTIVE",
             headers={"X-API-Key": "dam_live_testkey"},
         )
 
@@ -875,7 +875,7 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         app.dependency_overrides[get_db] = override_db
 
         response = self.client.get(
-            "/api/v1/leads/export?limit=50",
+            "/api/v1/leads/export?limit=50&has_email=true&has_phone=true&date_from=2026-08-01&status=ACTIVE",
             headers={"X-API-Key": "dam_live_testkey"},
         )
 
