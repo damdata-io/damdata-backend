@@ -748,6 +748,23 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
         self.assertIn("Warszawa", content)
         self.assertIn("62.01.Z", content)
 
+    def test_05b_build_company_query_for_export_sql_structure(self):
+        """Verifies build_company_query(for_export=True) uses set-oriented LEFT JOINs and LATERAL joins instead of correlated subqueries in SELECT."""
+        from api.services.company_service import CompanyFilterParams, build_company_query
+
+        filters = CompanyFilterParams(country_code="PL")
+        data_query, count_query, params, _ = build_company_query(filters, for_export=True)
+        raw_sql = data_query.as_string() if hasattr(data_query, "as_string") else str(data_query)
+
+        # Confirm direct joins on addresses and lateral joins for contacts/industries
+        self.assertIn("LEFT JOIN addresses a_main ON a_main.company_id = c.id", raw_sql)
+        self.assertIn("LEFT JOIN LATERAL", raw_sql)
+        self.assertIn("cc_email", raw_sql)
+        self.assertIn("cc_phone", raw_sql)
+        self.assertIn("cc_web", raw_sql)
+        self.assertIn("main_pkd", raw_sql)
+        self.assertIn("all_pkd", raw_sql)
+
     def test_06_export_companies_csv_with_limit_and_quota_tracking(self):
         """Verifies GET /api/v1/companies/export?limit=50 respects limit and increments quota properly."""
         mock_row = (

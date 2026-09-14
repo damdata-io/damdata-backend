@@ -238,41 +238,72 @@ def build_company_query(
         SELECT
             c.id, c.country_code, c.tax_id, c.reg_id AS register_id, c.court_id AS krs_number, c.name,
             c.legal_form, c.status, c.registration_date,
-            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL' ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), c.raw_data->>'email') AS email,
-            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type IN ('MOBILE', 'PHONE') ORDER BY cc.is_primary DESC, cc.confidence_score DESC LIMIT 1), c.raw_data->>'phone', c.raw_data->>'telefon') AS phone,
-            COALESCE((SELECT cc.value FROM company_contacts cc WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE' ORDER BY cc.is_primary DESC LIMIT 1), c.raw_data->>'website', c.raw_data->>'stronaWww', c.raw_data->>'www') AS website,
+            COALESCE(cc_email.value, c.raw_data->>'email') AS email,
+            COALESCE(cc_phone.value, c.raw_data->>'phone', c.raw_data->>'telefon') AS phone,
+            COALESCE(cc_web.value, c.raw_data->>'website', c.raw_data->>'stronaWww', c.raw_data->>'www') AS website,
             c.created_at,
             v.is_vat_active, v.vat_status,
-            -- Main Address JSON
-            (SELECT json_build_object(
-                'address_type', a.address_type,
-                'street', a.street,
-                'building_number', a.building_no,
-                'apartment_number', a.apartment_no,
-                'postal_code', a.postal_code,
-                'city', a.city,
-                'county', a.county,
-                'voivodeship', a.voivodeship,
-                'country_code', a.country_code
-             ) FROM addresses a WHERE a.company_id = c.id AND a.address_type = 'MAIN' LIMIT 1) AS main_address,
-            -- Main Industry JSON
-            (SELECT json_build_object(
+            -- Main Address JSON via direct 1-to-1 LEFT JOIN
+            CASE WHEN a_main.id IS NOT NULL THEN json_build_object(
+                'address_type', a_main.address_type,
+                'street', a_main.street,
+                'building_number', a_main.building_no,
+                'apartment_number', a_main.apartment_no,
+                'postal_code', a_main.postal_code,
+                'city', a_main.city,
+                'county', a_main.county,
+                'voivodeship', a_main.voivodeship,
+                'country_code', a_main.country_code
+            ) ELSE NULL END AS main_address,
+            -- Main Industry JSON via LATERAL JOIN
+            main_pkd.data AS main_pkd,
+            -- All PKD Codes array via LATERAL JOIN
+            COALESCE(all_pkd.codes, ARRAY[]::VARCHAR[]) AS pkd_codes
+        FROM companies c
+        LEFT JOIN addresses a_main ON a_main.company_id = c.id AND a_main.address_type = 'MAIN'
+        LEFT JOIN company_vat_enrichment v ON v.company_id = c.id
+        LEFT JOIN LATERAL (
+            SELECT cc.value
+            FROM company_contacts cc
+            WHERE cc.company_id = c.id AND cc.contact_type = 'EMAIL'
+            ORDER BY cc.is_primary DESC, cc.confidence_score DESC
+            LIMIT 1
+        ) cc_email ON true
+        LEFT JOIN LATERAL (
+            SELECT cc.value
+            FROM company_contacts cc
+            WHERE cc.company_id = c.id AND cc.contact_type IN ('MOBILE', 'PHONE')
+            ORDER BY cc.is_primary DESC, cc.confidence_score DESC
+            LIMIT 1
+        ) cc_phone ON true
+        LEFT JOIN LATERAL (
+            SELECT cc.value
+            FROM company_contacts cc
+            WHERE cc.company_id = c.id AND cc.contact_type = 'WEBSITE'
+            ORDER BY cc.is_primary DESC
+            LIMIT 1
+        ) cc_web ON true
+        LEFT JOIN LATERAL (
+            SELECT json_build_object(
                 'code', ind.code,
                 'description', COALESCE(pkd.description, pkd_dot_z.description, pkd_class.description, pkd_group.description, pkd_div.description, 'Działalność gospodarcza'),
                 'is_main', ind.is_main
-             ) FROM company_industries ind
-               LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
-               LEFT JOIN pkd_codes pkd_dot_z ON pkd_dot_z.code = (ind.code || '.Z')
-               LEFT JOIN pkd_codes pkd_class ON pkd_class.code = SUBSTRING(ind.code, 1, 5)
-               LEFT JOIN pkd_codes pkd_group ON pkd_group.code = SUBSTRING(ind.code, 1, 4)
-               LEFT JOIN pkd_codes pkd_div ON pkd_div.code = SUBSTRING(ind.code, 1, 2)
-               WHERE ind.company_id = c.id
-               ORDER BY ind.is_main DESC, ind.id ASC LIMIT 1) AS main_pkd,
-            -- All PKD Codes array
-            (SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[])
-             FROM company_industries ind WHERE ind.company_id = c.id) AS pkd_codes
-        FROM companies c
-        LEFT JOIN company_vat_enrichment v ON v.company_id = c.id
+            ) AS data
+            FROM company_industries ind
+            LEFT JOIN pkd_codes pkd ON pkd.code = ind.code
+            LEFT JOIN pkd_codes pkd_dot_z ON pkd_dot_z.code = (ind.code || '.Z')
+            LEFT JOIN pkd_codes pkd_class ON pkd_class.code = SUBSTRING(ind.code, 1, 5)
+            LEFT JOIN pkd_codes pkd_group ON pkd_group.code = SUBSTRING(ind.code, 1, 4)
+            LEFT JOIN pkd_codes pkd_div ON pkd_div.code = SUBSTRING(ind.code, 1, 2)
+            WHERE ind.company_id = c.id
+            ORDER BY ind.is_main DESC, ind.id ASC
+            LIMIT 1
+        ) main_pkd ON true
+        LEFT JOIN LATERAL (
+            SELECT COALESCE(array_agg(ind.code), ARRAY[]::VARCHAR[]) AS codes
+            FROM company_industries ind
+            WHERE ind.company_id = c.id
+        ) all_pkd ON true
         WHERE {where_clause}
         ORDER BY c.registration_date DESC NULLS LAST, c.created_at DESC
         """).format(where_clause=where_clause)
