@@ -382,6 +382,75 @@ class TestApiKeyAuthenticationAndLimiter(unittest.IsolatedAsyncioTestCase):
 
         await limiter.close_redis()
 
+    @patch("api.dependencies.get_db_context")
+    async def test_13_verify_api_key_throttles_last_used_at(self, mock_get_db_context):
+        """Verifies verify_api_key skips DB update if last_used_at was within 5 minutes."""
+        from fastapi import Response
+
+        from api.dependencies import verify_api_key
+
+        key_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        mock_db = MagicMock()
+        mock_db.commit = AsyncMock()
+        mock_cursor = AsyncMock()
+        mock_db.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        @asynccontextmanager
+        async def fake_db_context():
+            yield mock_db
+
+        mock_get_db_context.side_effect = fake_db_context
+
+        # Case 1: last_used_at is 10 seconds ago -> Should NOT update DB
+        recent_used = now - timedelta(seconds=10)
+        mock_cursor.fetchone.return_value = (
+            key_id,
+            "Key 1",
+            "dam_live_1",
+            "hash1",
+            "PRO",
+            120,
+            10000,
+            True,
+            None,
+            recent_used,
+            now,
+            None,
+        )
+
+        req1 = MagicMock()
+        resp1 = Response()
+        res1 = await verify_api_key(request=req1, response=resp1, raw_key="dam_live_12345", credentials=None)
+        self.assertEqual(res1.id, key_id)
+        # get_db_context should only have been called ONCE (to fetch the key record, not to update last_used_at)
+        self.assertEqual(mock_get_db_context.call_count, 1)
+
+        # Case 2: last_used_at is None (first use) -> Should update DB
+        mock_get_db_context.reset_mock()
+        mock_cursor.fetchone.return_value = (
+            key_id,
+            "Key 1",
+            "dam_live_1",
+            "hash1",
+            "PRO",
+            120,
+            10000,
+            True,
+            None,
+            None,
+            now,
+            None,
+        )
+
+        req2 = MagicMock()
+        resp2 = Response()
+        res2 = await verify_api_key(request=req2, response=resp2, raw_key="dam_live_12345", credentials=None)
+        self.assertEqual(res2.id, key_id)
+        # get_db_context called twice: 1 for fetch, 1 for update
+        self.assertEqual(mock_get_db_context.call_count, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -122,15 +122,29 @@ async def verify_api_key(
                 },
             )
 
-        try:
-            async with get_db_context() as db, db.cursor() as cur:
-                await cur.execute(
-                    "UPDATE api_keys SET last_used_at = CURRENT_TIMESTAMP WHERE id = %(id)s;",
-                    {"id": key_record.id},
-                )
-                await db.commit()
-        except Exception:
-            pass
+        now_utc = datetime.now(UTC)
+        last_used = key_record.last_used_at
+        should_update_last_used = (
+            last_used is None
+            or (now_utc - (last_used.replace(tzinfo=UTC) if last_used.tzinfo is None else last_used)).total_seconds()
+            > 300
+        )
+
+        if should_update_last_used:
+            try:
+                async with get_db_context() as db, db.cursor() as cur:
+                    await cur.execute(
+                        """
+                        UPDATE api_keys
+                        SET last_used_at = CURRENT_TIMESTAMP
+                        WHERE id = %(id)s
+                          AND (last_used_at IS NULL OR last_used_at < CURRENT_TIMESTAMP - INTERVAL '5 minutes');
+                        """,
+                        {"id": key_record.id},
+                    )
+                    await db.commit()
+            except Exception:
+                pass
 
         return key_record
 
