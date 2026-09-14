@@ -1110,6 +1110,44 @@ class TestCompaniesAndLeadsApi(unittest.TestCase):
             mock_conn.commit.assert_awaited_once()
             mock_email.assert_called_once()
 
+    def test_20b_report_company_issue_social_success(self):
+        """Verifies POST /api/v1/companies/{tax_id}/report-issue supports INCORRECT_SOCIAL."""
+        comp_id = uuid.uuid4()
+        ticket_id = uuid.uuid4()
+        comp_row = (comp_id, "TEST FIRMA SP. Z O.O.", "5260250995", "PL")
+        ticket_row = (ticket_id, 102)
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.side_effect = [comp_row, ticket_row]
+
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+        mock_conn.commit = AsyncMock()
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        with patch(
+            "clients.email_client.email_service.send_admin_new_ticket_alert", new_callable=AsyncMock
+        ) as mock_email:
+            response = self.client.post(
+                "/api/v1/companies/5260250995/report-issue",
+                json={
+                    "issue_type": "INCORRECT_SOCIAL",
+                    "reported_value": "https://linkedin.com/company/zly-profil",
+                    "correct_value": "https://linkedin.com/company/prawidlowy-profil",
+                    "description": "Profil LinkedIn należy do innej firmy o tej samej nazwie.",
+                },
+            )
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            data = response.json()
+            self.assertEqual(data["status"], "success")
+            self.assertEqual(data["ticket_number"], 102)
+            mock_conn.commit.assert_awaited_once()
+            mock_email.assert_called_once()
+
     def test_21_report_company_issue_not_found(self):
         """Verifies POST /api/v1/companies/{tax_id}/report-issue returns 404 when company does not exist."""
         mock_cursor = AsyncMock()

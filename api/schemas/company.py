@@ -159,6 +159,7 @@ class CompanyIssueReportRequest(BaseModel):
 
     issue_type: Literal[
         "INCORRECT_WEBSITE",
+        "INCORRECT_SOCIAL",
         "INCORRECT_PHONE",
         "INCORRECT_EMAIL",
         "WRONG_COMPANY",

@@ -396,6 +396,7 @@ async def report_company_issue(
 
         issue_labels = {
             "INCORRECT_WEBSITE": "Niepoprawna strona WWW",
+            "INCORRECT_SOCIAL": "Niepoprawny profil social media",
             "INCORRECT_PHONE": "Niepoprawny numer telefonu",
             "INCORRECT_EMAIL": "Niepoprawny adres e-mail",
             "WRONG_COMPANY": "Błędne powiązanie podmiotu (inna firma)",
