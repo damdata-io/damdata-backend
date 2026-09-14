@@ -182,69 +182,43 @@ async def list_support_tickets(
     offset = (page - 1) * limit
     is_admin = current_user.is_admin
 
+    where_conditions = []
+    params: dict = {"limit": limit, "offset": offset}
+
+    if not is_admin:
+        where_conditions.append(sql.SQL("(user_id = %(user_id)s OR email = %(email)s)"))
+        params["user_id"] = UUID(current_user.id)
+        params["email"] = current_user.email.lower()
+
+    if status_filter:
+        where_conditions.append(sql.SQL("status = %(status)s"))
+        params["status"] = status_filter.upper()
+
+    where_sql = sql.SQL("WHERE ") + sql.SQL(" AND ").join(where_conditions) if where_conditions else sql.SQL("")
+
     async with db.cursor() as cur:
-        if is_admin:
-            # Admin sees all tickets with optional status filter
-            where_conditions = []
-            params: dict = {"limit": limit, "offset": offset}
-            if status_filter:
-                where_conditions.append(sql.SQL("status = %(status)s"))
-                params["status"] = status_filter.upper()
+        count_query = sql.SQL("SELECT COUNT(*) FROM support_tickets ") + where_sql + sql.SQL(";")
+        await cur.execute(count_query, params)
+        total_count = (await cur.fetchone())[0]
 
-            where_sql = sql.SQL("WHERE ") + sql.SQL(" AND ").join(where_conditions) if where_conditions else sql.SQL("")
-
-            count_query = sql.SQL("SELECT COUNT(*) FROM support_tickets ") + where_sql + sql.SQL(";")
-            await cur.execute(count_query, params)
-            total_count = (await cur.fetchone())[0]
-
-            list_query = (
-                sql.SQL(
-                    """
-                    SELECT id, ticket_number, user_id, email, full_name, subject, message,
-                           status, priority, source, assigned_to, ai_summary, ai_suggested_reply,
-                           staff_reply, created_at, updated_at, resolved_at
-                    FROM support_tickets
-                    """
-                )
-                + where_sql
-                + sql.SQL(
-                    """
-                    ORDER BY created_at DESC
-                    LIMIT %(limit)s OFFSET %(offset)s;
-                    """
-                )
-            )
-            await cur.execute(list_query, params)
-        else:
-            # Regular user sees only their own tickets
-            params = {
-                "user_id": UUID(current_user.id),
-                "email": current_user.email.lower(),
-                "limit": limit,
-                "offset": offset,
-            }
-            await cur.execute(
-                """
-                SELECT COUNT(*) FROM support_tickets
-                WHERE user_id = %(user_id)s OR email = %(email)s;
-                """,
-                params,
-            )
-            total_count = (await cur.fetchone())[0]
-
-            await cur.execute(
+        list_query = (
+            sql.SQL(
                 """
                 SELECT id, ticket_number, user_id, email, full_name, subject, message,
                        status, priority, source, assigned_to, ai_summary, ai_suggested_reply,
                        staff_reply, created_at, updated_at, resolved_at
                 FROM support_tickets
-                WHERE user_id = %(user_id)s OR email = %(email)s
+                """
+            )
+            + where_sql
+            + sql.SQL(
+                """
                 ORDER BY created_at DESC
                 LIMIT %(limit)s OFFSET %(offset)s;
-                """,
-                params,
+                """
             )
-
+        )
+        await cur.execute(list_query, params)
         rows = await cur.fetchall()
 
     items = [

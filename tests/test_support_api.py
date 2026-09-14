@@ -237,6 +237,63 @@ class TestSupportApi(unittest.TestCase):
         self.assertEqual(patch_resp.json()["status"], "RESOLVED")
         self.assertEqual(patch_resp.json()["staff_reply"], "Zgłoszenie zostało rozwiązane.")
 
+    def test_03c_user_ticket_list_with_status_filter(self):
+        """Verifies regular user ticket listing applies status filter correctly."""
+        ticket_id = uuid.uuid4()
+        now = datetime.now(UTC)
+
+        mock_cursor = AsyncMock()
+        mock_cursor.fetchone.return_value = (1,)
+        mock_cursor.fetchall.return_value = [
+            (
+                ticket_id,
+                101,
+                uuid.UUID(self.test_user_id),
+                self.test_email,
+                "Jan Kowalski",
+                "Problem",
+                "Treść",
+                "NEW",
+                "NORMAL",
+                "AI_CHAT",
+                None,
+                None,
+                None,
+                None,
+                now,
+                now,
+                None,
+            )
+        ]
+        mock_conn = MagicMock()
+        mock_conn.cursor.return_value.__aenter__.return_value = mock_cursor
+
+        async def override_db():
+            yield mock_conn
+
+        app.dependency_overrides[get_db] = override_db
+
+        user_profile = UserProfileResponse(
+            id=self.test_user_id,
+            email=self.test_email,
+            full_name="Jan Kowalski",
+            tier="PRO",
+            is_admin=False,
+            created_at=datetime.now(UTC),
+        )
+        app.dependency_overrides[get_current_user] = lambda: user_profile
+
+        resp = self.client.get("/api/v1/support/tickets?status=NEW")
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["items"][0]["status"], "NEW")
+
+        # Verify SQL parameters contain both user isolation and status filter
+        params = mock_cursor.execute.call_args_list[0][0][1]
+        self.assertEqual(params["status"], "NEW")
+        self.assertEqual(params["email"], self.test_email)
+
     def test_04_prompt_injection_defense(self):
         """Verifies that prompt extraction and jailbreak attempts are neutralized."""
         resp = self.client.post(
