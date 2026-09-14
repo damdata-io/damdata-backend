@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from psycopg import sql
+from psycopg.errors import UniqueViolation
 
 from api.database import get_db
 from api.dependencies import get_current_user, verify_api_key
@@ -68,23 +69,29 @@ async def register_user(
         trial_expiry = datetime.now(UTC) + timedelta(days=7)
         pref_lang = payload.preferred_language.strip().lower() if payload.preferred_language in ("pl", "en") else "pl"
 
-        await cur.execute(
-            """
-            INSERT INTO users (email, password_hash, full_name, company_name, tier, trial_ends_at, marketing_opt_in, preferred_language)
-            VALUES (%(email)s, %(password_hash)s, %(full_name)s, %(company_name)s, 'TRIAL', %(trial_ends_at)s, %(marketing_opt_in)s, %(preferred_language)s)
-            RETURNING id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, preferred_language;
-            """,
-            {
-                "email": email_clean,
-                "password_hash": pwd_hash,
-                "full_name": payload.full_name.strip(),
-                "company_name": payload.company_name.strip() if payload.company_name else None,
-                "trial_ends_at": trial_expiry,
-                "marketing_opt_in": payload.marketing_opt_in,
-                "preferred_language": pref_lang,
-            },
-        )
-        user_row = await cur.fetchone()
+        try:
+            await cur.execute(
+                """
+                INSERT INTO users (email, password_hash, full_name, company_name, tier, trial_ends_at, marketing_opt_in, preferred_language)
+                VALUES (%(email)s, %(password_hash)s, %(full_name)s, %(company_name)s, 'TRIAL', %(trial_ends_at)s, %(marketing_opt_in)s, %(preferred_language)s)
+                RETURNING id, email, full_name, company_name, tier, trial_ends_at, exports_count, created_at, preferred_language;
+                """,
+                {
+                    "email": email_clean,
+                    "password_hash": pwd_hash,
+                    "full_name": payload.full_name.strip(),
+                    "company_name": payload.company_name.strip() if payload.company_name else None,
+                    "trial_ends_at": trial_expiry,
+                    "marketing_opt_in": payload.marketing_opt_in,
+                    "preferred_language": pref_lang,
+                },
+            )
+            user_row = await cur.fetchone()
+        except UniqueViolation:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email address already exists.",
+            ) from None
         user_id = user_row[0]
 
         if payload.marketing_opt_in:
