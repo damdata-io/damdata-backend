@@ -177,9 +177,14 @@ async def apply_migrations() -> None:
                 );
                 CREATE INDEX IF NOT EXISTS idx_company_contacts_company_id ON company_contacts(company_id);
                 CREATE INDEX IF NOT EXISTS idx_company_contacts_type ON company_contacts(contact_type);
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_type_company ON company_contacts(contact_type, company_id);
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_websites ON company_contacts(company_id) WHERE contact_type = 'WEBSITE';
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_emails ON company_contacts(company_id) WHERE contact_type = 'EMAIL';
+                CREATE INDEX IF NOT EXISTS idx_company_contacts_phones ON company_contacts(company_id) WHERE contact_type IN ('PHONE', 'MOBILE');
                 CREATE INDEX IF NOT EXISTS idx_company_contacts_value ON company_contacts(value);
                 CREATE INDEX IF NOT EXISTS idx_company_contacts_primary ON company_contacts(company_id, is_primary) WHERE is_primary = TRUE;
                 CREATE INDEX IF NOT EXISTS idx_company_contacts_custom_domain ON company_contacts(is_custom_domain) WHERE contact_type = 'EMAIL';
+                CREATE INDEX IF NOT EXISTS idx_company_industries_code_comp ON company_industries(code, company_id);
 
                 CREATE TABLE IF NOT EXISTS company_socials (
                     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -229,6 +234,38 @@ async def apply_migrations() -> None:
                 ALTER TABLE webhooks ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES users(id) ON DELETE CASCADE;
                 CREATE INDEX IF NOT EXISTS idx_webhooks_user_id ON webhooks(user_id);
                 CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_retry ON webhook_deliveries(status, next_retry_at, attempts) WHERE attempts < max_attempts;
+
+                -- 13. Automated Idempotent Backfill: Extract raw register contacts into company_contacts if missing
+                INSERT INTO company_contacts (company_id, contact_type, value, label, source, is_verified, is_primary, is_custom_domain, confidence_score)
+                SELECT
+                    id, 'EMAIL', LOWER(TRIM(COALESCE(raw_data->>'email', raw_data->'wlasciciel'->>'email'))),
+                    'Główny / Rejestr', 'REGISTER', TRUE, TRUE,
+                    (NOT (LOWER(TRIM(COALESCE(raw_data->>'email', raw_data->'wlasciciel'->>'email'))) ~* '@(gmail\\.com|wp\\.pl|onet\\.pl|o2\\.pl|interia\\.pl|yahoo\\.com|outlook\\.com|icloud\\.com)$')),
+                    1.00
+                FROM companies
+                WHERE (raw_data->>'email' IS NOT NULL OR raw_data->'wlasciciel'->>'email' IS NOT NULL)
+                ON CONFLICT (company_id, contact_type, value) DO NOTHING;
+
+                INSERT INTO company_contacts (company_id, contact_type, value, label, source, is_verified, is_primary, is_custom_domain, confidence_score)
+                SELECT
+                    id, 'MOBILE', REGEXP_REPLACE(COALESCE(raw_data->>'telefon', raw_data->>'phone'), '[^0-9+]', '', 'g'),
+                    'Komórkowy / Właściciel', 'REGISTER', TRUE, TRUE, TRUE, 1.00
+                FROM companies
+                WHERE (raw_data->>'telefon' IS NOT NULL OR raw_data->>'phone' IS NOT NULL)
+                ON CONFLICT (company_id, contact_type, value) DO NOTHING;
+
+                INSERT INTO company_contacts (company_id, contact_type, value, label, source, is_verified, is_primary, is_custom_domain, confidence_score)
+                SELECT
+                    id, 'WEBSITE',
+                    CASE
+                        WHEN TRIM(COALESCE(raw_data->>'www', raw_data->>'stronaWww', raw_data->>'website')) ~* '^https?://'
+                        THEN TRIM(COALESCE(raw_data->>'www', raw_data->>'stronaWww', raw_data->>'website'))
+                        ELSE 'https://' || TRIM(COALESCE(raw_data->>'www', raw_data->>'stronaWww', raw_data->>'website'))
+                    END,
+                    'Strona Oficjalna', 'REGISTER', TRUE, TRUE, TRUE, 1.00
+                FROM companies
+                WHERE (raw_data->>'www' IS NOT NULL OR raw_data->>'stronaWww' IS NOT NULL OR raw_data->>'website' IS NOT NULL)
+                ON CONFLICT (company_id, contact_type, value) DO NOTHING;
                 """
             )
             # 5. Automatic Backfill: Repair any existing companies whose company_industries or addresses are missing
