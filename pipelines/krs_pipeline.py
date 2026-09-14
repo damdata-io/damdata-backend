@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from datetime import date
 from typing import Any
@@ -10,6 +11,8 @@ from psycopg import sql
 from api.services.webhook_service import build_company_event_payload, dispatch_company_events_sync
 from clients.krs_client import KrsClient
 from models.common import ParsedCompanyPayload
+
+logger = logging.getLogger(__name__)
 
 load_dotenv()
 
@@ -31,9 +34,19 @@ class KrsPipeline:
     - Performs idempotent relational atomic UPSERT into PostgreSQL
     """
 
-    def __init__(self, conn_str: str = CONN_STR):
+    def __init__(self, conn_str: str = CONN_STR, client: KrsClient | None = None):
         self.conn_str = conn_str
-        self.client = KrsClient()
+        self.client = client or KrsClient()
+        self._enrichment_pipeline = None
+
+    @property
+    def enrichment_pipeline(self):
+        """Lazily initializes and reuses a single EnrichmentPipeline instance."""
+        if self._enrichment_pipeline is None:
+            from pipelines.enrichment_pipeline import EnrichmentPipeline
+
+            self._enrichment_pipeline = EnrichmentPipeline(conn_str=self.conn_str)
+        return self._enrichment_pipeline
 
     def get_last_sync_date(self, conn: psycopg.Connection) -> date | None:
         """Retrieves the latest successfully synced date from sync_logs for KRS."""
@@ -385,11 +398,9 @@ class KrsPipeline:
 
         # 4. Auto-extract raw register contact info if present
         try:
-            from pipelines.enrichment_pipeline import EnrichmentPipeline
-
-            EnrichmentPipeline().enrich_from_raw_payload(cur, str(company_id), c.raw_data, source="KRS")
-        except Exception:
-            pass
+            self.enrichment_pipeline.enrich_from_raw_payload(cur, str(company_id), c.raw_data, source="KRS")
+        except Exception as e:
+            logger.warning("Failed to extract KRS contact info for company %s: %s", company_id, e)
 
         return str(company_id)
 
