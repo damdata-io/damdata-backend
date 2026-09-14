@@ -254,6 +254,7 @@ async def login_user(
                 "expires_at": refresh_expiry,
             },
         )
+    await db.commit()
     fb_jwt = create_featurebase_jwt(
         user_id=user_id,
         email=email,
@@ -380,6 +381,7 @@ async def refresh_access_token(
                 "expires_at": new_refresh_expiry,
             },
         )
+    await db.commit()
     fb_jwt = create_featurebase_jwt(
         user_id=user_id,
         email=email,
