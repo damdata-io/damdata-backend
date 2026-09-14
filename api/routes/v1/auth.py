@@ -651,6 +651,12 @@ async def reset_password(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User account not found or inactive.",
             )
+
+        # Invalidate all active refresh tokens for the user upon password reset
+        await cur.execute(
+            "DELETE FROM refresh_tokens WHERE user_id = %(id)s;",
+            {"id": user_id},
+        )
         await db.commit()
 
     return {"message": "Your password has been successfully reset. You can now log in with your new credentials."}

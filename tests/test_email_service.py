@@ -181,6 +181,13 @@ class TestEmailService(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(reset_resp.status_code, 200)
             self.assertIn("successfully reset", reset_resp.json()["message"])
 
+            # Verify that existing refresh tokens were invalidated
+            executed_queries = [call.args[0] for call in mock_cursor.execute.call_args_list]
+            self.assertTrue(
+                any("DELETE FROM refresh_tokens WHERE user_id" in q for q in executed_queries),
+                "Expected refresh_tokens to be invalidated upon password reset",
+            )
+
             # 3. Reset password with invalid token
             bad_resp = self.client.post(
                 "/api/v1/auth/reset-password",
